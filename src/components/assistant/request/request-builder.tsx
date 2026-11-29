@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Boxes, CircleSlash, Loader2, PiggyBank, Plus, Save, Search, Wrench } from "lucide-react"
 import { toast } from "sonner"
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { setRequesterActor } from "@/lib/api/actor"
 import type { ApiMaterialMatch } from "@/lib/api/assistant"
+import { getI13UsagePatterns } from "@/lib/api/i13"
 import {
   conflictDetail,
   createRequest,
@@ -26,7 +27,9 @@ import {
   searchRequestMaterials,
   type ApiReasonCategory,
 } from "@/lib/api/assistant-requests"
+import { historyEnd, historyWindow } from "@/lib/assistant/request/demand-pattern"
 import type { RequestEntry } from "@/lib/assistant/request/entry"
+import { QTY_PATTERN_LAST_MONTH, QTY_PATTERN_MOCK } from "@/lib/assistant/request/flag"
 import {
   DEFAULT_MAX_LINES,
   EMPTY_JUSTIFICATION,
@@ -43,11 +46,14 @@ import {
   repairableNeedsJustification,
   requestSaving,
   windowError,
+  withPattern,
   type DraftLine,
   type Justification,
   type NoSessionLine,
   type OarLine,
   type RepairableLine,
+  type UsageState,
+  previewUsage,
 } from "@/lib/assistant/request/lines"
 import type { UploadContext, UploadPlan } from "@/lib/assistant/request/upload"
 import { sapPlantName } from "@/lib/shared-data/sap-plants"
@@ -88,6 +94,23 @@ async function recheckDraft(rows: DraftLine[]): Promise<RecheckedDraft> {
     }
   } catch (error) {
     return isNotEnabled(error) ? { ...unchanged, notEnabled: true } : { ...unchanged, stale: true }
+  }
+}
+
+const usageKey = (materialId: string, plant: string) => `${materialId}|${plant}`
+
+/**
+ * MOCK (NEXT_PUBLIC_QTY_PATTERN_MOCK): one material's last 24 full months of
+ * issues, from the usage-pattern endpoint the Usage Pattern tab reads.
+ */
+async function loadUsage(materialId: string, plant: string): Promise<UsageState> {
+  try {
+    const list = await getI13UsagePatterns({ material: materialId, plant, limit: 1 })
+    const item = list.items.find((i) => i.plant === plant) ?? list.items[0]
+    const last = QTY_PATTERN_LAST_MONTH ?? historyEnd(list.historyMonths)
+    return { status: "ready", series: historyWindow(item?.months ?? [], last) }
+  } catch (error) {
+    return { status: "error", message: error instanceof Error ? error.message : "Usage history could not be loaded." }
   }
 }
 
@@ -141,7 +164,37 @@ export function RequestBuilder({
   })
   /** Free text beside the code (UAT, 21 Oct): optional, never checked. */
   const [departmentNote, setDepartmentNote] = useState("")
-  const [rows, setRows] = useState<DraftLine[]>([])
+  const [rawRows, setRows] = useState<DraftLine[]>([])
+  /** Browser mock only: each OAR material's monthly issues, loaded once per material and plant. */
+  const [usage, setUsage] = useState<Record<string, UsageState>>({})
+  const usageRequested = useRef(new Set<string>())
+  useEffect(() => {
+    if (!QTY_PATTERN_MOCK) return
+    for (const row of rawRows) {
+      // The backend sent the months already: nothing to load.
+      if (row.kind !== "i13" || row.preview.pattern) continue
+      const key = usageKey(row.materialId, row.plant)
+      if (usageRequested.current.has(key)) continue
+      usageRequested.current.add(key)
+      void loadUsage(row.materialId, row.plant).then((state) => setUsage((current) => ({ ...current, [key]: state })))
+    }
+  }, [rawRows])
+  /**
+   * The rows as shown and submitted. An OAR row whose preview carries the
+   * backend's pattern (or any OAR row, with the browser mock on) has its
+   * suggestion sized by demand pattern -- `withPattern` returns the same row
+   * when nothing changed. Otherwise the rows as stored.
+   */
+  const rows = useMemo(
+    () =>
+      rawRows.map((row) => {
+        if (row.kind !== "i13") return row
+        const sent = previewUsage(row)
+        if (sent) return withPattern(row, sent)
+        return QTY_PATTERN_MOCK ? withPattern(row, usage[usageKey(row.materialId, row.plant)]) : row
+      }),
+    [rawRows, usage]
+  )
   const [showErrors, setShowErrors] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [maxLines, setMaxLines] = useState(DEFAULT_MAX_LINES)
@@ -558,12 +611,24 @@ export function RequestBuilder({
           <SectionTitle
             icon={<Boxes className="size-4" />}
             title="OAR materials"
-            subtitle="Planned-on-demand (OAR) spares: the assistant suggests a quantity first, then the consumption window."
+            subtitle={
+              oarRows.some((row) => row.pattern)
+                ? "Planned-on-demand (OAR) spares: enter what you need and the consumption window, then the assistant suggests a quantity from how the part is used."
+                : "Planned-on-demand (OAR) spares: the assistant suggests a quantity first, then the consumption window."
+            }
             count={oarRows.length}
           />
+          {QTY_PATTERN_MOCK && oarRows.some((row) => row.pattern && !row.preview.pattern) && (
+            <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-snug text-warning">
+              Preview: these suggestions are sized by demand pattern in the browser, but this backend still uses
+              today&apos;s rule, so a line locked to a different number is refused on submit. Use Save draft while
+              trying it, or switch on I13_QTY_PATTERN_ENABLED on the backend.
+            </p>
+          )}
           <OarApplyAll rows={oarRows} reasons={reasons} onApply={applyToOar} />
           <OarTable
             rows={oarRows}
+            patternMode={oarRows.some((row) => row.pattern)}
             lineNumbers={lineNumbers}
             showErrors={showErrors}
             reasons={reasons}
