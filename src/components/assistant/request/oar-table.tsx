@@ -1,17 +1,33 @@
 "use client"
 
-import { Fragment } from "react"
-import { Ban, CheckCircle2, Lock, PiggyBank, RefreshCw, Sparkles, Trash2, Undo2 } from "lucide-react"
+import { Fragment, useState } from "react"
+import {
+  Ban,
+  CalendarRange,
+  CheckCircle2,
+  ChevronDown,
+  Loader2,
+  Lock,
+  PiggyBank,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from "lucide-react"
 
 import { Chip, JustificationFields } from "@/components/assistant/request/request-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { ApiReasonCategory } from "@/lib/api/assistant-requests"
+import { PATTERN_LABELS, type DemandPattern, type PatternResult } from "@/lib/assistant/request/demand-pattern"
 import {
+  awaitsWindow,
   choiceOf,
+  isAdvisory,
   lineIssues,
   oarNeedsJustification,
   parseQuantity,
+  patternOf,
   requiredOf,
   suggestionSavingOf,
   toNumber,
@@ -38,6 +54,7 @@ import { cn, formatZAR } from "@/lib/utils"
  */
 export function OarTable({
   rows,
+  patternMode = false,
   lineNumbers,
   showErrors,
   reasons,
@@ -46,6 +63,8 @@ export function OarTable({
   onRemove,
 }: {
   rows: OarLine[]
+  /** Suggestions sized by demand pattern: the window is asked before the suggestion. */
+  patternMode?: boolean
   lineNumbers: Map<string, number>
   showErrors: boolean
   reasons: readonly ApiReasonCategory[]
@@ -65,14 +84,29 @@ export function OarTable({
             <th className="w-[5.5rem] px-3 py-2 font-medium">
               <Step n={1}>You need</Step>
             </th>
-            <th className="w-48 px-3 py-2 font-medium">
-              <Step n={2}>
-                Suggested <Sparkles className="size-3 text-action" aria-hidden />
-              </Step>
-            </th>
-            <th className="w-40 px-3 py-2 font-medium">
-              <Step n={3}>Consumption window</Step>
-            </th>
+            {patternMode ? (
+              <>
+                <th className="w-40 px-3 py-2 font-medium">
+                  <Step n={2}>Consumption window</Step>
+                </th>
+                <th className="w-56 px-3 py-2 font-medium">
+                  <Step n={3}>
+                    Suggested <Sparkles className="size-3 text-action" aria-hidden />
+                  </Step>
+                </th>
+              </>
+            ) : (
+              <>
+                <th className="w-48 px-3 py-2 font-medium">
+                  <Step n={2}>
+                    Suggested <Sparkles className="size-3 text-action" aria-hidden />
+                  </Step>
+                </th>
+                <th className="w-40 px-3 py-2 font-medium">
+                  <Step n={3}>Consumption window</Step>
+                </th>
+              </>
+            )}
             <th className="px-3 py-2 font-medium">
               <Step n={4}>Purpose</Step>
             </th>
@@ -84,6 +118,7 @@ export function OarTable({
             <OarRow
               key={row.key}
               row={row}
+              patternMode={patternMode}
               lineNo={lineNumbers.get(row.key) ?? 0}
               showErrors={showErrors}
               reasons={reasons}
@@ -112,6 +147,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 
 function OarRow({
   row,
+  patternMode,
   lineNo,
   showErrors,
   reasons,
@@ -120,6 +156,7 @@ function OarRow({
   onRemove,
 }: {
   row: OarLine
+  patternMode: boolean
   lineNo: number
   showErrors: boolean
   reasons: readonly ApiReasonCategory[]
@@ -143,6 +180,168 @@ function OarRow({
   // Said at the dates as soon as both are entered, not only after "Show what's missing".
   const windowProblem = declined ? null : windowError(row.windowStart, row.windowEnd)
 
+  // The demand pattern behind the suggestion, when the row is sized by one.
+  const patternState = row.pattern
+  const pattern = patternOf(row)
+  const advisory = isAdvisory(row)
+  const waiting = awaitsWindow(row)
+  const reasonText = pattern?.reason ?? row.preview.suggestion?.reason
+  const [showWorking, setShowWorking] = useState(false)
+
+  const suggestedCell = (
+    <td className="px-3 py-3">
+      {patternState?.status === "loading" ? (
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
+          <Loader2 className="size-3.5 shrink-0 animate-spin text-action" aria-hidden />
+          Checking how this part is used…
+        </span>
+      ) : required === null ? (
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
+          <Sparkles className="size-3.5 shrink-0 text-action" aria-hidden />
+          {patternMode
+            ? "Enter the quantity you need and the consumption window to see the suggestion."
+            : "Enter the quantity you need to see the suggestion."}
+        </span>
+      ) : waiting && pattern ? (
+        <span className="inline-flex items-start gap-1.5 rounded-lg border border-dashed border-action/50 px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
+          <CalendarRange className="mt-px size-3.5 shrink-0 text-action" aria-hidden />
+          Enter the consumption window. For {PATTERN_LABELS[pattern.classification.pattern].toLowerCase()} use the
+          suggestion depends on how many months it covers.
+        </span>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {kind === "suggested" && (
+              <span
+                className={cn(
+                  "inline-flex items-baseline gap-1.5 rounded-lg px-2.5 py-1",
+                  advisory ? "bg-warning/15 text-warning" : "bg-accent text-accent-foreground"
+                )}
+              >
+                <span className="text-[11px] font-medium">{advisory ? "Guide" : "Suggested"}</span>
+                <span className="font-mono text-lg leading-none font-semibold">{row.suggested}</span>
+              </span>
+            )}
+            {kind === "covered" && (
+              <Chip tone="ready" className="py-1 text-xs">
+                <CheckCircle2 className="size-3.5" aria-hidden /> Stock covers it · suggest 0
+              </Chip>
+            )}
+            {kind === "none" && (
+              <Chip tone="muted" className="py-1 text-xs">
+                No suggestion
+              </Chip>
+            )}
+            {advisory && <Chip tone="warn">Engineering review suggested</Chip>}
+            {row.changed && (
+              <Chip tone="warn" title="The stock figures moved since this row was added; choose again.">
+                <RefreshCw className="size-3" /> Updated
+              </Chip>
+            )}
+            {patternState?.status === "error" && (
+              <Chip tone="muted" title={patternState.message}>
+                Pattern unavailable · today&apos;s rule
+              </Chip>
+            )}
+          </div>
+          {reasonText && (
+            <p className="line-clamp-3 text-[11px] leading-snug text-muted-foreground" title={reasonText}>
+              {reasonText}
+            </p>
+          )}
+          {kind === "none" ? (
+            <span className="text-[11px] text-muted-foreground">
+              {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
+            </span>
+          ) : (
+            <div
+              className="flex w-full max-w-44 flex-col gap-1.5"
+              role="group"
+              aria-label={`Quantity to lock for ${row.materialId}`}
+            >
+              <LockButton
+                due={choice === null}
+                chosen={choice === "suggested"}
+                onClick={() => onChange(withChoice(row, "suggested"))}
+                label={kind === "covered" ? "Not needed" : advisory ? `Use ${row.suggested} (guide)` : `Use ${row.suggested}`}
+                title={
+                  kind === "covered"
+                    ? "Stock and open orders already cover it: reserve nothing"
+                    : "Lock the suggested quantity"
+                }
+              />
+              <LockButton
+                due={choice === null}
+                chosen={choice === "own"}
+                onClick={() => onChange(withChoice(row, "own"))}
+                label={`Use mine (${required})`}
+                title="Lock your own quantity"
+              />
+            </div>
+          )}
+          {advisory && (
+            <span className="text-[11px] leading-snug text-muted-foreground">
+              Advisory: either choice needs no reason, and no saving is counted.
+            </span>
+          )}
+          <SavingStrip
+            saving={saving}
+            price={toNumber(row.preview.unitPrice?.price)}
+            ownChosen={choice === "own"}
+          />
+        </div>
+      )}
+    </td>
+  )
+  const windowCell = (
+    <td className="px-3 py-3">
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-col items-start gap-1">
+          <Input
+            type="date"
+            aria-label="Window start"
+            value={row.windowStart}
+            max={row.windowEnd || undefined}
+            disabled={declined}
+            aria-invalid={err("window start") || windowProblem !== null}
+            aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
+            onChange={(e) =>
+              onChange({
+                ...row,
+                windowStart: e.target.value,
+                windowEdited: true,
+              })
+            }
+            className="h-8 w-[8.5rem] text-xs"
+          />
+          <span className="pl-1 text-[11px] text-muted-foreground">to</span>
+          <Input
+            type="date"
+            aria-label="Window end"
+            value={row.windowEnd}
+            min={row.windowStart || undefined}
+            disabled={declined}
+            aria-invalid={err("window end") || windowProblem !== null}
+            aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
+            onChange={(e) =>
+              onChange({
+                ...row,
+                windowEnd: e.target.value,
+                windowEdited: true,
+              })
+            }
+            className="h-8 w-[8.5rem] text-xs"
+          />
+        </div>
+        {windowProblem && (
+          <span id={`window-error-${row.key}`} role="alert" className="text-[11px] font-medium text-destructive">
+            {windowProblem}
+          </span>
+        )}
+      </div>
+    </td>
+  )
+
   return (
     <Fragment>
       <tr
@@ -162,6 +361,23 @@ function OarRow({
             <span className="text-[11px] text-muted-foreground">
               Plant <span className="font-mono">{row.plant}</span>
             </span>
+            {pattern && (
+              <div className="mt-1 flex flex-col items-start gap-1">
+                <PatternChip pattern={pattern.classification.pattern} />
+                <span className="text-[11px] text-muted-foreground">
+                  Issued in {pattern.classification.issueMonths} of {pattern.classification.months} months
+                </span>
+                <button
+                  type="button"
+                  aria-expanded={showWorking}
+                  onClick={() => setShowWorking((v) => !v)}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-action underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ChevronDown className={cn("size-3 transition-transform", showWorking && "rotate-180")} aria-hidden />
+                  {showWorking ? "Hide usage graph" : "Show usage graph"}
+                </button>
+              </div>
+            )}
           </div>
         </td>
         <td className="px-3 py-3 text-xs text-muted-foreground">
@@ -171,9 +387,25 @@ function OarRow({
             <dt>Open PO</dt>
             <dd className="font-mono text-foreground">{figure(facts.openPoQuantity)}</dd>
             <dt>Use/month</dt>
-            <dd className="font-mono text-foreground">{figure(facts.averageMonthlyConsumption)}</dd>
-            <dt>Issues 12m</dt>
-            <dd className="font-mono text-foreground">{figure(facts.consumptionCount12m)}</dd>
+            <dd
+              className="font-mono text-foreground"
+              title={pattern ? "Average of the last 12 full months of the history" : undefined}
+            >
+              {pattern ? figure(pattern.monthlyUse) : figure(facts.averageMonthlyConsumption)}
+            </dd>
+            {pattern ? (
+              <>
+                <dt>Issue months</dt>
+                <dd className="font-mono whitespace-nowrap text-foreground">
+                  {pattern.classification.issueMonths}/{pattern.classification.months}
+                </dd>
+              </>
+            ) : (
+              <>
+                <dt>Issues 12m</dt>
+                <dd className="font-mono text-foreground">{figure(facts.consumptionCount12m)}</dd>
+              </>
+            )}
           </dl>
           {crossPlant.length > 0 && (
             <div className="mt-1 text-[11px]">
@@ -198,127 +430,17 @@ function OarRow({
             )}
           />
         </td>
-        <td className="px-3 py-3">
-          {required === null ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
-              <Sparkles className="size-3.5 shrink-0 text-action" aria-hidden />
-              Enter the quantity you need to see the suggestion.
-            </span>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {kind === "suggested" && (
-                  <span className="inline-flex items-baseline gap-1.5 rounded-lg bg-accent px-2.5 py-1 text-accent-foreground">
-                    <span className="text-[11px] font-medium">Suggested</span>
-                    <span className="font-mono text-lg leading-none font-semibold">{row.suggested}</span>
-                  </span>
-                )}
-                {kind === "covered" && (
-                  <Chip tone="ready" className="py-1 text-xs">
-                    <CheckCircle2 className="size-3.5" aria-hidden /> Stock covers it · suggest 0
-                  </Chip>
-                )}
-                {kind === "none" && (
-                  <Chip tone="muted" className="py-1 text-xs">
-                    No suggestion
-                  </Chip>
-                )}
-                {row.changed && (
-                  <Chip tone="warn" title="The stock figures moved since this row was added; choose again.">
-                    <RefreshCw className="size-3" /> Updated
-                  </Chip>
-                )}
-              </div>
-              {row.preview.suggestion?.reason && (
-                <p
-                  className="line-clamp-2 text-[11px] leading-snug text-muted-foreground"
-                  title={row.preview.suggestion.reason}
-                >
-                  {row.preview.suggestion.reason}
-                </p>
-              )}
-              {kind === "none" ? (
-                <span className="text-[11px] text-muted-foreground">Your {required} is used, with a reason.</span>
-              ) : (
-                <div
-                  className="flex w-full max-w-44 flex-col gap-1.5"
-                  role="group"
-                  aria-label={`Quantity to lock for ${row.materialId}`}
-                >
-                  <LockButton
-                    due={choice === null}
-                    chosen={choice === "suggested"}
-                    onClick={() => onChange(withChoice(row, "suggested"))}
-                    label={kind === "covered" ? "Not needed" : `Use ${row.suggested}`}
-                    title={
-                      kind === "covered"
-                        ? "Stock and open orders already cover it: reserve nothing"
-                        : "Lock the suggested quantity"
-                    }
-                  />
-                  <LockButton
-                    due={choice === null}
-                    chosen={choice === "own"}
-                    onClick={() => onChange(withChoice(row, "own"))}
-                    label={`Use mine (${required})`}
-                    title="Lock your own quantity"
-                  />
-                </div>
-              )}
-              <SavingStrip
-                saving={saving}
-                price={toNumber(row.preview.unitPrice?.price)}
-                ownChosen={choice === "own"}
-              />
-            </div>
-          )}
-        </td>
-        <td className="px-3 py-3">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-col items-start gap-1">
-              <Input
-                type="date"
-                aria-label="Window start"
-                value={row.windowStart}
-                max={row.windowEnd || undefined}
-                disabled={declined}
-                aria-invalid={err("window start") || windowProblem !== null}
-                aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
-                onChange={(e) =>
-                  onChange({
-                    ...row,
-                    windowStart: e.target.value,
-                    windowEdited: true,
-                  })
-                }
-                className="h-8 w-[8.5rem] text-xs"
-              />
-              <span className="pl-1 text-[11px] text-muted-foreground">to</span>
-              <Input
-                type="date"
-                aria-label="Window end"
-                value={row.windowEnd}
-                min={row.windowStart || undefined}
-                disabled={declined}
-                aria-invalid={err("window end") || windowProblem !== null}
-                aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
-                onChange={(e) =>
-                  onChange({
-                    ...row,
-                    windowEnd: e.target.value,
-                    windowEdited: true,
-                  })
-                }
-                className="h-8 w-[8.5rem] text-xs"
-              />
-            </div>
-            {windowProblem && (
-              <span id={`window-error-${row.key}`} role="alert" className="text-[11px] font-medium text-destructive">
-                {windowProblem}
-              </span>
-            )}
-          </div>
-        </td>
+        {patternMode ? (
+          <>
+            {windowCell}
+            {suggestedCell}
+          </>
+        ) : (
+          <>
+            {suggestedCell}
+            {windowCell}
+          </>
+        )}
         <td className="px-3 py-3">
           <Input
             aria-label={`Purpose for ${row.materialId}`}
@@ -363,6 +485,14 @@ function OarRow({
           </div>
         </td>
       </tr>
+      {pattern && showWorking && (
+        <tr className="align-top">
+          <td />
+          <td colSpan={7} className="px-3 pb-3">
+            <UsageGraph result={pattern} />
+          </td>
+        </tr>
+      )}
       {justify && quantity !== null && (
         <tr className="align-top">
           <td />
@@ -466,6 +596,73 @@ function SavingStrip({
         {ownChosen && (
           <span className="text-[11px] leading-snug text-muted-foreground">Not counted: your own number is used.</span>
         )}
+      </div>
+    </div>
+  )
+}
+
+const PATTERN_TONE: Record<DemandPattern, string> = {
+  SMOOTH: "border-border bg-muted text-foreground",
+  ERRATIC: "border-border bg-muted text-foreground",
+  INTERMITTENT: "border-action/30 bg-accent text-accent-foreground",
+  LUMPY: "border-warning/40 bg-warning/15 text-warning",
+  UNCLASSIFIED: "border-dashed border-border bg-transparent text-muted-foreground",
+}
+
+/** MOCK: the demand pattern as a tag under the material. */
+function PatternChip({ pattern }: { pattern: DemandPattern }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        PATTERN_TONE[pattern]
+      )}
+    >
+      {PATTERN_LABELS[pattern]}
+    </span>
+  )
+}
+
+/** Up to two decimals, no trailing zeros: 3.2857 -> "3.29", 2.0 -> "2". */
+function num(value: number, digits = 2): string {
+  return String(Math.round(value * 10 ** digits) / 10 ** digits)
+}
+
+/**
+ * The months the suggestion was sized from, as a bar per month: how often and
+ * how much the part is issued. A Lumpy part's largest month is marked.
+ */
+function UsageGraph({ result }: { result: PatternResult }) {
+  const c = result.classification
+  const max = Math.max(1, ...result.series.map((m) => m.quantity))
+  const first = result.series[0]?.month
+  const last = result.series[result.series.length - 1]?.month
+  return (
+    <div className="flex max-w-2xl flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
+      <span className="text-xs font-semibold text-foreground">
+        Issues per month{first && last ? `, ${first} to ${last}` : ""}
+      </span>
+      <div className="flex h-24 items-end gap-[3px]" role="img" aria-label="Monthly issues">
+        {result.series.map((m) => (
+          <div
+            key={m.month}
+            title={`${m.month}: ${num(m.quantity)}`}
+            className={cn(
+              "min-w-0 flex-1 rounded-t-sm",
+              m.quantity <= 0
+                ? "h-0.5 bg-border"
+                : c.pattern === "LUMPY" && m.quantity === result.largestMonth
+                  ? "bg-warning"
+                  : "bg-action"
+            )}
+            style={m.quantity > 0 ? { height: `${Math.max(4, (m.quantity / max) * 100)}%` } : undefined}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
+        <span>{first}</span>
+        <span>max {num(max)}</span>
+        <span>{last}</span>
       </div>
     </div>
   )

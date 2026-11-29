@@ -17,6 +17,11 @@ import type {
   ApiReasonCategory,
   QuantityChoice,
 } from "@/lib/api/assistant-requests"
+import {
+  patternSuggestion,
+  type MonthIssue,
+  type PatternResult,
+} from "@/lib/assistant/request/demand-pattern"
 import { needsJustification } from "@/lib/assistant/request/suggest"
 
 /** Used until the backend's own cap arrives with the first preview. */
@@ -129,6 +134,92 @@ export type OarLine = Common & {
   justification: Justification
   /** Set when submit found the suggestion had moved: the row was re-checked. */
   changed: boolean
+  /**
+   * MOCK (NEXT_PUBLIC_QTY_PATTERN_MOCK): the demand pattern and the suggestion
+   * sized by it, which then replaces `suggested`. Absent with the mock off.
+   */
+  pattern?: PatternState
+}
+
+/**
+ * A material's monthly issues for the pattern, as its row has them: from the
+ * backend's preview (`preview.pattern`), or loaded by the browser mock.
+ */
+export type UsageState =
+  | { status: "ready"; series: MonthIssue[]; level?: number }
+  | { status: "error"; message: string }
+
+/** The months the backend sent with the row, when its pattern is on. */
+export function previewUsage(line: OarLine): UsageState | null {
+  const sent = line.preview.pattern
+  if (!sent) return null
+  return { status: "ready", series: sent.series, level: sent.serviceLevel }
+}
+
+export type PatternState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; result: PatternResult }
+
+/** The pattern's result, when it has one. */
+export function patternOf(line: OarLine): PatternResult | null {
+  return line.pattern?.status === "ready" ? line.pattern.result : null
+}
+
+/** Intermittent / Lumpy rows without window dates: no number until the window is entered. */
+export function awaitsWindow(line: OarLine): boolean {
+  return patternOf(line)?.needsWindow === true
+}
+
+/**
+ * No number to lock yet: the usage history is still loading, or the window is
+ * not entered. Nothing is locked for the requester meanwhile -- in particular
+ * not "Use mine", which an empty suggestion would otherwise force.
+ */
+export function suggestionPending(line: OarLine): boolean {
+  return line.pattern?.status === "loading" || awaitsWindow(line)
+}
+
+/** Lumpy rows: the number is a guide for engineering review; no reason, no saving. */
+export function isAdvisory(line: OarLine): boolean {
+  const result = patternOf(line)
+  return result !== null && result.advisory && !result.needsWindow
+}
+
+/**
+ * MOCK: the row with its suggestion sized by demand pattern. `usage` undefined
+ * means still loading; an error falls back to the backend's suggestion. Returns
+ * the same row when nothing changed, so it can run on every render.
+ *
+ * A lock follows the number it was made on: "Use N" stays locked and moves with
+ * the suggestion when the window changes; "Use mine" is kept as it is.
+ */
+export function withPattern(line: OarLine, usage: UsageState | undefined): OarLine {
+  if (!usage) return line.pattern?.status === "loading" ? line : { ...line, pattern: { status: "loading" } }
+  if (usage.status === "error") {
+    const backend = toNumber(line.preview.suggestion?.quantity)
+    if (line.pattern?.status === "error" && line.suggested === backend) return line
+    return relock({ ...line, pattern: { status: "error", message: usage.message } }, backend)
+  }
+  const facts = line.preview.facts ?? {}
+  const result = patternSuggestion({
+    series: usage.series,
+    stockOnHand: toNumber(facts.stockOnHand) ?? 0,
+    openPoQuantity: toNumber(facts.openPoQuantity) ?? 0,
+    windowStart: line.windowStart,
+    windowEnd: line.windowEnd,
+    level: usage.level,
+  })
+  const current = patternOf(line)
+  if (current !== null && current.signature === result.signature && line.suggested === result.suggested) return line
+  return relock({ ...line, pattern: { status: "ready", result } }, result.suggested)
+}
+
+function relock(line: OarLine, suggested: number | null): OarLine {
+  const keep = line.choice ?? null
+  // A "Use N" lock on 0 means not needed; it no longer holds once N is positive.
+  const decision = keep === "suggested" ? (suggested === 0 ? "not_needed" : "proceed") : line.decision
+  return withRequired({ ...line, suggested, decision }, line.required ?? "", keep)
 }
 
 export type RepairableLine = Common & {
@@ -257,6 +348,7 @@ export function requiredOf(line: OarLine): number | null {
  * the suggestion only when that was 0 -- stock already covered it.
  */
 export function choiceOf(line: OarLine): QuantityChoice | null {
+  if (suggestionPending(line)) return line.choice === "own" ? "own" : null
   if (line.suggested === null) return "own"
   if (line.choice) return line.choice
   if (line.decision === "not_needed") return line.suggested === 0 ? "suggested" : "own"
@@ -269,7 +361,8 @@ export function choiceOf(line: OarLine): QuantityChoice | null {
  * that still holds (the requester's own number follows what they type).
  */
 export function withRequired(line: OarLine, required: string, keep: QuantityChoice | null = null): OarLine {
-  const next = { ...line, required, choice: line.suggested === null ? ("own" as const) : keep }
+  const forcedOwn = line.suggested === null && !suggestionPending(line)
+  const next = { ...line, required, choice: forcedOwn ? ("own" as const) : keep }
   // The usage window is the requester's to enter: never filled in for them (UAT, 7-Nov-2026).
   return { ...next, quantity: lockedQuantity(next) }
 }
@@ -285,7 +378,7 @@ export function withChoice(line: OarLine, choice: QuantityChoice): OarLine {
 }
 
 function lockedQuantity(line: OarLine): string {
-  const choice = line.suggested === null ? "own" : line.choice
+  const choice = line.suggested === null && !suggestionPending(line) ? "own" : line.choice
   if (choice === "own") return requiredOf(line) === null ? "" : String(requiredOf(line))
   if (choice === "suggested" && line.suggested !== null && line.suggested > 0) return String(line.suggested)
   return ""
@@ -311,7 +404,8 @@ export function savingOf(line: OarLine): LineSaving | null {
   const price = toNumber(line.preview.unitPrice?.price)
   const priceNote = line.preview.unitPrice?.note ?? (line.preview.unitPrice ? null : "No price")
   let units: number | null
-  if (line.suggested === null) units = null
+  // A Lumpy guide is not a suggestion a saving can be counted against.
+  if (line.suggested === null || isAdvisory(line)) units = null
   else if (line.decision === "not_needed") units = line.suggested > 0 ? 0 : required
   else units = Math.max(required - (parseQuantity(line.quantity) ?? required), 0)
   return { units, value: units === null || price === null ? null : units * price, priceNote }
@@ -343,6 +437,10 @@ export function requestSaving(rows: readonly DraftLine[]): { units: number; valu
 /** Whether the OAR row's quantity needs a reason, as it stands. */
 export function oarNeedsJustification(line: OarLine): boolean {
   if (line.decision !== "proceed") return false
+  // Pattern mock: no reason against a guide, a missing pattern, or a window not yet entered.
+  if (suggestionPending(line)) return false
+  const result = patternOf(line)
+  if (result !== null && (result.advisory || result.method === "none")) return false
   const quantity = parseQuantity(line.quantity)
   // Your own number under the suggestion needs a reason too (3 Nov), not only one above it.
   if (choiceOf(line) === "own" && line.suggested !== null && quantity !== null && quantity < line.suggested) {
@@ -454,7 +552,12 @@ export function answersOf(line: DraftLine): ApiLineAnswers {
       purpose: proceed ? line.purpose.trim() : null,
       reasonCategory: reason ? line.justification.reasonCategory : null,
       freeText: reason ? line.justification.freeText.trim() : null,
-      seenSuggestedQuantity: line.preview.suggestion?.quantity ?? null,
+      // Sized by pattern, the number the screen showed is the one submit checks.
+      seenSuggestedQuantity: patternOf(line)
+        ? line.suggested === null
+          ? null
+          : String(line.suggested)
+        : (line.preview.suggestion?.quantity ?? null),
       // Only with a required quantity: a row marked not needed before one was typed saves nothing.
       ...(required !== null ? { requiredQuantity: String(required), quantityChoice: choiceOf(line) } : {}),
     }
