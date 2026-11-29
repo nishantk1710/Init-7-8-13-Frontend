@@ -41,6 +41,21 @@ export type ApiPreviewLine = {
   alsoMatched: string | null
   /** OAR only: what a saving is valued at. Absent on a backend older than 3 Nov. */
   unitPrice?: ApiUnitPrice | null
+  /**
+   * OAR with the backend's I13_QTY_PATTERN_ENABLED (27-Nov-2026): the demand
+   * pattern and the monthly issues it was told from, so the screen sizes the
+   * suggestion as the window changes. Absent with it off.
+   */
+  pattern?: ApiDemandPattern | null
+}
+
+export type ApiDemandPattern = {
+  pattern: string
+  /** The last full month of usage the series ends at, `YYYY-MM`. */
+  lastMonth: string
+  /** The safety level an Intermittent / Lumpy suggestion covers, e.g. 0.9. */
+  serviceLevel: number
+  series: { month: string; quantity: number }[]
 }
 
 /** The plant's replacement price as I07 reads it (MBEW VERPR ÷ PEINH), in ZAR. */

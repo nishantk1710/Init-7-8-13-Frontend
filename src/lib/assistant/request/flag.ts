@@ -23,3 +23,17 @@ export const ASSISTANT_REQUESTS = process.env.NEXT_PUBLIC_ASSISTANT_REQUESTS ===
 export const ASSISTANT_CHAT = process.env.NEXT_PUBLIC_ASSISTANT_CHAT === "true"
 
 export const SINGLE_AS_REQUEST = ASSISTANT_REQUESTS && !ASSISTANT_CHAT
+
+/**
+ * MOCK (27-Nov-2026): the OAR request screen sizes its suggestion by demand
+ * pattern, worked out in the browser (demand-pattern.ts). The window moves
+ * ahead of the suggestion. The backend still checks today's rule on submit,
+ * so a line locked to a different number is refused: try it with Save draft.
+ *
+ *   NEXT_PUBLIC_QTY_PATTERN_MOCK=true          on
+ *   NEXT_PUBLIC_QTY_PATTERN_LAST_MONTH=2026-03 the last full month of usage
+ *                                              (non-prod's extract ends there);
+ *                                              unset = the history's last month
+ */
+export const QTY_PATTERN_MOCK = process.env.NEXT_PUBLIC_QTY_PATTERN_MOCK === "true"
+export const QTY_PATTERN_LAST_MONTH = process.env.NEXT_PUBLIC_QTY_PATTERN_LAST_MONTH?.trim() || null
