@@ -10,6 +10,7 @@ import {
   patternSuggestion,
   planMonths,
   windowMonths,
+  zScore,
   type MonthIssue,
 } from "@/lib/assistant/request/demand-pattern"
 import {
@@ -96,10 +97,44 @@ describe("month table", () => {
 describe("patternSuggestion", () => {
   const held = { stockOnHand: 0, openPoQuantity: 0 }
 
-  it("keeps today's method for Smooth", () => {
+  it("waits for the window on Smooth too", () => {
     const r = patternSuggestion({ series: series(FILTER), stockOnHand: 4, openPoQuantity: 0, windowStart: "", windowEnd: "" })
     expect(r.method).toBe("average")
-    expect(r.suggested).toBe(108) // 9.33 x 12 = 112, less 4
+    expect(r.needsWindow).toBe(true)
+    expect(r.suggested).toBeNull()
+  })
+
+  it("sizes Smooth as the window's average use plus a buffer, held to one year's use", () => {
+    const filter = (end: string) =>
+      patternSuggestion({ series: series(FILTER), stockOnHand: 4, openPoQuantity: 0, windowStart: "2026-11-27", windowEnd: end })
+    // 232 / 24 = 9.67 a month, sd 4.14. 3 months: 29 + 1.2816 x 4.14 x sqrt(3) = 38.2 -> 39, less 4.
+    const three = filter("2027-02-27")
+    expect(three.suggested).toBe(35)
+    expect(three.buffer?.toFixed(1)).toBe("9.2")
+    expect(three.ceiling).toBe(116)
+    expect(filter("2027-05-27").suggested).toBe(67) // 58 + 13 -> 71, less 4
+    const twelve = filter("2027-11-27") // 116 + 18.4 -> 135, held to 116
+    expect([twelve.capped, twelve.target, twelve.suggested]).toEqual([true, 116, 112])
+  })
+
+  it("gives Erratic the bigger buffer", () => {
+    const steady = Array(24).fill(10)
+    const swinging = Array.from({ length: 24 }, (_, i) => (i % 2 ? 18 : 2))
+    expect(classify(steady).pattern).toBe("SMOOTH")
+    expect(classify(swinging).pattern).toBe("ERRATIC")
+    const win = { ...held, windowStart: "2026-11-27", windowEnd: "2027-02-27" }
+    const a = patternSuggestion({ series: series(steady), ...win })
+    const b = patternSuggestion({ series: series(swinging), ...win })
+    expect(a.suggested).toBe(30)
+    expect(a.buffer).toBe(0)
+    expect(b.suggested!).toBeGreaterThan(30)
+  })
+
+  it("takes z from the normal distribution, as Python's NormalDist", () => {
+    expect(zScore(0.9).toFixed(4)).toBe("1.2816")
+    expect(zScore(0.8).toFixed(4)).toBe("0.8416")
+    expect(zScore(0.99).toFixed(4)).toBe("2.3263")
+    expect(zScore(0.5)).toBe(0)
   })
 
   it("waits for the window on Intermittent", () => {
@@ -114,8 +149,11 @@ describe("patternSuggestion", () => {
     expect(three.suggested).toBe(7) // 2 x 3.29 = 6.6 -> 7
     const six = patternSuggestion({ series: series(SEAL), ...held, windowStart: "2026-11-27", windowEnd: "2027-05-27" })
     expect(six.planMonths).toBe(3)
-    expect(six.capped).toBe(true)
-    expect(six.suggested).toBe(9) // 3 x 3.29 = 9.9 -> 10, ceiling 0.75 x 12 = 9
+    expect(six.capped).toBe(false)
+    expect(six.ceiling).toBe(11) // one year's use from the 24 months: 23 / 2
+    expect(six.suggested).toBe(10) // 3 x 3.29 = 9.9 -> 10
+    const twelve = patternSuggestion({ series: series(SEAL), ...held, windowStart: "2026-11-27", windowEnd: "2027-11-27" })
+    expect([twelve.capped, twelve.suggested]).toEqual([true, 11])
   })
 
   it("gives Lumpy a guide from the median size", () => {
@@ -127,14 +165,17 @@ describe("patternSuggestion", () => {
 
   it("states the 24 months and the chance, word for word as the backend", () => {
     const win = (start: string, end: string) => ({ ...held, windowStart: start, windowEnd: end })
-    expect(patternSuggestion({ series: series(FILTER), stockOnHand: 4, openPoQuantity: 0, windowStart: "", windowEnd: "" }).reason).toBe(
-      "Last 24 months (Apr 2024 – Mar 2026): used steadily. The last 12 months averaged 9.33 a month × 12 = 112. Minus 4 in stock or on order = 108."
+    expect(patternSuggestion({ series: series(FILTER), ...win("2026-11-27", "2027-02-27"), stockOnHand: 4 }).reason).toBe(
+      "Last 24 months (Apr 2024 – Mar 2026): used steadily, 9.67 a month on average. For your 3-month window: 9.67 × 3 = 29, plus 9.2 in case use runs higher ≈ 39 (about a 90% chance of being enough). Minus 4 in stock or on order = 35."
+    )
+    expect(patternSuggestion({ series: series(FILTER), ...win("2026-11-27", "2027-11-27"), stockOnHand: 4 }).reason).toBe(
+      "Last 24 months (Apr 2024 – Mar 2026): used steadily, 9.67 a month on average. For your 12-month window: 9.67 × 12 = 116, plus 18.4 in case use runs higher ≈ 135 (about a 90% chance of being enough), held to one year's use (116). Minus 4 in stock or on order = 112."
     )
     expect(patternSuggestion({ series: series(SEAL), ...win("2026-11-27", "2027-02-27") }).reason).toBe(
       "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 3-month window, planning for 2 months of use has a 97% chance of being enough (90% needed): 2 × 3.3 ≈ 7. Minus 0 in stock or on order = 7."
     )
     expect(patternSuggestion({ series: series(SEAL), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
-      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 6-month window, planning for 3 months of use has a 93% chance of being enough (90% needed): 3 × 3.3 ≈ 10, held to one year's use (9). Minus 0 in stock or on order = 9."
+      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 6-month window, planning for 3 months of use has a 93% chance of being enough (90% needed): 3 × 3.3 ≈ 10. Minus 0 in stock or on order = 10."
     )
     expect(patternSuggestion({ series: series(ROLLER), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
       "Last 24 months (Apr 2024 – Mar 2026): used in 11 of 24 months (a 46% chance in any month), usually 10 at a time but up to 37 in a month, so amounts are hard to predict. Rough guide for your 6-month window: 4 months of use (92% chance of being enough) × 10 = 40. Minus 0 in stock or on order = 40."
@@ -207,8 +248,8 @@ describe("withPattern (mock)", () => {
     expect(row.quantity).toBe("7")
     expect(savingOf(row)?.value).toBe(300) // (10 - 7) x R 100
     row = withPattern(dated(row, "2027-05-27"), ready(SEAL))
-    expect(row.suggested).toBe(9)
-    expect(row.quantity).toBe("9")
+    expect(row.suggested).toBe(10)
+    expect(row.quantity).toBe("10")
   })
 
   it("treats Lumpy as a guide: no reason, no saving", () => {

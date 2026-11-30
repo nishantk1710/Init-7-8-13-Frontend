@@ -205,8 +205,7 @@ function OarRow({
       ) : waiting && pattern ? (
         <span className="inline-flex items-start gap-1.5 rounded-lg border border-dashed border-action/50 px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
           <CalendarRange className="mt-px size-3.5 shrink-0 text-action" aria-hidden />
-          Enter the consumption window. For {PATTERN_LABELS[pattern.classification.pattern].toLowerCase()} use the
-          suggestion depends on how many months it covers.
+          Enter the consumption window: the suggestion depends on how many months it covers.
         </span>
       ) : (
         <div className="flex flex-col gap-2">
@@ -389,7 +388,7 @@ function OarRow({
             <dt>Use/month</dt>
             <dd
               className="font-mono text-foreground"
-              title={pattern ? "Average of the last 12 full months of the history" : undefined}
+              title={pattern ? "Average of the 24 months of history" : undefined}
             >
               {pattern ? figure(pattern.monthlyUse) : figure(facts.averageMonthlyConsumption)}
             </dd>
