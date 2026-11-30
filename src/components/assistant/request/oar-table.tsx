@@ -245,7 +245,7 @@ function OarRow({
             )}
           </div>
           {reasonText && (
-            <p className="line-clamp-3 text-[11px] leading-snug text-muted-foreground" title={reasonText}>
+            <p className="text-[11px] leading-snug text-muted-foreground">
               {reasonText}
             </p>
           )}
