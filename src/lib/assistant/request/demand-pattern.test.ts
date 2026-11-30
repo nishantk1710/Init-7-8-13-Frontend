@@ -125,6 +125,25 @@ describe("patternSuggestion", () => {
     expect(r.suggested).toBe(40) // 4 x 10
   })
 
+  it("states the 24 months and the chance, word for word as the backend", () => {
+    const win = (start: string, end: string) => ({ ...held, windowStart: start, windowEnd: end })
+    expect(patternSuggestion({ series: series(FILTER), stockOnHand: 4, openPoQuantity: 0, windowStart: "", windowEnd: "" }).reason).toBe(
+      "Last 24 months (Apr 2024 – Mar 2026): used steadily. The last 12 months averaged 9.33 a month × 12 = 112. Minus 4 in stock or on order = 108."
+    )
+    expect(patternSuggestion({ series: series(SEAL), ...win("2026-11-27", "2027-02-27") }).reason).toBe(
+      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 3-month window, planning for 2 months of use has a 97% chance of being enough (90% needed): 2 × 3.3 ≈ 7. Minus 0 in stock or on order = 7."
+    )
+    expect(patternSuggestion({ series: series(SEAL), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
+      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 6-month window, planning for 3 months of use has a 93% chance of being enough (90% needed): 3 × 3.3 ≈ 10, held to one year's use (9). Minus 0 in stock or on order = 9."
+    )
+    expect(patternSuggestion({ series: series(ROLLER), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
+      "Last 24 months (Apr 2024 – Mar 2026): used in 11 of 24 months (a 46% chance in any month), usually 10 at a time but up to 37 in a month, so amounts are hard to predict. Rough guide for your 6-month window: 4 months of use (92% chance of being enough) × 10 = 40. Minus 0 in stock or on order = 40."
+    )
+    expect(patternSuggestion({ series: series(FIRST_AID), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
+      "Last 24 months (Apr 2024 – Mar 2026): used in only 3 months. At least 5 are needed to see a pattern, so no quantity is suggested."
+    )
+  })
+
   it("suggests nothing without enough history", () => {
     const r = patternSuggestion({ series: series(FIRST_AID), ...held, windowStart: "2026-11-27", windowEnd: "2027-05-27" })
     expect(r.method).toBe("none")
