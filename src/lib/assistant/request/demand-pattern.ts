@@ -217,7 +217,23 @@ function fmt(value: number, digits = 2): string {
   return value.toFixed(digits).replace(/\.?0+$/, "")
 }
 
-const pct = (v: number) => `${Math.round(v * 100)}%`
+const pct = (v: number) => `${Math.floor(v * 100 + 0.5 + 1e-9)}%`
+/** A chance of being enough, never rounded up past what it is. */
+const pctDown = (v: number) => `${Math.floor(v * 100 + 1e-9)}%`
+const monthsWord = (n: number) => (n === 1 ? "month" : "months")
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+/** `2024-04` -> `Apr 2024`. */
+function monthLabel(month: string): string {
+  const [year, number] = month.split("-").map(Number)
+  return Number.isFinite(year) && number >= 1 && number <= 12 ? `${MONTH_ABBR[number - 1]} ${year}` : month
+}
+
+/** `Last 24 months (Apr 2024 – Mar 2026)`: the months the suggestion reads. */
+function historyLabel(series: readonly MonthIssue[]): string {
+  if (series.length === 0) return "Last 0 months"
+  return `Last ${series.length} months (${monthLabel(series[0].month)} – ${monthLabel(series[series.length - 1].month)})`
+}
 
 export function patternSuggestion(input: {
   series: readonly MonthIssue[]
@@ -255,6 +271,7 @@ export function patternSuggestion(input: {
     signature: [classification.pattern, r.method, r.windowMonths, r.planMonths, r.target, r.suggested, held].join("|"),
   })
   const { pattern, issueMonths, months } = classification
+  const history = historyLabel(input.series)
 
   if (pattern === "UNCLASSIFIED") {
     return sign({
@@ -264,8 +281,9 @@ export function patternSuggestion(input: {
       suggested: null,
       advisory: false,
       reason:
-        `Issued in ${issueMonths} of ${months} months. At least ${MIN_ISSUE_MONTHS} are needed to tell a ` +
-        "pattern, so no quantity is suggested.",
+        `${history}: ` +
+        (issueMonths === 0 ? "not used at all" : `used in only ${issueMonths} ${monthsWord(issueMonths)}`) +
+        `. At least ${MIN_ISSUE_MONTHS} are needed to see a pattern, so no quantity is suggested.`,
     })
   }
 
@@ -281,8 +299,9 @@ export function patternSuggestion(input: {
       suggested,
       advisory: false,
       reason:
-        `${pattern === "SMOOTH" ? "Steady use" : "Used most months, amounts vary"}: ${fmt(monthlyUse)} a month × ` +
-        `${COVER_CEILING_MONTHS}-month ceiling = ${fmt(raw, 1)}, less ${fmt(held)} on hand and on order.`,
+        `${history}: ${pattern === "SMOOTH" ? "used steadily" : "used most months, amounts vary"}. ` +
+        `The last 12 months averaged ${fmt(monthlyUse)} a month × ${COVER_CEILING_MONTHS} = ${fmt(raw, 1)}. ` +
+        `Minus ${fmt(held)} in stock or on order = ${suggested}.`,
     })
   }
 
@@ -324,10 +343,12 @@ export function patternSuggestion(input: {
       suggested,
       advisory: false,
       reason:
-        `Used in about ${pct(chance)} of months, ~${fmt(typicalSize, 1)} each time. Planning for ${k} of ${w} ` +
-        `${w === 1 ? "month" : "months"} covers ${pct(level)}: ${k} × ${fmt(typicalSize)} = ${fmt(raw, 1)} → ${plan}` +
-        (capped ? `, held to the ${COVER_CEILING_MONTHS}-month ceiling of ${ceiling}` : "") +
-        `, less ${fmt(held)} on hand and on order.`,
+        `${history}: used in ${issueMonths} of ${months} months (a ${pct(chance)} chance in any month), ` +
+        `about ${fmt(typicalSize, 1)} each time. For your ${w}-month window, planning for ${k} ${monthsWord(k)} ` +
+        `of use has a ${pctDown(table[k].cumulative)} chance of being enough (${pct(level)} needed): ` +
+        `${k} × ${fmt(typicalSize, 1)} ≈ ${plan}` +
+        (capped ? `, held to one year's use (${ceiling})` : "") +
+        `. Minus ${fmt(held)} in stock or on order = ${suggested}.`,
     })
   }
 
@@ -335,6 +356,7 @@ export function patternSuggestion(input: {
   const largestMonth = Math.max(...classification.sizes)
   const raw = k * typicalSize
   const target = Math.ceil(raw - 1e-9)
+  const suggested = Math.max(0, Math.floor(target - held + 1e-9))
   return sign({
     ...base,
     chance,
@@ -346,10 +368,13 @@ export function patternSuggestion(input: {
     target,
     method: "advisory",
     needsWindow: false,
-    suggested: Math.max(0, Math.floor(target - held + 1e-9)),
+    suggested,
     advisory: true,
     reason:
-      `Uneven use: usually ${fmt(typicalSize)} a month, but ${fmt(largestMonth)} in one month. Guide only: ` +
-      `${k} of ${w} ${w === 1 ? "month" : "months"} × ${fmt(typicalSize)} = ${target}, less ${fmt(held)} on hand and on order.`,
+      `${history}: used in ${issueMonths} of ${months} months (a ${pct(chance)} chance in any month), usually ` +
+      `${fmt(typicalSize)} at a time but up to ${fmt(largestMonth)} in a month, so amounts are hard to predict. ` +
+      `Rough guide for your ${w}-month window: ${k} ${monthsWord(k)} of use ` +
+      `(${pctDown(table[k].cumulative)} chance of being enough) × ${fmt(typicalSize)} = ${target}. ` +
+      `Minus ${fmt(held)} in stock or on order = ${suggested}.`,
   })
 }
