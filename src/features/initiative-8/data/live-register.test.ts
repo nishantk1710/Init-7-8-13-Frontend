@@ -661,9 +661,13 @@ describe("registerRowsToCsv", () => {
     // A PO line is named by the PR it was raised from, not by its PO -- the
     // same column, read the same way, on both rows (27-Nov-2026).
     expect(cell(po, "Repair PR")).toBe("2000028388/10")
-    expect(cell(po, "Department")).toBe("10303 · ENGG-PLANT MAINT")
+    // "Requisitioner", not "Department": AFNAM is a 5-digit department code
+    // only on a repair PR. On a new purchase it holds a desk -- REP, BINCO,
+    // GINCO, OAR, POD, BMW -- so the old heading was wrong on most rows once
+    // purchases were listed (1-Dec-2026).
+    expect(cell(po, "Requisitioner")).toBe("10303 · ENGG-PLANT MAINT")
     expect(cell(pr, "Repair PR")).toBe("2000028756/10")
-    expect(cell(pr, "Department")).toBe("40200")
+    expect(cell(pr, "Requisitioner")).toBe("40200")
     // The PO is still written down, in the reference columns at the end.
     expect(cell(po, "Repair PO")).toBe("4500001052/1310")
     expect(cell(pr, "Repair PO")).toBe("")

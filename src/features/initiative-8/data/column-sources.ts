@@ -31,7 +31,7 @@ export const I08_COLUMN_SOURCES = {
     "SAP: RESB-RSNUM — the repair order whose 543 line raised this line's PR · empty on a new purchase, which no reservation raises",
   vendor: "SAP: EKKO-LIFNR (supplier) · name from LFA1-NAME1",
   department:
-    "SAP: EBAN-AFNAM (requisitioner) on the line's PR — the department code VZI types · the name beside it is Spares AI's department list",
+    "SAP: EBAN-AFNAM (requisitioner) on the line's PR · a 5-digit department code on a repair, a desk (REP, BINCO, GINCO, OAR, POD, BMW) on a new purchase · the name beside a code is Spares AI's department list",
   stage:
     "Calculated from SAP: At vendor once a 541 on the line is attributable (MSEG), PO issued until then; PR raised while EBAN has no PO yet",
   expectedBack:

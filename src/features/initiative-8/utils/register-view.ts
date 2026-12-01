@@ -59,7 +59,7 @@ export const REGISTER_CSV_HEADERS = [
   "Description",
   "Plant",
   "Vendor",
-  "Department",
+  "Requisitioner",
   "Qty under repair",
   "Repair status",
   "Days in current stage",

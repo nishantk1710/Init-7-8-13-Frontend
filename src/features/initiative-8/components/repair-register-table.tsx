@@ -265,7 +265,7 @@ export function RepairRegisterTable({
     },
     filters.department && {
       key: "department",
-      label: `Department: ${facets.departments.find((d) => d.value === filters.department)?.label ?? filters.department}`,
+      label: `Requisitioner: ${facets.departments.find((d) => d.value === filters.department)?.label ?? filters.department}`,
     },
   ].filter((chip): chip is { key: string; label: string } => Boolean(chip))
 
@@ -464,7 +464,7 @@ export function RepairRegisterTable({
                   <Head source="reservation">Reservation</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
-                  <Head source="department">Department</Head>
+                  <Head source="department">Requisitioner</Head>
                   <Head source="stage">Stage</Head>
                   <Head source="expectedBack">Expected back</Head>
                   <Head right wrap source="daysOpen">
