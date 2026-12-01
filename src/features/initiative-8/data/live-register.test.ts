@@ -664,6 +664,9 @@ describe("registerRowsToCsv", () => {
     expect(cell(po, "Department")).toBe("10303 · ENGG-PLANT MAINT")
     expect(cell(pr, "Repair PR")).toBe("2000028756/10")
     expect(cell(pr, "Department")).toBe("40200")
+    // The PO is still written down, in the reference columns at the end.
+    expect(cell(po, "Repair PO")).toBe("4500001052/1310")
+    expect(cell(pr, "Repair PO")).toBe("")
   })
 
   it("exports no lead-time verdict where there is no benchmark", () => {

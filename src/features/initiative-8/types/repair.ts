@@ -81,6 +81,14 @@ export type OverdueStatus = "ON_TIME" | "OVERDUE" | "NO_DUE_DATE" | "RECEIVED" |
 export type RegisterLineKind = "PO" | "PR"
 
 /**
+ * Whether SAP still has the line open — its "Delivery completed" flag.
+ *
+ * Two values, not three: a deleted line is never listed, so there is nothing
+ * for a "Cancelled" to describe.
+ */
+export type RegisterLineStatus = "OPEN" | "CLOSED"
+
+/**
  * Where a repair line stands against the material's planned delivery time.
  *
  * Served by `GET /api/i8/register` as `leadTimeStatus`. A **second,
@@ -152,6 +160,22 @@ export interface RepairChain {
   qtyUnderRepair: number
   repairPR: SAPDocumentReference
   repairPO?: SAPDocumentReference
+
+  /**
+   * `OPEN` or `CLOSED` — SAP's "Delivery completed" flag. The register lists
+   * closed lines since 23-Nov-2026; before that every row was open, so a row
+   * without this field is read as open.
+   */
+  lineStatus?: RegisterLineStatus
+
+  /**
+   * `RESB.RSNUM` of the repair order whose reservation raised this line's PR.
+   *
+   * Undefined is normal rather than missing data: a new-buy PR names no
+   * reservation (3 of 6,259 do), and nor does a repair raised outside the
+   * reservation flow. The cell shows a dash, not an error.
+   */
+  reservation?: string
 
   /**
    * Optional: the vendor comes from the purchase-order header, and 455 of the

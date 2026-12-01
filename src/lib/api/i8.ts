@@ -128,6 +128,15 @@ export type ApiRepairChain = {
   repairPr: ApiSAPDocumentReference
   repairPo: ApiSAPDocumentReference | null
 
+  /**
+   * "OPEN" or "CLOSED" — SAP's "Delivery completed" flag (23-Nov-2026).
+   * Optional: a backend deployed before closed lines were listed omits it,
+   * and everything it sends is open.
+   */
+  lineStatus?: string | null
+  /** RESB.RSNUM of the repair order behind this line's PR; null is normal. */
+  reservation?: string | null
+
   /** Null on the 455 lines whose purchase-order header is not in the extract. */
   vendor: string | null
   /** Null unless the vendor master knows this vendor — it usually does not. */
@@ -626,6 +635,12 @@ export type RegisterQuery = {
    *  or `notOrdered` (PR raised, no PO yet). `viewCounts` counts each before
    *  it applies. */
   view?: string
+  /**
+   * `open`, `closed` or `all` — SAP's "Delivery completed" flag (23-Nov-2026).
+   * Omitted means open, which is the backend's own default and what keeps
+   * every caller that predates closed lines seeing the register it saw.
+   */
+  lineStatus?: string
   /** Material number or description, repair line, or the PO or PR number. */
   q?: string
   page?: number

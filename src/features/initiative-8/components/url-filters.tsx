@@ -93,6 +93,7 @@ export function UrlSelect({
   onChange,
   allLabel,
   options,
+  emptyValue,
   className,
 }: {
   /** The value in the URL; empty for "all". */
@@ -100,17 +101,34 @@ export function UrlSelect({
   onChange: (value: string) => void
   allLabel: string
   options: { value: string; label: string }[]
+  /**
+   * Which of `options` the empty URL value stands for, when that is not "all".
+   *
+   * The register's line-status filter is the case this exists for: leaving it
+   * out of the URL means OPEN, not everything, because open is what the
+   * register has always meant and what the backend defaults to. Without this
+   * the implicit "all" entry below is rendered as well as the caller's own
+   * "Open lines", and the list shows it twice.
+   *
+   * With it set, only `options` are rendered, and choosing the empty one
+   * clears the parameter rather than writing a value the default already says.
+   */
+  emptyValue?: string
   className?: string
 }) {
   const labels = Object.fromEntries(options.map((o) => [o.value, o.label]))
+  const selected = value || emptyValue || ""
   // The whole name on hover: the button keeps to one line.
-  const shown = value ? (labels[value] ?? value) : allLabel
+  const shown = selected ? (labels[selected] ?? selected) : allLabel
   return (
     <Select
-      value={value || ALL}
+      value={selected || ALL}
       onValueChange={(v) => {
         const next = v ?? ALL
-        onChange(next === ALL ? "" : next)
+        // The empty one writes nothing: a URL carrying the default says the
+        // same thing as one that leaves it out, and the shorter is the link
+        // people paste.
+        onChange(next === ALL || next === emptyValue ? "" : next)
       }}
     >
       {/* A set filter looks set -- tinted, in the link colour -- so a page
@@ -124,13 +142,13 @@ export function UrlSelect({
         )}
       >
         <SelectValue placeholder={allLabel}>
-          {(selected: string) => (selected === ALL ? allLabel : labels[selected] ?? selected)}
+          {(shownValue: string) => (shownValue === ALL ? allLabel : labels[shownValue] ?? shownValue)}
         </SelectValue>
       </SelectTrigger>
       {/* Portalled out of the page, so it carries the I08 look itself. Opens
           under the button rather than over it, so it can be wider. */}
       <SelectContent className={FILTER_LIST_CLASS} alignItemWithTrigger={false} align="start">
-        <SelectItem value={ALL}>{allLabel}</SelectItem>
+        {emptyValue === undefined && <SelectItem value={ALL}>{allLabel}</SelectItem>}
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}

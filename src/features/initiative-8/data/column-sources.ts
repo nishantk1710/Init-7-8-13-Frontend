@@ -25,6 +25,8 @@ export const I08_COLUMN_SOURCES = {
   repairPr:
     "SAP: EKPO-BANFN / BNFPO — the PR a repair PO line was raised from · EBAN-BANFN / BNFPO on a PR row with no PO yet",
   repairPo: "SAP: EKPO-EBELN / EBELP (PO / item)",
+  reservation:
+    "SAP: RESB-RSNUM — the repair order whose 543 line raised this line's PR · empty on a new purchase, which no reservation raises",
   vendor: "SAP: EKKO-LIFNR (supplier) · name from LFA1-NAME1",
   department:
     "SAP: EBAN-AFNAM (requisitioner) on the line's PR — the department code VZI types · the name beside it is Spares AI's department list",

@@ -143,7 +143,12 @@ export function RepairDetailPage({
   }
 
   const late = chain.daysRemainingInRepair !== undefined && chain.daysRemainingInRepair < 0 ? -chain.daysRemainingInRepair : 0
-  const overdue = isRepairOverdue(chain)
+  // SAP has settled a closed line, so it is not late and nobody needs to
+  // chase its vendor -- the banners below are all about work in flight
+  // (24-Nov-2026).
+  const closed = chain.lineStatus === "CLOSED"
+  const received = closed && chain.qtyUnderRepair === 0
+  const overdue = !closed && isRepairOverdue(chain)
   // No PO yet: nothing to declare against, no vendor to chase, no date agreed.
   const requested = isPrOnly(chain)
   const banner = requested ? repairRequestBanner(chain) : null
@@ -183,7 +188,15 @@ export function RepairDetailPage({
           {chain.expectedReturn ?? "on an unrecorded date"}. Follow up with {vendorLabel(chain)}.
         </Banner>
       )}
-      {!overdue && !requested && hasNoDueDate(chain) && isOpenRepair(chain) && (
+      {closed && (
+        <Banner tone="info" icon={<Check className="mt-0.5 size-[18px] shrink-0" />}>
+          <b className="font-semibold">{received ? "Received." : "Closed in SAP."}</b>{" "}
+          {received
+            ? "The units came back and SAP marked the line Delivery completed. It is here as history, not as work in hand."
+            : "SAP marked the line Delivery completed with nothing received against it — a buyer closed it rather than a goods receipt doing so."}
+        </Banner>
+      )}
+      {!closed && !overdue && !requested && hasNoDueDate(chain) && isOpenRepair(chain) && (
         // Its own state, not "on time": nobody agreed a return date, so there
         // is nothing to be late against and nothing will chase it.
         <Banner tone="warn" icon={<Calendar className="mt-0.5 size-[18px] shrink-0" />}>
@@ -478,24 +491,43 @@ function RepairTimeline({ chain, stages }: { chain: RepairChain; stages: Timelin
     }
   })
 
-  const overdue = isRepairOverdue(chain)
+  const closed = chain.lineStatus === "CLOSED"
+  const received = closed && chain.qtyUnderRepair === 0
+  // A closed line is not late, whatever its promised date says: SAP has
+  // settled it (24-Nov-2026). Same rule as the register's column.
+  const overdue = !closed && isRepairOverdue(chain)
   const late = chain.daysRemainingInRepair !== undefined && chain.daysRemainingInRepair < 0 ? -chain.daysRemainingInRepair : 0
-  steps.push({
-    key: "expected",
-    title: "Expected back",
-    icon: overdue ? Clock : Calendar,
-    state: overdue ? "late" : "missing",
-    when: chain.expectedReturn,
-    note: overdue
-      ? late
-        ? `${plural(late, "day")} late`
-        : "Late"
-      : chain.expectedReturn
-        ? "From the PO delivery schedule"
-        : requested
-          ? `${NO_PO_YET}, so no date`
-          : "No date agreed",
-  })
+  steps.push(
+    closed
+      ? {
+          key: "expected",
+          title: received ? "Received" : "Closed in SAP",
+          icon: Check,
+          state: "done",
+          // No date: EKPO carries the flag, not the day it was set, and the
+          // goods receipt's date is not read here. Saying when would mean
+          // inventing it.
+          note: received
+            ? "The units came back and SAP closed the line"
+            : "SAP closed the line (Delivery completed) with nothing received against it",
+        }
+      : {
+          key: "expected",
+          title: "Expected back",
+          icon: overdue ? Clock : Calendar,
+          state: overdue ? "late" : "missing",
+          when: chain.expectedReturn,
+          note: overdue
+            ? late
+              ? `${plural(late, "day")} late`
+              : "Late"
+            : chain.expectedReturn
+              ? "From the PO delivery schedule"
+              : requested
+                ? `${NO_PO_YET}, so no date`
+                : "No date agreed",
+        },
+  )
 
   return (
     <ol className="flex flex-col">

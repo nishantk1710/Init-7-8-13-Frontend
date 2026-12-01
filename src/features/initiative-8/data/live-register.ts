@@ -169,6 +169,12 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     },
     repairPO: document_(row.repairPo),
 
+    // A backend that predates closed lines sends neither field. Defaulting to
+    // OPEN keeps such a response reading exactly as it did, because every row
+    // it could send was open.
+    lineStatus: row.lineStatus === "CLOSED" ? "CLOSED" : "OPEN",
+    reservation: orUndefined(row.reservation),
+
     vendor: orUndefined(row.vendor),
     vendorName: orUndefined(row.vendorName),
 
@@ -512,6 +518,15 @@ export type RegisterFilters = {
   department?: string
   /** A quick view: `overdue`, `undeclared`, `atVendor` or `notOrdered`. */
   view?: string
+  /**
+   * `open` (the default when absent), `closed` or `all` — SAP's "Delivery
+   * completed" flag (23-Nov-2026).
+   *
+   * Absent means open, so every link made before closed lines existed still
+   * opens the open register, and the Overview — which asks for no line status
+   * at all — keeps the figures it passed UAT with.
+   */
+  lineStatus?: string
 }
 
 /** The register's quick views, in the order the screen shows them.
@@ -605,6 +620,7 @@ const TEXT_FILTERS = [
   "lateAging",
   "department",
   "view",
+  "lineStatus",
 ] as const
 
 export function parseRegisterParams(raw: RawSearchParams): {
@@ -637,8 +653,11 @@ export function registerHref(filters: RegisterFilters, page = 1): string {
 }
 
 /**
- * The request for what the screen shows. Nothing is held back: every line the
- * backend serves is open in SAP.
+ * The request for what the screen shows.
+ *
+ * `lineStatus` is passed straight through, including when it is absent: the
+ * backend's own default is open, so saying nothing and saying `open` are the
+ * same request.
  */
 function registerQuery(filters: RegisterFilters): RegisterQuery {
   return {
@@ -654,6 +673,7 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     lateAgingBucket: filters.lateAging,
     department: filters.department,
     view: filters.view,
+    lineStatus: filters.lineStatus,
   }
 }
 

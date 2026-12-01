@@ -71,7 +71,14 @@ export function repairHref(chain: Pick<RepairChain, "id">): string {
 /** Where the repair page's breadcrumb goes back to: the register as it was left. */
 export const REGISTER_RETURN_KEY = "i08.register.lastHref"
 
-/** The columns that are off by default, behind the "+" at the end of the header. */
+/**
+ * The columns that are off by default, behind the "+" at the end of the header.
+ *
+ * "Repair PR" and "Repair PO" left on 23-Nov-2026. The PR is now a column of
+ * its own, always on, so an optional copy of it duplicated the row's own name;
+ * the PO it duplicated too, for every row that had one, and belongs on the
+ * detail page where a row with no PO can say so properly.
+ */
 const OPTIONAL_COLUMNS = [
   { value: "qty", label: "Qty under repair" },
   { value: "crit", label: "Criticality" },
@@ -80,32 +87,31 @@ const OPTIONAL_COLUMNS = [
 type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 
 /**
- * Widths, in %, of the nine default columns and the "+" that ends the header,
- * in header order: Material, Repair PR, Plant, Vendor, Department, Stage,
- * Expected back, Days open, Declaration, "+". The Exceptions column went on
- * 3-Nov-2026; the Repair PR column took the repair line's place on
- * 27-Nov-2026 and needs less room, having dropped the `PR ` prefix.
+ * Widths, in %, of the default columns and the "+" that ends the header, in
+ * header order: Material, Repair PR, Reservation, Plant, Vendor, Department,
+ * Stage, Expected back, Days open, Declaration, "+". The Exceptions column
+ * went on 3-Nov-2026; the Repair PR column took the repair line's place on
+ * 27-Nov-2026, and Reservation arrived with the closed lines.
+ *
+ * They fit the page at `BASE_MIN_WIDTH`; narrower, the table scrolls sideways
+ * under its frozen Material column rather than cutting a document number
+ * short.
  */
-const DEFAULT_WIDTHS = [14.5, 12, 9.5, 10.5, 12, 8.5, 11.5, 6, 10, 3]
+const DEFAULT_WIDTHS = [14.5, 12, 9, 7.5, 10.5, 10.5, 8, 10.5, 6, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
- * The floor the table will not shrink below, by how many optional columns are
- * on. Below it the table scrolls sideways under its frozen Material column
- * rather than cut a document number short.
+ * The floor the table will not shrink below, and what each added column adds
+ * to it.
  *
- * It has to grow per column. One flat width for "any optional column at all"
- * was the bug this replaces: turning all of them on squeezed the nine default
- * columns into the same 1440px instead of widening the table, and the frozen
- * Material column had nothing to scroll against.
- *
- * One entry per number of optional columns on, 0 to all of them, each 130px
- * wider than the last. Written out rather than computed because Tailwind only
- * compiles the classes it can read in the source; `min-w-[${n}px]` reaches
- * the browser as nothing. A column added to OPTIONAL_COLUMNS needs an entry
- * here too, or the last one stands in and the table squeezes again.
+ * It grows per column on purpose. A single flat floor for "any optional
+ * column at all" was the bug this replaces: one extra column and all of them
+ * shared the same 1440px, so turning them all on squeezed the ten default
+ * columns instead of widening the table, and the frozen Material column had
+ * nothing to scroll.
  */
-const MIN_WIDTHS = ["min-w-[1080px]", "min-w-[1210px]", "min-w-[1340px]", "min-w-[1470px]"] as const
+const BASE_MIN_WIDTH_PX = 1180
+const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
 const DECLARATION: Record<string, { tone: "warn" | "good" | "crit" | "muted"; label: string; hint?: string }> =
@@ -177,6 +183,7 @@ export function RepairRegisterTable({
     DEFAULT_WIDTHS[DEFAULT_WIDTHS.length - 1],
   ]
   const widthTotal = widths.reduce((sum, w) => sum + w, 0)
+  const minWidthPx = BASE_MIN_WIDTH_PX + columns.length * PER_OPTIONAL_COLUMN_PX
 
   // The repair page's breadcrumb returns here, to the same filters and page.
   useEffect(() => {
@@ -363,6 +370,24 @@ export function RepairRegisterTable({
           ariaLabel="Search the repair register"
           className="w-full sm:w-80"
         />
+        {/*
+          All / Open / Closed, with `emptyValue` saying that an absent
+          parameter means OPEN -- not everything, as it does on every other
+          filter here. Without that the select renders its own "all" entry
+          too and "Open lines" appears twice (24-Nov-2026).
+        */}
+        <UrlSelect
+          value={filters.lineStatus ?? ""}
+          onChange={(value) => push({ lineStatus: value || undefined })}
+          allLabel="Open lines"
+          emptyValue="open"
+          options={[
+            { value: "all", label: "All lines" },
+            { value: "open", label: "Open lines" },
+            { value: "closed", label: "Closed lines" },
+          ]}
+          className="sm:w-44"
+        />
         <UrlSelect
           value={filters.plant ?? ""}
           onChange={(value) => push({ plant: value })}
@@ -410,7 +435,7 @@ export function RepairRegisterTable({
           </div>
         ) : (
           <>
-            <StickyScrollTable tableClassName={cn("table-fixed", MIN_WIDTHS[columns.length] ?? MIN_WIDTHS[MIN_WIDTHS.length - 1])}>
+            <StickyScrollTable tableClassName="table-fixed" minWidth={minWidthPx}>
               <colgroup>
                 {widths.map((width, index) => (
                   <col key={index} style={{ width: `${((width / widthTotal) * 100).toFixed(2)}%` }} />
@@ -420,6 +445,7 @@ export function RepairRegisterTable({
                 <TableRow className="hover:bg-transparent">
                   <Head frozen source="material">Material</Head>
                   <Head source="repairPr">Repair PR</Head>
+                  <Head source="reservation">Reservation</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
                   <Head source="department">Department</Head>
@@ -449,6 +475,11 @@ export function RepairRegisterTable({
                   const declaration = DECLARATION[c.declarationStatus] ?? { tone: "warn" as const, label: c.declarationStatus }
                   // A repair requested with no PO yet: no vendor and no date.
                   const requested = isPrOnly(c)
+                  const closed = c.lineStatus === "CLOSED"
+                  // Nothing still out means the units came back. A closed line
+                  // keeps whatever is outstanding, so this separates the lines
+                  // that were received from the ones SAP simply shut.
+                  const received = closed && c.qtyUnderRepair === 0
                   const department = requesterText(c)
                   return (
                     <TableRow
@@ -486,6 +517,20 @@ export function RepairRegisterTable({
                         >
                           {repairPrLabel(c)}
                         </span>
+                      </Cell>
+                      <Cell>
+                        {c.reservation ? (
+                          <span className="font-mono text-[12.5px] whitespace-nowrap" title="The repair order's reservation (RESB.RSNUM)">
+                            {c.reservation}
+                          </span>
+                        ) : (
+                          <span
+                            className="text-muted-foreground"
+                            title="No repair order names this PR — normal for a line raised outside the reservation flow"
+                          >
+                            —
+                          </span>
+                        )}
                       </Cell>
                       <Cell wrap>
                         <span title={c.plant.name}>{plantShort(c.plant.name)}</span>
@@ -527,6 +572,32 @@ export function RepairRegisterTable({
                               {requestedAgoShort(c.daysOpen)}
                             </StatusDot>
                           </div>
+                        ) : closed ? (
+                          /*
+                           * A closed line's promised date is spent: it is behind
+                           * the line whatever happened, so showing it invites the
+                           * reader to judge lateness on something already settled
+                           * (23-Nov-2026).
+                           *
+                           * "Received" is only written where the units came back
+                           * -- ELIKZ is SAP saying no further delivery is
+                           * expected, which a buyer can also tick by hand on a
+                           * line nothing returned on. Measured on the production
+                           * copy: 574 of 5,112 closed repair lines, 11.2%, have
+                           * no goods receipt at all. Those read "Closed", which
+                           * is all the flag actually says.
+                           */
+                          <StatusDot tone="muted" small>
+                            <span
+                              title={
+                                received
+                                  ? "SAP closed the line and the units were received"
+                                  : "SAP closed the line (Delivery completed) with no goods receipt against it"
+                              }
+                            >
+                              {received ? "Received" : "Closed"}
+                            </span>
+                          </StatusDot>
                         ) : (
                           <div className="flex flex-col gap-0.5 leading-snug">
                             <span>{c.expectedReturn ?? <span className="text-muted-foreground">No date</span>}</span>
