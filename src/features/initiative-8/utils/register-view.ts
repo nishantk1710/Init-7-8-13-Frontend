@@ -50,6 +50,10 @@ export const REGISTER_CSV_HEADERS = [
   "Line",
   "Repair PR",
   "Reservation",
+  // Beside Line status: both say what the row IS, where everything after them
+  // says how it is going. A spreadsheet filtered on the repair columns is
+  // reading nonsense on a new-buy row without this one.
+  "Type",
   "Line status",
   "Material",
   "Description",
@@ -101,6 +105,7 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       // As the screen shows it: the PR, 2000028756/10.
       repairPrLabel(c),
       c.reservation ?? "",
+      c.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
       c.lineStatus === "CLOSED" ? "Closed" : "Open",
       c.material.materialCode,
       c.material.description,

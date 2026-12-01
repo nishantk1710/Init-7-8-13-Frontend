@@ -89,6 +89,16 @@ export type RegisterLineKind = "PO" | "PR"
 export type RegisterLineStatus = "OPEN" | "CLOSED"
 
 /**
+ * What a register line IS, as against what stage it has reached: a repair sent
+ * out to a vendor, or a new unit bought (1-Dec-2026).
+ *
+ * SAP decides it on the requisition's document type — ZMNP is a repair, every
+ * other type on an 80-series part is a purchase — and independently on the PO
+ * item category. The two were measured to agree on every in-scope line.
+ */
+export type RegisterLineType = "REPAIR" | "NEW_PURCHASE"
+
+/**
  * Where a repair line stands against the material's planned delivery time.
  *
  * Served by `GET /api/i8/register` as `leadTimeStatus`. A **second,
@@ -167,6 +177,13 @@ export interface RepairChain {
    * without this field is read as open.
    */
   lineStatus?: RegisterLineStatus
+
+  /**
+   * Repair or new purchase. Optional, and absent means `REPAIR`: every line
+   * was one until the register was rebuilt on EBAN, so a backend that does not
+   * send it is a backend whose register holds repairs only.
+   */
+  lineType?: RegisterLineType
 
   /**
    * `RESB.RSNUM` of the repair order whose reservation raised this line's PR.

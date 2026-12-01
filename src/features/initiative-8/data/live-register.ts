@@ -173,6 +173,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     // OPEN keeps such a response reading exactly as it did, because every row
     // it could send was open.
     lineStatus: row.lineStatus === "CLOSED" ? "CLOSED" : "OPEN",
+    lineType: row.lineType === "NEW_PURCHASE" ? "NEW_PURCHASE" : "REPAIR",
     reservation: orUndefined(row.reservation),
 
     vendor: orUndefined(row.vendor),
@@ -527,6 +528,13 @@ export type RegisterFilters = {
    * at all — keeps the figures it passed UAT with.
    */
   lineStatus?: string
+  /**
+   * `REPAIR` or `NEW_PURCHASE` — repair or new purchase (1-Dec-2026).
+   *
+   * Absent means both, which is also what every line is while the unified
+   * register is off: there are no new purchases to leave out.
+   */
+  lineType?: string
 }
 
 /** The register's quick views, in the order the screen shows them.
@@ -621,6 +629,7 @@ const TEXT_FILTERS = [
   "department",
   "view",
   "lineStatus",
+  "lineType",
 ] as const
 
 export function parseRegisterParams(raw: RawSearchParams): {
@@ -674,6 +683,7 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     department: filters.department,
     view: filters.view,
     lineStatus: filters.lineStatus,
+    lineType: filters.lineType,
   }
 }
 

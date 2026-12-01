@@ -22,7 +22,7 @@ import {
   type RegisterFacets,
   type RegisterFilters,
 } from "@/features/initiative-8/data/live-register"
-import type { RepairChain } from "@/features/initiative-8/types/repair"
+import type { RegisterLineType, RepairChain } from "@/features/initiative-8/types/repair"
 import { plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
 import { DECLARATION_DISPLAY } from "@/features/initiative-8/utils/declaration"
@@ -88,7 +88,7 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 
 /**
  * Widths, in %, of the default columns and the "+" that ends the header, in
- * header order: Material, Repair PR, Reservation, Plant, Vendor, Department,
+ * header order: Material, Type, Repair PR, Reservation, Plant, Vendor, Department,
  * Stage, Expected back, Days open, Declaration, "+". The Exceptions column
  * went on 3-Nov-2026; the Repair PR column took the repair line's place on
  * 27-Nov-2026, and Reservation arrived with the closed lines.
@@ -97,7 +97,7 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
  * under its frozen Material column rather than cutting a document number
  * short.
  */
-const DEFAULT_WIDTHS = [14.5, 12, 9, 7.5, 10.5, 10.5, 8, 10.5, 6, 9, 3]
+const DEFAULT_WIDTHS = [13.5, 8, 11, 8, 6.5, 10, 9.5, 7.5, 9.5, 5.5, 8, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -234,6 +234,10 @@ export function RepairRegisterTable({
   const vendorName = (code?: string) => facets.vendors.find((v) => v.value === code)?.label ?? code
   const chips = [
     filters.q && { key: "q", label: `Search: “${filters.q}”` },
+    filters.lineType && {
+      key: "lineType",
+      label: filters.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
+    },
     filters.plant && { key: "plant", label: `Plant: ${plantName(filters.plant)}` },
     filters.vendor && { key: "vendor", label: `Vendor: ${vendorName(filters.vendor)}` },
     filters.repairStatus && { key: "repairStatus", label: `Stage: ${stageLabel(filters.repairStatus)}` },
@@ -268,6 +272,7 @@ export function RepairRegisterTable({
   function clearAll() {
     push({
       q: undefined,
+      lineType: undefined,
       plant: undefined,
       vendor: undefined,
       repairStatus: undefined,
@@ -389,6 +394,16 @@ export function RepairRegisterTable({
           className="sm:w-44"
         />
         <UrlSelect
+          value={filters.lineType ?? ""}
+          onChange={(value) => push({ lineType: value })}
+          allLabel="Repairs and purchases"
+          options={[
+            { value: "REPAIR", label: "Sent for repair" },
+            { value: "NEW_PURCHASE", label: "New purchase" },
+          ]}
+          className="sm:w-52"
+        />
+        <UrlSelect
           value={filters.plant ?? ""}
           onChange={(value) => push({ plant: value })}
           allLabel="All plants"
@@ -444,6 +459,7 @@ export function RepairRegisterTable({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <Head frozen source="material">Material</Head>
+                  <Head source="lineType">Type</Head>
                   <Head source="repairPr">Repair PR</Head>
                   <Head source="reservation">Reservation</Head>
                   <Head source="plant">Plant</Head>
@@ -505,6 +521,9 @@ export function RepairRegisterTable({
                             ) : undefined
                           }
                         />
+                      </Cell>
+                      <Cell>
+                        <LineTypeTag lineType={c.lineType} />
                       </Cell>
                       <Cell>
                         <span
@@ -679,6 +698,35 @@ export function RepairRegisterTable({
         )}
       </ResultsCard>
     </I08Page>
+  )
+}
+
+/**
+ * Repair or new purchase, as a chip.
+ *
+ * The register held only repairs until 1-Dec-2026, so this is the column that
+ * makes the rest of the row readable: "Stage", "Expected back" and
+ * "Declaration" all describe a repair, and on a new-buy row they are empty or
+ * beside the point. Naming the kind first is what stops that reading as
+ * missing data.
+ *
+ * Repair takes the accent; a purchase is deliberately quieter. Most rows are
+ * purchases (5,392 of 7,889 on the 24-Nov-2026 export), and tinting the
+ * majority would make the table louder without saying anything.
+ */
+function LineTypeTag({ lineType }: { lineType?: RegisterLineType }) {
+  const purchase = lineType === "NEW_PURCHASE"
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[22px] items-center whitespace-nowrap rounded-md border px-2 text-xs font-semibold",
+        purchase
+          ? "border-border bg-muted-foreground/10 text-muted-foreground"
+          : "border-accent-foreground/20 bg-accent text-accent-foreground",
+      )}
+    >
+      {purchase ? "New purchase" : "Sent for repair"}
+    </span>
   )
 }
 

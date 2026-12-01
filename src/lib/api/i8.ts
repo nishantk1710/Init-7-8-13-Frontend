@@ -134,6 +134,12 @@ export type ApiRepairChain = {
    * and everything it sends is open.
    */
   lineStatus?: string | null
+  /**
+   * "REPAIR" or "NEW_PURCHASE" — whether this line sends a unit out for repair
+   * or buys a new one (1-Dec-2026). Optional: a backend deployed before the
+   * register held new purchases omits it, and everything it sends is a repair.
+   */
+  lineType?: string | null
   /** RESB.RSNUM of the repair order behind this line's PR; null is normal. */
   reservation?: string | null
 
@@ -641,6 +647,11 @@ export type RegisterQuery = {
    * every caller that predates closed lines seeing the register it saw.
    */
   lineStatus?: string
+  /**
+   * `REPAIR` or `NEW_PURCHASE` (1-Dec-2026). Omitted means both, which is also
+   * what the register holds while the unified register is off.
+   */
+  lineType?: string
   /** Material number or description, repair line, or the PO or PR number. */
   q?: string
   page?: number
