@@ -415,9 +415,24 @@ export type ApiLifecycleStage = {
   daysSince: number | null
 }
 
+/** One earlier repair or purchase of the same material (1-Dec-2026). */
+export type ApiMaterialHistoryItem = {
+  raisedAt: string | null
+  lineType: string
+  status: string
+  plant?: string | null
+  purchaseRequisition?: string | null
+  requisitionItem?: string | null
+  purchaseOrder?: string | null
+  orderItem?: string | null
+  value?: string | null
+}
+
 export type ApiRepairDetail = {
   line: ApiRepairChain
   timeline: ApiLifecycleStage[]
+  /** Newest first. Absent from a backend older than the panel. */
+  materialHistory?: ApiMaterialHistoryItem[]
 }
 
 export type ApiUniverseDetail = {

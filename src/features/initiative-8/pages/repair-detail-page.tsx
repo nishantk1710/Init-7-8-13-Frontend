@@ -35,6 +35,7 @@ import {
   isRepairOverdue,
   vendorLabel,
 } from "@/features/initiative-8/utils/status"
+import type { MaterialHistoryRow } from "@/features/initiative-8/data/live-repair-detail"
 import { cn, formatMoney } from "@/lib/utils"
 
 export type RepairDetailPageProps = {
@@ -43,7 +44,7 @@ export type RepairDetailPageProps = {
    * The line and its lifecycle, fetched by the route. Absent means the backend
    * answered and has no such line, which renders the not-found state.
    */
-  detail?: { chain: RepairChain; timeline: TimelineEvent[] }
+  detail?: { chain: RepairChain; timeline: TimelineEvent[]; history?: MaterialHistoryRow[] }
   /** Set when the fetch failed. Rendered as a failure, never as "not found". */
   loadError?: string | null
 }
@@ -319,7 +320,90 @@ export function RepairDetailPage({
           </Card>
         </div>
       </div>
+
+      <MaterialHistory rows={detail.history ?? []} material={chain.material.materialCode} />
     </I08Page>
+  )
+}
+
+/**
+ * Every repair and purchase of this part, newest first.
+ *
+ * The panel the unified register exists to make possible. One line's own
+ * story is rarely the interesting one; what a reader is after is whether this
+ * part keeps going out for repair, keeps being replaced, or -- the case worth
+ * finding -- was being repaired and bought at the same time.
+ *
+ * Hidden when there is nothing else to show, rather than drawn empty: on a
+ * part with one record the panel would say nothing and still take the space.
+ */
+function MaterialHistory({ rows, material }: { rows: MaterialHistoryRow[]; material: string }) {
+  if (rows.length <= 1) return null
+
+  const repairs = rows.filter((row) => row.lineType === "REPAIR").length
+  const purchases = rows.length - repairs
+
+  return (
+    <Card className="mt-4 px-5 pt-4.5 pb-5">
+      <h2 className="text-[15.5px] font-semibold text-foreground">Every requisition for {material}</h2>
+      <p className="mt-0.5 mb-4 text-[13px] text-muted-foreground">
+        {repairs === 1 ? "1 repair" : `${repairs} repairs`} and{" "}
+        {purchases === 1 ? "1 new purchase" : `${purchases} new purchases`} on record, newest first.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-[13.5px]">
+          <thead>
+            <tr className="border-b border-border text-left text-[12.5px] text-muted-foreground">
+              <th className="py-2 pr-3 font-semibold">Raised</th>
+              <th className="py-2 pr-3 font-semibold">Type</th>
+              <th className="py-2 pr-3 font-semibold">PR</th>
+              <th className="py-2 pr-3 font-semibold">PO</th>
+              <th className="py-2 pr-3 font-semibold">Status</th>
+              <th className="py-2 text-right font-semibold">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr
+                key={`${row.document}-${row.purchaseOrder}-${index}`}
+                className={cn(
+                  "border-b border-border/70 last:border-0",
+                  // The line the reader came from, so the row they already
+                  // know is the one they can find again.
+                  row.isThisLine && "bg-accent/40",
+                )}
+              >
+                <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">{row.raisedAt}</td>
+                <td className="py-2 pr-3">
+                  <span
+                    className={cn(
+                      "inline-flex h-[21px] items-center whitespace-nowrap rounded-md border px-1.5 text-[11.5px] font-semibold",
+                      row.lineType === "NEW_PURCHASE"
+                        ? "border-border bg-muted-foreground/10 text-muted-foreground"
+                        : "border-accent-foreground/20 bg-accent text-accent-foreground",
+                    )}
+                  >
+                    {row.lineType === "NEW_PURCHASE" ? "New purchase" : "Repair"}
+                  </span>
+                </td>
+                <td className="py-2 pr-3 font-mono text-[12.5px] whitespace-nowrap">
+                  {row.document || <Faint>—</Faint>}
+                </td>
+                <td className="py-2 pr-3 font-mono text-[12.5px] whitespace-nowrap">
+                  {row.purchaseOrder || <Faint>—</Faint>}
+                </td>
+                <td className="py-2 pr-3 whitespace-nowrap">{row.status}</td>
+                <td className="py-2 text-right tabular-nums whitespace-nowrap">
+                  {/* Blank, not zero: a requisition nobody has ordered has no
+                      price, and a nought here would be read as one. */}
+                  {row.value || <Faint>—</Faint>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   )
 }
 
