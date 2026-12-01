@@ -415,6 +415,14 @@ export type ApiLifecycleStage = {
   daysSince: number | null
 }
 
+/** One thing the register noticed about a part (1-Dec-2026). */
+export type ApiRegisterSignal = {
+  code: string
+  headline: string
+  detail: string
+  evidence?: string[]
+}
+
 /** One earlier repair or purchase of the same material (1-Dec-2026). */
 export type ApiMaterialHistoryItem = {
   raisedAt: string | null
@@ -433,6 +441,8 @@ export type ApiRepairDetail = {
   timeline: ApiLifecycleStage[]
   /** Newest first. Absent from a backend older than the panel. */
   materialHistory?: ApiMaterialHistoryItem[]
+  /** Empty is the normal answer: nothing is wrong, not nothing was checked. */
+  signals?: ApiRegisterSignal[]
 }
 
 export type ApiUniverseDetail = {

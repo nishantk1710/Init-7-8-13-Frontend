@@ -5,6 +5,7 @@ import { useSyncExternalStore, type ReactNode } from "react"
 import {
   Calendar,
   Check,
+  CircleCheck,
   ClipboardList,
   Clock,
   Copy,
@@ -35,7 +36,7 @@ import {
   isRepairOverdue,
   vendorLabel,
 } from "@/features/initiative-8/utils/status"
-import type { MaterialHistoryRow } from "@/features/initiative-8/data/live-repair-detail"
+import type { MaterialHistoryRow, RegisterSignal } from "@/features/initiative-8/data/live-repair-detail"
 import { cn, formatMoney } from "@/lib/utils"
 
 export type RepairDetailPageProps = {
@@ -44,7 +45,12 @@ export type RepairDetailPageProps = {
    * The line and its lifecycle, fetched by the route. Absent means the backend
    * answered and has no such line, which renders the not-found state.
    */
-  detail?: { chain: RepairChain; timeline: TimelineEvent[]; history?: MaterialHistoryRow[] }
+  detail?: {
+    chain: RepairChain
+    timeline: TimelineEvent[]
+    history?: MaterialHistoryRow[]
+    signals?: RegisterSignal[]
+  }
   /** Set when the fetch failed. Rendered as a failure, never as "not found". */
   loadError?: string | null
 }
@@ -321,8 +327,67 @@ export function RepairDetailPage({
         </div>
       </div>
 
+      <WhatTheRegisterNoticed signals={detail.signals ?? []} />
       <MaterialHistory rows={detail.history ?? []} material={chain.material.materialCode} />
     </I08Page>
+  )
+}
+
+/**
+ * What the register noticed about this part, and what says so.
+ *
+ * The green state is not filler. Most lines are fine -- 94% of decisions were
+ * agreed in the 19-Nov-2026 backtest -- and a panel that appears only when
+ * something is wrong leaves the reader of a good line wondering whether it was
+ * checked at all. Saying "nothing to query" is the answer, not the absence of
+ * one.
+ *
+ * The evidence under each signal is the point. Every one of these questions a
+ * decision somebody made, and the first thing they will ask is "says who?".
+ */
+function WhatTheRegisterNoticed({ signals }: { signals: RegisterSignal[] }) {
+  return (
+    <Card className="mt-4 px-5 pt-4.5 pb-5">
+      <h2 className="text-[15.5px] font-semibold text-foreground">What the register noticed</h2>
+      {signals.length === 0 ? (
+        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-i08-good-border bg-i08-good-tint px-4 py-3">
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-i08-good-ink" aria-hidden="true" />
+          <div>
+            <p className="text-[14px] font-semibold text-i08-good-ink">Nothing to query on this line</p>
+            <p className="mt-0.5 text-[13px] text-foreground">
+              No earlier request for this part is still waiting, and no repair of it is past its
+              promised date.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2.5">
+          {signals.map((signal) => (
+            <div
+              key={signal.code}
+              className="rounded-lg border border-i08-warn-border bg-i08-warn-tint px-4 py-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-i08-warn-ink" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold text-i08-warn-ink">{signal.headline}</p>
+                  <p className="mt-0.5 text-[13px] text-foreground">{signal.detail}</p>
+                  {signal.evidence.length > 0 && (
+                    <ul className="mt-2.5 border-t border-foreground/10 pt-2.5 text-[12.5px] text-muted-foreground">
+                      {signal.evidence.map((line) => (
+                        <li key={line} className="mt-1 first:mt-0">
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   )
 }
 
