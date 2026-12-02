@@ -208,12 +208,16 @@ function PlayerShell({
         ref={panel}
         role={large ? "dialog" : "region"}
         aria-modal={large || undefined}
-        aria-label={`Training video: ${current.title}`}
+        aria-label={`Walkthrough: ${current.title}`}
         tabIndex={-1}
         className={cn(
           "fixed z-50 flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/10 outline-none",
+          // Large: as wide as fits BOTH ways -- the window's width, and the width at which the
+          // 16:9 video plus the title bar (~6rem with the margins) fits the window's height. Sized
+          // by width alone, a short window (a laptop at 125-150% display scaling is ~600px tall)
+          // cut off the title bar and the video's controls.
           large
-            ? "top-1/2 left-1/2 w-[min(1100px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2"
+            ? "top-1/2 left-1/2 w-[min(1100px,calc(100vw-2rem),calc((100dvh-6rem)*16/9))] -translate-x-1/2 -translate-y-1/2"
             : "right-4 bottom-4 w-[min(380px,calc(100vw-2rem))]"
         )}
       >
@@ -223,7 +227,7 @@ function PlayerShell({
             <p className={cn("truncate font-medium", large ? "text-sm" : "text-[13px]")}>{current.title}</p>
             {large && (
               <p className="text-xs text-muted-foreground">
-                Training video{video ? ` · ${formatDuration(video.duration_seconds)}` : ""}
+                Walkthrough{video ? ` · ${formatDuration(video.duration_seconds)}` : ""}
               </p>
             )}
           </div>
