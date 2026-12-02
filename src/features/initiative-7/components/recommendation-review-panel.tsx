@@ -23,7 +23,6 @@ export const CRITICALITY_CODE: Record<Criticality, string> = {
 /** XYZ class from the demand pattern: X = smooth, Y = predictable-but-sparse, Z = erratic. */
 export const DEMAND_CODE: Record<DemandPattern, string> = {
   Smooth: "X",
-  "Slow-Moving": "Y",
   Intermittent: "Y",
   Erratic: "Z",
   Lumpy: "Z",

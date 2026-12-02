@@ -3,18 +3,22 @@ import type { CSSProperties, ReactNode } from "react"
 import { ArrowRight, Layers, MessageCircle, Package, Wrench } from "lucide-react"
 
 import { HomeGreeting } from "@/components/home/home-greeting"
+import { WatchTrainingButton } from "@/components/training/watch-training-button"
 import { ProfileMenu } from "@/components/shared/profile-menu"
 import { buttonVariants } from "@/components/ui/button"
 import { initiative7Manifest } from "@/features/initiative-7/manifest"
 import { initiative8Manifest } from "@/features/initiative-8/manifest"
 import { initiative13Manifest } from "@/features/initiative-13/manifest"
 import { ICONS, QUICK_ACTIONS } from "@/lib/constants"
+import type { TrainingModule } from "@/lib/api/training"
 import type { InitiativeManifest } from "@/lib/domain/manifest"
 import { cn } from "@/lib/utils"
 
 type ModuleCard = {
   manifest: InitiativeManifest
   code: string
+  /** The module's how-to video (GET /api/training/videos). */
+  training: TrainingModule
   icon: ReactNode
   /** The module's colour, as a CSS value: the icon chip, the header tint and the motif. */
   accent: string
@@ -27,6 +31,7 @@ const MODULES: ModuleCard[] = [
   {
     manifest: initiative7Manifest,
     code: "Initiative 07",
+    training: "I07",
     icon: <Package className="size-7" />,
     accent: "var(--primary-strong)",
     chip: "bg-primary-strong",
@@ -43,6 +48,7 @@ const MODULES: ModuleCard[] = [
   {
     manifest: initiative8Manifest,
     code: "Initiative 08",
+    training: "I08",
     icon: <Wrench className="size-7" />,
     accent: "var(--chart-3)",
     chip: "bg-chart-3",
@@ -57,6 +63,7 @@ const MODULES: ModuleCard[] = [
   {
     manifest: initiative13Manifest,
     code: "Initiative 13",
+    training: "I13",
     icon: <Layers className="size-7" />,
     accent: "var(--chart-2)",
     chip: "bg-chart-2",
@@ -78,7 +85,8 @@ const CROSS_MODULE: Record<string, string> = {
 /**
  * Home: the landing page. It is a launcher: it shows where to go and nothing
  * about the state of the work, so it fetches no data, cannot fail when a module
- * is down, and renders instantly. The live counts, approvals and activity live
+ * is down, and renders instantly. (Each card's training video is asked for only
+ * when someone presses Watch -- see components/training.) The live counts, approvals and activity live
  * on each module's Overview, the Action Center, Approvals and the Audit trail.
  *
  * Everything on it comes from the module manifests and `QUICK_ACTIONS`, so a
@@ -115,7 +123,7 @@ export function SparesHome() {
           </div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {MODULES.map((module) => (
-              <ModuleLink key={module.manifest.id} module={module} />
+              <ModuleCardView key={module.manifest.id} module={module} />
             ))}
           </div>
         </section>
@@ -216,19 +224,18 @@ function AssistantBanner() {
 }
 
 /**
- * One module as a large card. The whole card is the link; the button is a
- * styled span, because a button inside a link is not valid markup.
+ * One module as a large card: its training video, and the way in. Not one big
+ * link any more -- a Watch button cannot sit inside a link -- so the card opens
+ * the module from its "Open" button only.
  */
-function ModuleLink({ module }: { module: ModuleCard }) {
+function ModuleCardView({ module }: { module: ModuleCard }) {
   const { manifest } = module
   return (
-    <Link
-      href={manifest.href}
+    <div
       style={{ "--accent": module.accent } as CSSProperties}
       className={cn(
         "group flex min-h-[380px] flex-col rounded-2xl border border-border bg-card shadow-xs",
-        "transition-[box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        "transition-[box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0"
       )}
     >
       <div className="relative flex-1 overflow-hidden rounded-t-[15px] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_11%,var(--card)),var(--card))] p-8 pb-6">
@@ -252,17 +259,16 @@ function ModuleLink({ module }: { module: ModuleCard }) {
         <h3 className="mt-1 mb-2.5 text-2xl font-semibold tracking-tight text-foreground">{manifest.name}</h3>
         <p className="text-[15px] leading-relaxed text-muted-foreground">{manifest.description}</p>
       </div>
-      <div className="px-8 pt-2 pb-8">
-        <span
-          className={cn(
-            buttonVariants({ size: "lg" }),
-            "h-12 w-full gap-2 text-[15px] group-hover:bg-primary/80"
-          )}
+      <div className="flex flex-col gap-3 px-8 pt-2 pb-8">
+        <WatchTrainingButton initiative={module.training} title={manifest.name} />
+        <Link
+          href={manifest.href}
+          className={cn(buttonVariants({ size: "lg" }), "h-12 w-full gap-2 text-[15px] hover:bg-primary/80")}
         >
           Open {manifest.name}
           <ArrowRight />
-        </span>
+        </Link>
       </div>
-    </Link>
+    </div>
   )
 }

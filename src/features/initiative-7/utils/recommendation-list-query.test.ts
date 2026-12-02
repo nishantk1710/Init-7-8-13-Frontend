@@ -147,7 +147,6 @@ describe("listParamsFromFilters", () => {
         DEMAND_CLASS_FOR_PATTERN[pattern],
       )
     }
-    expect(listParamsFromFilters(filters({ demandPattern: "Slow-Moving" }), 1).demandClass).toBe("SLOW")
     expect(listParamsFromFilters(filters({ demandPattern: "Cold start" }), 1).demandClass).toBe("UNCLASSIFIED")
   })
 
