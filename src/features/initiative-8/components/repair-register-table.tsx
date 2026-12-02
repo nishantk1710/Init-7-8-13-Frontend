@@ -521,6 +521,14 @@ export function RepairRegisterTable({
                             ) : undefined
                           }
                         />
+                        {c.flagged && (
+                          <span
+                            className="mt-1 inline-flex max-w-[260px] items-center gap-1 rounded-md border border-i08-warn-border bg-i08-warn-tint px-1.5 py-0.5 text-[11.5px] leading-snug font-semibold text-i08-warn-ink"
+                            title="The register noticed something about this part. Open the line to see what."
+                          >
+                            Needs a look
+                          </span>
+                        )}
                       </Cell>
                       <Cell>
                         <LineTypeTag lineType={c.lineType} />

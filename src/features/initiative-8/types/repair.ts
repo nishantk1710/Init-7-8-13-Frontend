@@ -186,6 +186,13 @@ export interface RepairChain {
   lineType?: RegisterLineType
 
   /**
+   * The register noticed something about this part at this plant; the detail
+   * page says what. Absent means no — from an older backend, and on the great
+   * majority of rows, which is the normal answer rather than a gap.
+   */
+  flagged?: boolean
+
+  /**
    * `RESB.RSNUM` of the repair order whose reservation raised this line's PR.
    *
    * Undefined is normal rather than missing data: a new-buy PR names no

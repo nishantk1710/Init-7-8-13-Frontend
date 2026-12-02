@@ -174,6 +174,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     // it could send was open.
     lineStatus: row.lineStatus === "CLOSED" ? "CLOSED" : "OPEN",
     lineType: row.lineType === "NEW_PURCHASE" ? "NEW_PURCHASE" : "REPAIR",
+    flagged: row.flagged === true,
     reservation: orUndefined(row.reservation),
 
     vendor: orUndefined(row.vendor),
@@ -546,6 +547,7 @@ export const REGISTER_VIEWS = [
   { value: "undeclared", label: "Not declared" },
   { value: "atVendor", label: "At vendor" },
   { value: "notOrdered", label: "No PO yet" },
+  { value: "needsLook", label: "Needs a look" },
 ] as const
 
 /**
@@ -569,6 +571,12 @@ export function registerViewChoices(
   return REGISTER_VIEWS.flatMap((view) => {
     const count = viewCounts[view.value === "" ? "all" : view.value]
     if (count === undefined) return []
+    // Hidden at zero unless it is the selected view: with the unified
+    // register off there is nothing for the signals to read, and an empty
+    // pill invites a click that can only disappoint.
+    if (screen && view.value === "needsLook" && screen.selected !== view.value && count === 0) {
+      return []
+    }
     if (
       screen &&
       view.value === "notOrdered" &&

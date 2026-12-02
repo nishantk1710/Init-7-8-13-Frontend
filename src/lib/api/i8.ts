@@ -140,6 +140,8 @@ export type ApiRepairChain = {
    * register held new purchases omits it, and everything it sends is a repair.
    */
   lineType?: string | null
+  /** Whether the register noticed something about this part (1-Dec-2026). */
+  flagged?: boolean | null
   /** RESB.RSNUM of the repair order behind this line's PR; null is normal. */
   reservation?: string | null
 
@@ -343,6 +345,9 @@ export type ApiRegisterViewCounts = {
   /** PR rows (PR raised, no PO yet) among the filtered lines; 0 while
    *  the backend does not serve them. Absent on an older backend. */
   notOrdered?: number
+  /** Rows whose part the register noticed something about (1-Dec-2026).
+   *  Absent on an older backend; 0 while the unified register is off. */
+  needsLook?: number
 }
 
 export type ApiUniverseItem = {
