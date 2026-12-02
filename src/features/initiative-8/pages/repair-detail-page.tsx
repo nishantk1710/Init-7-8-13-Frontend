@@ -352,11 +352,18 @@ export function RepairDetailPage({
                       </Faint>
                     )}
                   </Fact>
-                  <Fact label="Reservation raised on">
+                  {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
+                      only for a manual reservation; for an order component --
+                      which most repair reservations are -- it is the
+                      maintenance order's creation date. Useful, but not the
+                      thing a "reservation date" label would promise. */}
+                  <Fact label="Reservation created">
                     {chain.reservationDate ? (
-                      i08Date(chain.reservationDate)
+                      <span title="RESB-CRDAT. The maintenance order's creation date where the reservation is an order component.">
+                        {i08Date(chain.reservationDate)}
+                      </span>
                     ) : (
-                      <Faint title="The reservation's base date (RKPF-RSDAT). SAP does not send this yet.">
+                      <Faint title="RESB-CRDAT. Empty where no repair order names this line's PR.">
                         Not recorded
                       </Faint>
                     )}
