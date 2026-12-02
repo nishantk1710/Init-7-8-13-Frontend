@@ -26,8 +26,11 @@ export interface TrainingVideosResponse {
   unavailable_reason: string | null
 }
 
+/** The route under API_BASE_URL, which already ends in /api (as every other call here). */
+export const TRAINING_VIDEOS_PATH = "/training/videos"
+
 export async function fetchTrainingVideos(): Promise<TrainingVideosResponse> {
-  return apiFetch<TrainingVideosResponse>("/api/training/videos")
+  return apiFetch<TrainingVideosResponse>(TRAINING_VIDEOS_PATH)
 }
 
 /** A link is reused only while it has this long left: enough to finish any of the videos. */

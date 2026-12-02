@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+const apiFetch = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api/client", () => ({ apiFetch }))
+
 import {
   LINK_MARGIN_MS,
+  TRAINING_VIDEOS_PATH,
+  fetchTrainingVideos,
   formatDuration,
   linkIsFresh,
   readPosition,
@@ -40,6 +45,15 @@ function stubStorage(initial: Record<string, string> = {}, broken = false) {
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe("fetchTrainingVideos", () => {
+  it("asks for /training/videos under the base URL, which already ends in /api", async () => {
+    apiFetch.mockResolvedValueOnce({ videos: [], unavailable_reason: null })
+    await fetchTrainingVideos()
+    expect(apiFetch).toHaveBeenCalledWith("/training/videos")
+    expect(TRAINING_VIDEOS_PATH.startsWith("/api/")).toBe(false)
+  })
+})
 
 describe("formatDuration", () => {
   it("reads as minutes and seconds, or hours when there are some", () => {
