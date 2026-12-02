@@ -34,7 +34,7 @@ export const DEMAND_PATTERN_INFO: Record<DemandPattern, PatternInfo> = {
     tone: "danger",
   },
   "Cold start": {
-    definition: "Too little usage history to classify. Its figures are estimated from similar materials (OAR).",
+    definition: "Not enough usage history is available, so estimates are based on similar materials.",
     tone: "neutral",
   },
   Unclassified: {
