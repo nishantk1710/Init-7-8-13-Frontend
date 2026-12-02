@@ -39,7 +39,6 @@ export const CRITICALITIES: Criticality[] = ["Low", "Medium", "High", "Critical"
 export type DemandPattern =
   | "Smooth"
   | "Erratic"
-  | "Slow-Moving"
   | "Lumpy"
   | "Intermittent"
   /** Too little history to classify (the backend's UNCLASSIFIED: under the
@@ -56,7 +55,6 @@ export type RecommendationType = "OAR" | "Declining" | "Normal"
 export const DEMAND_PATTERNS: DemandPattern[] = [
   "Smooth",
   "Erratic",
-  "Slow-Moving",
   "Lumpy",
   "Intermittent",
   "Cold start",
@@ -65,7 +63,6 @@ export const DEMAND_PATTERNS: DemandPattern[] = [
 export const DEMAND_PATTERN_NOTE: Record<DemandPattern, string> = {
   Smooth: "frequent, low-variability withdrawals — classical (s, S) models fit well",
   Erratic: "frequent withdrawals with high variability in quantity",
-  "Slow-Moving": "infrequent withdrawals, low variability when they occur",
   Lumpy: "infrequent withdrawals with high variability in quantity — the hardest pattern to forecast",
   Intermittent: "sporadic, low-volume withdrawals separated by long gaps",
   "Cold start": "too little consumption history to classify — sized from similar materials (OAR)",

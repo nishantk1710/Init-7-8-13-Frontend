@@ -33,10 +33,6 @@ export const DEMAND_PATTERN_INFO: Record<DemandPattern, PatternInfo> = {
     example: [0, 0, 30, 0, 0, 25],
     tone: "danger",
   },
-  "Slow-Moving": {
-    definition: "Used rarely, with very little taken overall.",
-    tone: "neutral",
-  },
   "Cold start": {
     definition: "Too little usage history to classify. Its figures are estimated from similar materials (OAR).",
     tone: "neutral",

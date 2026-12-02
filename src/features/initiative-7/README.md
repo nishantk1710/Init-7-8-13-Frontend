@@ -38,7 +38,7 @@ beyond what the scaffolding pass already wired up.
 
 - `Circuit` — `Crushing | Milling | Pumping | Filtration | Conveying | Flotation` (a processing-circuit concept introduced by this module, distinct from the shared `Material.category`)
 - `Criticality` — `Low | Medium | High | Critical`
-- `DemandPattern` — `Smooth | Erratic | Slow-Moving | Lumpy | Intermittent` (classical demand classification)
+- `DemandPattern` — `Smooth | Erratic | Lumpy | Intermittent` (classical demand classification)
 - `RecommendationStatus` — `Pending Review | In Approval | Approved | Rejected | Returned | Implemented`
 - `StockParameters` — `{ rop, safetyStock, maxStock }`
 - `Recommendation` — the core entity: material reference, plant, circuit, criticality, demand pattern, stockout risk, status, current/recommended `StockParameters`, lead-time mean/variance, unit price, working-capital impact, consumption history, explainability `factors`, `championChallenger` comparison, 4-step approval `workflow`, optional `oarColdStart` guidance
