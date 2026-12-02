@@ -87,9 +87,18 @@ export const IDLE_MEDIA: MediaState = { playing: false, muted: false, pip: false
 /** Save the position at most this often while playing (and always on pause). */
 const SAVE_EVERY_SECONDS = 5
 
-/** A video not started yet shows the frame this far in -- its title card -- rather than the
- * black it fades in from. Pressing play still starts it from the very beginning. */
+/** A video never played yet shows the frame this far in -- its title card -- rather than the
+ * black it fades in from. Pressing play ON THAT FRAME starts it from the very beginning; the
+ * jump back happens only then. Never once the video has been played, and never when the user
+ * has moved the playhead: a drag on the progress bar pauses, seeks and plays again, and an
+ * unconditional jump back made every drag land on 0:00. */
 const PREVIEW_SECONDS = 2
+
+/** "Still on the preview frame": the playhead within this of PREVIEW_SECONDS. */
+const PREVIEW_TOLERANCE = 0.25
+
+const onPreviewFrame = (element: HTMLVideoElement) =>
+  Math.abs(element.currentTime - PREVIEW_SECONDS) < PREVIEW_TOLERANCE
 
 const noop = () => undefined
 const subscribeNothing = () => noop
@@ -213,17 +222,25 @@ export function TrainingPlayerProvider({ children }: { children: ReactNode }) {
         const resume = next ? next.seek : resumeFrom(readPosition(initiative), element.duration)
         if (Number.isFinite(resume) && resume > 0) {
           element.currentTime = resume
-        } else if (!next?.play && element.duration > PREVIEW_SECONDS * 2) {
+        } else if (
+          // Only a video sitting idle that has never been played: play pressed before its
+          // details arrived must not get a preview frame forced in mid-play.
+          !next?.play && element.paused && !element.dataset.started && element.duration > PREVIEW_SECONDS * 2
+        ) {
           element.dataset.preview = "1"
           element.currentTime = PREVIEW_SECONDS
         }
         if (next?.play) void element.play().catch(noop)
       })
+      element.addEventListener("seeking", () => {
+        // The user moved the playhead off the preview frame: where it is now is theirs.
+        if (element.dataset.preview && !onPreviewFrame(element)) delete element.dataset.preview
+      })
       element.addEventListener("play", () => {
-        if (element.dataset.preview) {
-          delete element.dataset.preview
-          element.currentTime = 0
-        }
+        const fromPreview = element.dataset.preview === "1" && onPreviewFrame(element)
+        delete element.dataset.preview
+        element.dataset.started = "1"
+        if (fromPreview) element.currentTime = 0
         for (const [other, otherElement] of elements.current) {
           if (other !== initiative && !otherElement.paused) otherElement.pause()
         }
