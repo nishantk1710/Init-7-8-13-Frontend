@@ -4,6 +4,7 @@ import Link from "next/link"
 import { MessagesSquare } from "lucide-react"
 
 import { EmptyState } from "@/components/shared/empty-state"
+import { AiOnTheDayCell } from "@/features/initiative-13/components/ai-on-the-day-panel"
 import { EmptyValue } from "@/features/initiative-13/components/empty-value"
 import { DataTable, FITTED_TABLE } from "@/features/initiative-13/components/ui/data-table"
 import { requiredBy } from "@/features/initiative-13/utils/required-by"
@@ -59,6 +60,8 @@ const LIFECYCLE_EDGE: Record<"default" | "success" | "warning", string> = {
  * session ID. A reservation marked UAT exists only in the UAT overlay.
  */
 export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] }) {
+  // "AI on the day" only where some row on the page was sized (a Non-AI reservation since go-live).
+  const showAi = rows.some((row) => row.aiOnTheDay)
   if (rows.length === 0) {
     return (
       <EmptyState
@@ -69,7 +72,11 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
   }
 
   return (
-    <DataTable className={FITTED_TABLE} widths={[19, 10, 12, 8, 11, 14, 14, 12]} minWidth={1000}>
+    <DataTable
+      className={FITTED_TABLE}
+      widths={showAi ? [16, 9, 10, 7, 9, 12, 12, 10, 15] : [19, 10, 12, 8, 11, 14, 14, 12]}
+      minWidth={showAi ? 1180 : 1000}
+    >
       <TableHeader>
         <TableRow>
           <ColumnHead source="material" className="w-[19%]">Material</ColumnHead>
@@ -97,6 +104,14 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
           >
             Requester
           </ColumnHead>
+          {showAi && (
+            <ColumnHead
+              source="aiOnTheDay"
+              note="Raised in SAP without the assistant: what the assistant would have suggested on the day the reservation was raised, against what was reserved. Click How? for every figure of that day."
+            >
+              AI on the day
+            </ColumnHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -152,6 +167,11 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
             <TableCell className="whitespace-normal">
               <RequesterCell row={row} />
             </TableCell>
+            {showAi && (
+              <TableCell>
+                <AiOnTheDayCell row={row} />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

@@ -777,6 +777,119 @@ export interface ReservationLedgerRow {
   /** That plan's window: when the part is needed, as the requester said. */
   plannedStart: string | null
   plannedEnd: string | null
+  /**
+   * A Non-AI OAR reservation (raised in SAP without the assistant since
+   * go-live): what the assistant would have suggested on the day it was
+   * raised. Null when not sized, or the backend has the feature off.
+   */
+  aiOnTheDay: AiOnTheDay | null
+}
+
+/** The outcomes of "AI on the day", as the backend names them. */
+export const AI_ON_THE_DAY_OUTCOMES = [
+  "AI lower",
+  "Same",
+  "AI higher",
+  "Guide only",
+  "Not enough history",
+] as const
+
+/** The ledger column: what the assistant would have suggested on the day. */
+export interface AiOnTheDay {
+  outcome: string
+  /** Smooth, Erratic, Intermittent, Lumpy, or UNCLASSIFIED (not enough history). */
+  pattern: string
+  suggested: number | null
+  reservedQuantity: number
+  /** Reserved less suggested; negative when the assistant would have suggested more. */
+  difference: number | null
+  savingQuantity: number | null
+  savingValue: number | null
+  currency: string | null
+  /** A Lumpy guide: no saving is counted against it. */
+  advisory: boolean
+  /** The day it was raised: RESB-CRDAT, else the requirement date (`createdOnBasis` BDTER). */
+  createdOn: string
+  createdOnBasis: string
+  /** `Rebuilt`: stock and open PO rebuilt from today's figures less what moved since. */
+  captureKind: string
+}
+
+export interface AiOnTheDayPoLine {
+  poNumber: string
+  poItem: string
+  createdOn: string | null
+  ordered: number | null
+  state: string
+  receivedBefore: number | null
+  counted: number | null
+  note: string
+}
+
+/** The side panel "How this was worked out". */
+export interface AiOnTheDayDetail extends AiOnTheDay {
+  reservationNumber: string
+  reservationItem: string
+  material: string
+  plant: string
+  requirementDate: string | null
+  unit: string | null
+  historyLastMonth: string
+  series: { month: string; quantity: number }[]
+  average: number
+  issueMonths: number
+  adi: number | null
+  cv2: number | null
+  windowMonths: number | null
+  /** `BDTER` (raised date to requirement date) or `DEFAULT` (one month). */
+  windowBasis: string
+  serviceLevel: number
+  z: number | null
+  spread: number | null
+  buffer: number | null
+  chance: number | null
+  planMonths: number | null
+  typicalSize: number | null
+  largestMonth: number | null
+  raw: number | null
+  plan: number | null
+  ceiling: number | null
+  capped: boolean
+  target: number | null
+  stockOnDay: number | null
+  openPoOnDay: number
+  held: number
+  stockToday: number | null
+  stockRebuiltNegative: boolean
+  stockTypeMovesAfter: boolean
+  movesAfter: { movementType: string; count: number; quantity: number | null }[]
+  poLines: AiOnTheDayPoLine[]
+  unitPrice: number | null
+  priceNote: string | null
+  /** The working, word for word as the request screen's rule gives it. */
+  reason: string
+  computedAt: string
+}
+
+/** The card: Non-AI reservations since go-live, sized as the assistant would have. */
+export interface AiOnTheDayTotals {
+  enabled: boolean
+  goLiveDate: string | null
+  lines: number
+  aiLower: number
+  same: number
+  aiHigher: number
+  guideOnly: number
+  notEnoughHistory: number
+  noSuggestion: number
+  savingQuantity: number
+  savingValue: number
+  currency: string
+  linesWithoutPrice: number
+  linesDatedByRequirement: number
+  firstDay: string | null
+  lastDay: string | null
+  lastComputedAt: string | null
 }
 
 /**

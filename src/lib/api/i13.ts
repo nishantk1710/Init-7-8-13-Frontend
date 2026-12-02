@@ -32,6 +32,7 @@
 import { listJustifications } from "@/lib/api/assistant"
 import { apiFetch, apiFetchList, apiPost, apiPostForm, type ApiList } from "@/lib/api/client"
 import { oneOf, toCount, toNumber } from "@/lib/api/format"
+import { toAiOnTheDay } from "@/lib/api/i13-ai-on-the-day"
 import {
   ACQUIRED_VS_PLAN_STATUSES,
   ACT_EXCEPTION_STATUSES,
@@ -1328,6 +1329,7 @@ function toReservationLedgerRow(raw: RawRecord): ReservationLedgerRow {
     planRecorded: Boolean(raw.plan_recorded),
     plannedStart: str(raw.planned_start),
     plannedEnd: str(raw.planned_end),
+    aiOnTheDay: toAiOnTheDay(raw.ai_on_the_day),
   }
 }
 
@@ -1340,6 +1342,8 @@ export function getI13ReservationLedgerList(params?: {
   reservationNumber?: string
   /** One lifecycle value, or several comma-separated: any of them matches. */
   lifecycleStatus?: string
+  /** Only Non-AI reservations sized by "AI on the day": `any`, or one outcome. */
+  aiOnTheDay?: string
   limit?: number
   offset?: number
 }): Promise<ApiList<ReservationLedgerRow>> {
@@ -1349,6 +1353,7 @@ export function getI13ReservationLedgerList(params?: {
     session_id: params?.sessionId,
     reservation_number: params?.reservationNumber,
     lifecycle_status: params?.lifecycleStatus,
+    ai_on_the_day: params?.aiOnTheDay,
     limit: params?.limit ?? 1000,
     offset: params?.offset,
   })

@@ -36,7 +36,12 @@ import {
   PLAN_VS_ISSUED_STATUS_LABEL,
   PLAN_VS_ISSUED_STATUS_ORDER,
 } from "@/features/initiative-13/utils/status-labels"
-import { ACT_EXCEPTION_FILTER_TYPES, PLAN_VS_ISSUED_SOURCES, type PlanVsIssuedStatus } from "@/lib/api/i13"
+import {
+  ACT_EXCEPTION_FILTER_TYPES,
+  AI_ON_THE_DAY_OUTCOMES,
+  PLAN_VS_ISSUED_SOURCES,
+  type PlanVsIssuedStatus,
+} from "@/lib/api/i13"
 import { cn } from "@/lib/utils"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
@@ -89,6 +94,7 @@ export function I13UrlFilters({
     | "deliveryStatus"
     | "reservationStatus"
     | "issued"
+    | "aiOnTheDay"
     | "source"
     | "planStatus"
     | "overdue"
@@ -137,7 +143,7 @@ export function I13UrlFilters({
   const selectedPlant = searchParams.get("plant")
   const panel = layout === "panel"
   const Shell = panel ? PanelBar : FilterBar
-  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created"}
+  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","aiOnTheDay":"AI on the day","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created"}
   /** In the panel every control sits under its own name; in the bar it is left bare. */
   const wrap = (field: string, node: ReactNode) =>
     panel ? (
@@ -307,6 +313,17 @@ export function I13UrlFilters({
             value={searchParams.get("issued") ?? ""}
             options={ISSUED_FILTERS.map((value) => ({ value, label: ISSUED_FILTER_LABELS[value] }))}
             onChange={(value) => push({ issued: value })}
+          />)}
+
+        {fields.includes("aiOnTheDay") && wrap("aiOnTheDay", <UrlSelect
+            label="AI on the day: all rows"
+            width="sm:w-52"
+            value={searchParams.get("aiOnTheDay") ?? ""}
+            options={[
+              { value: "any", label: "Non-AI, sized" },
+              ...AI_ON_THE_DAY_OUTCOMES.map((value) => ({ value, label: `Non-AI: ${value}` })),
+            ]}
+            onChange={(value) => push({ aiOnTheDay: value })}
           />)}
 
         {panel ? (

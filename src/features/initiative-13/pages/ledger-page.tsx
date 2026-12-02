@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
-import { ListChecks, MessagesSquare, Rows3, Unlink } from "lucide-react"
+import { ListChecks, MessagesSquare, Rows3, Sparkles, Unlink } from "lucide-react"
 
 import { TablePagination } from "@/components/shared/table-pagination"
 import { DataUpdatedNote } from "@/features/initiative-13/components/data-updated-note"
@@ -14,13 +14,19 @@ import { SegmentedTabs } from "@/features/initiative-13/components/ui/segmented-
 import { SheetExport } from "@/features/initiative-13/components/sheet-export"
 import { I13UrlFilters } from "@/features/initiative-13/components/url-filters"
 import { ReservationLedgerTable } from "@/features/initiative-13/components/reservation-ledger-table"
-import { loadLiveLedger, loadLiveReservationLedger } from "@/features/initiative-13/data/live-loaders"
+import {
+  loadAiOnTheDaySummary,
+  loadLiveLedger,
+  loadLiveReservationLedger,
+} from "@/features/initiative-13/data/live-loaders"
 import { percentLabel } from "@/features/initiative-13/utils/oar-display"
 import { pageHref, type I13SearchParams } from "@/features/initiative-13/utils/search-params"
 import { getSession } from "@/lib/api/assistant"
+import { formatApiDate } from "@/lib/api/format"
+import type { AiOnTheDayTotals } from "@/lib/api/i13-types"
 import { sessionIdentity } from "@/lib/assistant/trace-format"
 import { DEFAULT_PAGE_SIZE, pageCountOf } from "@/lib/pagination"
-import { cn, formatCount } from "@/lib/utils"
+import { cn, formatCount, formatMoney } from "@/lib/utils"
 
 /**
  * How the lines are stitched, over every matching line (from `/ledger/counts`).
@@ -146,8 +152,9 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
   let live: Awaited<ReturnType<typeof loadLiveReservationLedger>> | null = null
   let sessionLabel: string | null = null
   let loadError: string | null = null
+  let aiSummary: AiOnTheDayTotals | null = null
   try {
-    ;[live, sessionLabel] = await Promise.all([
+    ;[live, sessionLabel, aiSummary] = await Promise.all([
       loadLiveReservationLedger(
         {
           plant: searchParams.plant,
@@ -156,10 +163,13 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           reservation: searchParams.reservation,
           reservationStatus: searchParams.reservationStatus,
           issued: searchParams.issued,
+          aiOnTheDay: searchParams.aiOnTheDay,
         },
         { page, pageSize: DEFAULT_PAGE_SIZE }
       ),
       sessionHeading(searchParams.session),
+      // "AI on the day": null when the backend has it off (or predates it).
+      loadAiOnTheDaySummary({ plant: searchParams.plant, material: searchParams.material }),
     ])
   } catch (error) {
     loadError = error instanceof Error ? error.message : String(error)
@@ -193,7 +203,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           }
         />
         {live && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className={cn("grid grid-cols-1 gap-4", aiSummary ? "md:grid-cols-3" : "md:grid-cols-2")}>
             <KpiCard
               accent="primary"
               label="Total reservations"
@@ -208,6 +218,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
               value={formatCount(live.linkedCount)}
               hint={`of the ${formatCount(live.count)} rows on this page carry a session ID in their item text.`}
             />
+            {aiSummary && <AiOnTheDayCard summary={aiSummary} />}
           </div>
         )}
 
@@ -215,7 +226,11 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           <ViewToggle searchParams={searchParams} active="reservations" />
           <I13UrlFilters
             className="flex-1"
-            fields={["plant", "material", "reservation", "reservationStatus", "issued"]}
+            fields={
+              aiSummary
+                ? ["plant", "material", "reservation", "reservationStatus", "issued", "aiOnTheDay"]
+                : ["plant", "material", "reservation", "reservationStatus", "issued"]
+            }
             plants={live?.plantOptions}
           />
         </ToolbarRow>
@@ -354,5 +369,31 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
           </>
         )}
     </OarScope>
+  )
+}
+
+/**
+ * "AI on the day": Non-AI OAR reservations since go-live, and what sizing them
+ * as the assistant would have could have saved -- the reserved quantity less
+ * the suggestion, at the I07 MBEW price, where the assistant was lower. Lumpy
+ * guides and parts with too little history count no saving.
+ */
+function AiOnTheDayCard({ summary: s }: { summary: AiOnTheDayTotals }) {
+  const since = s.goLiveDate ?? s.firstDay
+  const parts = [
+    `${formatCount(s.aiLower)} of ${formatCount(s.lines)} Non-AI reservations would have been sized lower`,
+    s.aiHigher ? `${formatCount(s.aiHigher)} higher` : null,
+    s.guideOnly + s.notEnoughHistory ? `${formatCount(s.guideOnly + s.notEnoughHistory)} with no saving counted (Lumpy or little history)` : null,
+    s.linesWithoutPrice ? `${formatCount(s.linesWithoutPrice)} without a price` : null,
+  ].filter(Boolean)
+  return (
+    <KpiCard
+      accent="healthy"
+      label={since ? `AI on the day: possible saving since ${formatApiDate(since)}` : "AI on the day: possible saving"}
+      icon={<Sparkles className="size-3.5" aria-hidden />}
+      value={formatMoney(s.savingValue, s.currency)}
+      title="OAR reservations raised in SAP without the assistant since go-live, each sized as the assistant would have on the day it was raised (demand pattern, 24 months before, window to the requirement date, less stock and open PO that day). The saving is reserved less suggested, at the I07 MBEW price, where the assistant was lower."
+      hint={parts.join(" · ") + "."}
+    />
   )
 }

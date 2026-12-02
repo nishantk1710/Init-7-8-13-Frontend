@@ -63,6 +63,8 @@ import {
   type WatchMetric,
   type Zmm065Upload,
 } from "@/lib/api/i13"
+import { getI13AiOnTheDaySummary } from "@/lib/api/i13-ai-on-the-day"
+import type { AiOnTheDayTotals } from "@/lib/api/i13-types"
 import { reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
 import { pageOffset } from "@/lib/pagination"
 
@@ -404,7 +406,13 @@ function reservationNumberOf(input: string | undefined): string | undefined {
 }
 
 export async function loadLiveReservationLedger(
-  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string } = {},
+  filters: LedgerFilters & {
+    session?: string
+    reservation?: string
+    reservationStatus?: string
+    issued?: string
+    aiOnTheDay?: string
+  } = {},
   paging?: Paging
 ): Promise<LiveReservationLedger> {
   const { items: rows, total } = await getI13ReservationLedgerList({
@@ -413,12 +421,30 @@ export async function loadLiveReservationLedger(
     sessionId: filters.session || undefined,
     reservationNumber: reservationNumberOf(filters.reservation),
     lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
+    aiOnTheDay: filters.aiOnTheDay || undefined,
     ...pageRequest(paging),
   })
   return {
     ...cap(rows, total),
     plantOptions: plantsOf(rows),
     linkedCount: rows.filter((r) => r.sessionId).length,
+  }
+}
+
+/**
+ * The "AI on the day" card: Non-AI reservations since go-live, sized as the
+ * assistant would have. Null when the backend has the feature off, or is too
+ * old to know it -- the page then shows nothing of it.
+ */
+export async function loadAiOnTheDaySummary(filters: { plant?: string; material?: string } = {}): Promise<AiOnTheDayTotals | null> {
+  try {
+    const totals = await getI13AiOnTheDaySummary({
+      plant: filters.plant || undefined,
+      material: filters.material || undefined,
+    })
+    return totals.enabled ? totals : null
+  } catch {
+    return null
   }
 }
 

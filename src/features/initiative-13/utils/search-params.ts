@@ -50,6 +50,8 @@ export type I13SearchParams = {
   reservationStatus?: string
   /** Ledger screen, reservations view: `NOT_ISSUED`, `PARTIALLY_ISSUED` or `FULLY_ISSUED`. */
   issued?: string
+  /** Ledger screen, reservations view: `any` (every Non-AI reservation sized) or one "AI on the day" outcome. */
+  aiOnTheDay?: string
   /** Dashboard, Acquired vs required tab: `ASSISTANT` or `SAP` (old links; the tab now shows both tables). */
   source?: string
   /** Dashboard, Acquired vs required tab: one row status (`NOT_ISSUED`, `PARTIALLY_ISSUED`, ...). */
@@ -101,6 +103,7 @@ export function parseSearchParams(raw: RawSearchParams): I13SearchParams {
     reservation: single(raw.reservation),
     reservationStatus: single(raw.reservationStatus),
     issued: single(raw.issued),
+    aiOnTheDay: single(raw.aiOnTheDay),
     source: single(raw.source),
     planStatus: single(raw.planStatus),
     overdue: single(raw.overdue),

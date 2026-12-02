@@ -24,6 +24,8 @@ export const COLUMN_SOURCES = {
   stage:
     "Calculated from SAP: RESB-BANFN → EBAN (PR) → EKPO (PO) → EKBE (receipts) → MSEG 201/261 (issues), deletion flags RESB-XLOEK / EBAN-LOEKZ",
   sessionItemText: "SAP: RESB-SGTXT (item text), read for the request (R…) or session (S…) ID",
+  aiOnTheDay:
+    "Calculated from SAP as at the start of RESB-CRDAT: 24 months of MSEG 201/261 less 202/262 before it; window to RESB-BDTER; stock = MARD-LABST less MSEG / EKBE movements since; open PO = EKPO lines that existed before it (EKKO-AEDAT / EBAN-BADAT) less EKBE receipts; value at MBEW-VERPR / PEINH",
   requester: "Spares AI: the Requester box of the assistant session the reservation's item text names (not in SAP)",
 
   // --- procurement lines
