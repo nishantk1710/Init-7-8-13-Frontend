@@ -175,6 +175,9 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     lineStatus: row.lineStatus === "CLOSED" ? "CLOSED" : "OPEN",
     lineType: row.lineType === "NEW_PURCHASE" ? "NEW_PURCHASE" : "REPAIR",
     flagged: row.flagged === true,
+    raisedBy: row.raisedBy ?? undefined,
+    reservedBy: row.reservedBy ?? undefined,
+    reservationDate: row.reservationDate ?? undefined,
     reservation: orUndefined(row.reservation),
 
     vendor: orUndefined(row.vendor),

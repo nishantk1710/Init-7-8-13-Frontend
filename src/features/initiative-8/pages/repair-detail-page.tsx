@@ -26,7 +26,7 @@ import { REGISTER_RETURN_KEY } from "@/features/initiative-8/components/repair-r
 import { REGISTER_PATH } from "@/features/initiative-8/data/live-register"
 import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-detail"
 import type { RepairChain } from "@/features/initiative-8/types/repair"
-import { conditionLabel, humanize, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import { NO_PO_YET, repairRequestBanner, requesterText } from "@/features/initiative-8/utils/repair-request"
 import { declarationDisplay, declarationLinkLabel } from "@/features/initiative-8/utils/declaration"
 import {
@@ -158,6 +158,7 @@ export function RepairDetailPage({
   const overdue = !closed && isRepairOverdue(chain)
   // No PO yet: nothing to declare against, no vendor to chase, no date agreed.
   const requested = isPrOnly(chain)
+  const isPurchase = chain.lineType === "NEW_PURCHASE"
   const banner = requested ? repairRequestBanner(chain) : null
   // The split only when the backend knows it: false means only the total is
   // known, and the total is then what the page shows.
@@ -309,10 +310,19 @@ export function RepairDetailPage({
                 {chain.repairPO ? <span className="font-mono text-[13.5px]">{docRef(chain.repairPO)}</span> : <Faint>Not yet raised</Faint>}
               </Fact>
               <Fact label={requested ? "PR raised on" : "Open since"}>{chain.poIssuedAt ?? chain.raisedAt}</Fact>
-              {/* A requisitioner CODE (a department on a repair PR), with the
-                  department's name only when the department list knows it.
-                  Across the card, and wrapped: the names are long. */}
-              <Fact label="Requester" wide>
+              {/* Who asked for it. Four rows on a repair, two on a new
+                  purchase, and the difference is not tidiness: a new purchase
+                  has no reservation, so the reservation's user and date can
+                  never exist on one. "Not recorded" has to keep meaning "we
+                  expect this and do not have it yet" -- printed on a line
+                  where it can never arrive, it would be a lie that looks like
+                  a gap. Same rule as the vendor stages on the timeline.
+
+                  AFNAM is the department code on a repair PR and a desk tag
+                  (REP, GINCO, OAR) on a new-buy one, so the label changes with
+                  the row rather than calling a desk a department. This column
+                  left the register on 2-Dec-2026 and lives here now. */}
+              <Fact label={isPurchase ? "Raised for" : "Department"} wide>
                 {chain.requester ? (
                   <span title={requesterText(chain)}>
                     <span className="font-mono text-[13.5px]">{chain.requester}</span>
@@ -322,6 +332,37 @@ export function RepairDetailPage({
                   <Faint>Not recorded</Faint>
                 )}
               </Fact>
+              <Fact label="Raised by">
+                {chain.raisedBy ? (
+                  <span className="font-mono text-[13.5px]" title="SAP user who keyed the requisition in (EBAN-ERNAM)">
+                    {chain.raisedBy}
+                  </span>
+                ) : (
+                  <Faint>Not recorded</Faint>
+                )}
+              </Fact>
+              {!isPurchase && (
+                <>
+                  <Fact label="Requested by">
+                    {chain.reservedBy ? (
+                      <span className="font-mono text-[13.5px]">{chain.reservedBy}</span>
+                    ) : (
+                      <Faint title="Who raised the reservation (RKPF-USNAM). SAP does not send this yet.">
+                        Not recorded
+                      </Faint>
+                    )}
+                  </Fact>
+                  <Fact label="Reservation raised on">
+                    {chain.reservationDate ? (
+                      i08Date(chain.reservationDate)
+                    ) : (
+                      <Faint title="The reservation's base date (RKPF-RSDAT). SAP does not send this yet.">
+                        Not recorded
+                      </Faint>
+                    )}
+                  </Fact>
+                </>
+              )}
             </dl>
           </Card>
         </div>
@@ -476,8 +517,15 @@ function docRef(doc: { documentNumber: string; line?: string }): string {
   return doc.line ? `${doc.documentNumber}/${doc.line}` : doc.documentNumber
 }
 
-function Faint({ children }: { children: ReactNode }) {
-  return <span className="font-normal text-muted-foreground">{children}</span>
+function Faint({ children, title }: { children: ReactNode; title?: string }) {
+  // `title` says WHY a value is missing on hover. "Not recorded" on its own
+  // reads as a gap in the data; on these rows it is a field SAP does not send
+  // us yet, which is a different thing and worth being able to find out.
+  return (
+    <span className="font-normal text-muted-foreground" title={title}>
+      {children}
+    </span>
+  )
 }
 
 /** One fact. `wide` spans the card and wraps, for a value too long to cut. */

@@ -88,8 +88,10 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 
 /**
  * Widths, in %, of the default columns and the "+" that ends the header, in
- * header order: Material, Type, Repair PR, Reservation, Plant, Vendor, Department,
- * Stage, Expected back, Days open, Declaration, "+". The Exceptions column
+ * header order: Material, Type, Repair PR, Reservation, Plant, Vendor, Stage,
+ * Expected back, Days open, Declaration, "+". Requisitioner went on
+ * 2-Dec-2026 -- it is on the line's own page, where there is room to say
+ * which of the two things AFNAM is holding. The Exceptions column
  * went on 3-Nov-2026; the Repair PR column took the repair line's place on
  * 27-Nov-2026, and Reservation arrived with the closed lines.
  *
@@ -97,7 +99,7 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
  * under its frozen Material column rather than cutting a document number
  * short.
  */
-const DEFAULT_WIDTHS = [13.5, 8, 11, 8, 6.5, 10, 9.5, 7.5, 9.5, 5.5, 8, 3]
+const DEFAULT_WIDTHS = [14.5, 8.5, 11.5, 8.5, 7, 11, 8.5, 10.5, 6, 11, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -464,7 +466,6 @@ export function RepairRegisterTable({
                   <Head source="reservation">Reservation</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
-                  <Head source="department">Requisitioner</Head>
                   <Head source="stage">Stage</Head>
                   <Head source="expectedBack">Expected back</Head>
                   <Head right wrap source="daysOpen">
@@ -496,7 +497,6 @@ export function RepairRegisterTable({
                   // keeps whatever is outstanding, so this separates the lines
                   // that were received from the ones SAP simply shut.
                   const received = closed && c.qtyUnderRepair === 0
-                  const department = requesterText(c)
                   return (
                     <TableRow
                       key={c.id}
@@ -571,17 +571,6 @@ export function RepairRegisterTable({
                           <span className="block truncate" title={c.vendor ? `${vendorLabel(c)} (vendor ${c.vendor})` : vendorLabel(c)}>
                             {vendorLabel(c)}
                           </span>
-                        )}
-                      </Cell>
-                      <Cell wrap>
-                        {/* Who asked: the department code, with its name when the
-                            department list knows it. */}
-                        {department ? (
-                          <span className="line-clamp-2 text-[13px] leading-snug" title={department}>
-                            {department}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
                         )}
                       </Cell>
                       <Cell>

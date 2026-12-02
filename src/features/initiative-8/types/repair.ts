@@ -193,6 +193,19 @@ export interface RepairChain {
   flagged?: boolean
 
   /**
+   * EBAN.ERNAM — who keyed the requisition in. Often a desk (REP, GINCO) on a
+   * new purchase, a numbered user on a repair. Not the same as `requester`,
+   * which is the department code.
+   */
+  raisedBy?: string
+  /** RKPF.USNAM — who raised the reservation, so on a repair the person who
+   *  wanted the unit. Undefined until SAP sends RKPF; never set on a new
+   *  purchase, which has no reservation. */
+  reservedBy?: string
+  /** RKPF.RSDAT — the reservation's base date. Same story as `reservedBy`. */
+  reservationDate?: string
+
+  /**
    * `RESB.RSNUM` of the repair order whose reservation raised this line's PR.
    *
    * Undefined is normal rather than missing data: a new-buy PR names no

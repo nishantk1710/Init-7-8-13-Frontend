@@ -142,6 +142,12 @@ export type ApiRepairChain = {
   lineType?: string | null
   /** Whether the register noticed something about this part (1-Dec-2026). */
   flagged?: boolean | null
+  /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */
+  raisedBy?: string | null
+  /** RKPF.USNAM — who raised the reservation. Null until SAP sends RKPF. */
+  reservedBy?: string | null
+  /** RKPF.RSDAT — the reservation's base date. Null until SAP sends RKPF. */
+  reservationDate?: string | null
   /** RESB.RSNUM of the repair order behind this line's PR; null is normal. */
   reservation?: string | null
 
