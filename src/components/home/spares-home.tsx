@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react"
 import { ArrowRight, Layers, MessageCircle, Package, Wrench } from "lucide-react"
 
 import { HomeGreeting } from "@/components/home/home-greeting"
-import { WatchTrainingButton } from "@/components/training/watch-training-button"
+import { WalkthroughVideo } from "@/components/training/walkthrough-video"
 import { ProfileMenu } from "@/components/shared/profile-menu"
 import { buttonVariants } from "@/components/ui/button"
 import { initiative7Manifest } from "@/features/initiative-7/manifest"
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 type ModuleCard = {
   manifest: InitiativeManifest
   code: string
-  /** The module's how-to video (GET /api/training/videos). */
+  /** The module's walkthrough video (GET /api/training/videos), played in the card. */
   training: TrainingModule
   icon: ReactNode
   /** The module's colour, as a CSS value: the icon chip, the header tint and the motif. */
@@ -85,8 +85,10 @@ const CROSS_MODULE: Record<string, string> = {
 /**
  * Home: the landing page. It is a launcher: it shows where to go and nothing
  * about the state of the work, so it fetches no data, cannot fail when a module
- * is down, and renders instantly. (Each card's training video is asked for only
- * when someone presses Watch -- see components/training.) The live counts, approvals and activity live
+ * is down, and renders instantly. The one thing it asks for is each card's
+ * walkthrough video (components/training): one small request for the links, then
+ * only each video's first frame until someone presses play. If that fails, the
+ * cards say so and everything else still works. The live counts, approvals and activity live
  * on each module's Overview, the Action Center, Approvals and the Audit trail.
  *
  * Everything on it comes from the module manifests and `QUICK_ACTIONS`, so a
@@ -121,7 +123,7 @@ export function SparesHome() {
             </h2>
             <p className="text-[13px] text-muted-foreground">Choose where to work.</p>
           </div>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
             {MODULES.map((module) => (
               <ModuleCardView key={module.manifest.id} module={module} />
             ))}
@@ -224,9 +226,10 @@ function AssistantBanner() {
 }
 
 /**
- * One module as a large card: its training video, and the way in. Not one big
- * link any more -- a Watch button cannot sit inside a link -- so the card opens
- * the module from its "Open" button only.
+ * One module as a large card: what it is, its walkthrough video, and the way in.
+ * Not one big link -- a video and its buttons cannot sit inside a link -- so the
+ * card opens the module from its "Open" button only. No hover lift either: the
+ * card is not a button, and a moving video under the pointer is a distraction.
  */
 function ModuleCardView({ module }: { module: ModuleCard }) {
   const { manifest } = module
@@ -234,11 +237,10 @@ function ModuleCardView({ module }: { module: ModuleCard }) {
     <div
       style={{ "--accent": module.accent } as CSSProperties}
       className={cn(
-        "group flex min-h-[380px] flex-col rounded-2xl border border-border bg-card shadow-xs",
-        "transition-[box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        "flex flex-col rounded-2xl border border-border bg-card shadow-xs"
       )}
     >
-      <div className="relative flex-1 overflow-hidden rounded-t-[15px] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_11%,var(--card)),var(--card))] p-8 pb-6">
+      <div className="relative overflow-hidden rounded-t-[15px] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_11%,var(--card)),var(--card))] p-8 pb-5">
         <svg
           aria-hidden
           viewBox="0 0 96 72"
@@ -259,8 +261,8 @@ function ModuleCardView({ module }: { module: ModuleCard }) {
         <h3 className="mt-1 mb-2.5 text-2xl font-semibold tracking-tight text-foreground">{manifest.name}</h3>
         <p className="text-[15px] leading-relaxed text-muted-foreground">{manifest.description}</p>
       </div>
-      <div className="flex flex-col gap-3 px-8 pt-2 pb-8">
-        <WatchTrainingButton initiative={module.training} title={manifest.name} />
+      <div className="mt-auto flex flex-col gap-4 px-8 pt-1 pb-8">
+        <WalkthroughVideo initiative={module.training} title={manifest.name} />
         <Link
           href={manifest.href}
           className={cn(buttonVariants({ size: "lg" }), "h-12 w-full gap-2 text-[15px] hover:bg-primary/80")}
