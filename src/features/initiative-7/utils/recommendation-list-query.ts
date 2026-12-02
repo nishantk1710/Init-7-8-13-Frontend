@@ -26,7 +26,6 @@ export const DEMAND_CLASS_FOR_PATTERN: Partial<Record<DemandPattern, string>> = 
   Erratic: "ERRATIC",
   Lumpy: "LUMPY",
   Intermittent: "INTERMITTENT",
-  "Slow-Moving": "SLOW",
   "Cold start": "UNCLASSIFIED",
 }
 

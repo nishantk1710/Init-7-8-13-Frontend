@@ -156,7 +156,6 @@ const DEMAND_MAP: Record<string, DemandPattern> = {
   ERRATIC: "Erratic",
   LUMPY: "Lumpy",
   INTERMITTENT: "Intermittent",
-  SLOW: "Slow-Moving",
   // Under the backend's history gate: nothing to classify, so OAR similarity
   // sizes it. Not "Intermittent" -- that is a claim about demand it never made.
   UNCLASSIFIED: "Cold start",
