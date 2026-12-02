@@ -208,7 +208,7 @@ function PlayerShell({
         ref={panel}
         role={large ? "dialog" : "region"}
         aria-modal={large || undefined}
-        aria-label={`Training video: ${current.title}`}
+        aria-label={`Walkthrough: ${current.title}`}
         tabIndex={-1}
         className={cn(
           "fixed z-50 flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-foreground/10 outline-none",
@@ -227,7 +227,7 @@ function PlayerShell({
             <p className={cn("truncate font-medium", large ? "text-sm" : "text-[13px]")}>{current.title}</p>
             {large && (
               <p className="text-xs text-muted-foreground">
-                Training video{video ? ` · ${formatDuration(video.duration_seconds)}` : ""}
+                Walkthrough{video ? ` · ${formatDuration(video.duration_seconds)}` : ""}
               </p>
             )}
           </div>
