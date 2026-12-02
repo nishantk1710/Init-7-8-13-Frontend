@@ -1,8 +1,8 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react"
-import { Download, Loader2, Plus } from "lucide-react"
+import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Plus } from "lucide-react"
 
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TablePagination } from "@/components/shared/table-pagination"
@@ -271,10 +271,17 @@ export function RepairRegisterTable({
     },
   ].filter((chip): chip is { key: string; label: string } => Boolean(chip))
 
+  // What the header shows, and what a click asks for next. The cycle starts
+  // DESCENDING: the question a reader opens this column with is "what has been
+  // waiting longest", not "what is newest".
+  const daysOpenOrder: "ascending" | "descending" | "none" =
+    filters.sort === "daysOpen" ? "ascending" : filters.sort === "-daysOpen" ? "descending" : "none"
+
   function clearAll() {
     push({
       q: undefined,
       lineType: undefined,
+      sort: undefined,
       plant: undefined,
       vendor: undefined,
       repairStatus: undefined,
@@ -479,8 +486,13 @@ export function RepairRegisterTable({
                   <Head source="vendor">Vendor</Head>
                   <Head source="stage">Stage</Head>
                   <Head source="expectedBack">Expected back</Head>
-                  <Head right wrap source="daysOpen">
-                    Days open
+                  <Head right wrap source="daysOpen" sort={daysOpenOrder}>
+                    <SortButton
+                      order={daysOpenOrder}
+                      onClick={() => push({ sort: nextDaysOpenSort(filters.sort) })}
+                    >
+                      Days open
+                    </SortButton>
                   </Head>
                   <Head source="declaration">Declaration</Head>
                   {columns.includes("qty") && (
@@ -706,6 +718,51 @@ export function RepairRegisterTable({
         )}
       </ResultsCard>
     </I08Page>
+  )
+}
+
+/** Longest-waiting first, then shortest, then back to the register's own
+ *  order. Three states rather than two, so a reader can always get back to
+ *  what they saw when they arrived. */
+export function nextDaysOpenSort(current: string | undefined): string | undefined {
+  if (current === "-daysOpen") return "daysOpen"
+  if (current === "daysOpen") return undefined
+  return "-daysOpen"
+}
+
+/** A column header that sorts. The arrow says which way, and says nothing at
+ *  all when the column is not the one in force. */
+function SortButton({
+  order,
+  onClick,
+  children,
+}: {
+  order: "ascending" | "descending" | "none"
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      title={
+        order === "descending"
+          ? "Sorted longest open first. Click for shortest first."
+          : order === "ascending"
+            ? "Sorted shortest open first. Click to clear."
+            : "Sort by days open, longest first"
+      }
+    >
+      {children}
+      {order === "none" ? (
+        <ArrowUpDown className="size-3 opacity-40" aria-hidden="true" />
+      ) : order === "descending" ? (
+        <ArrowDown className="size-3" aria-hidden="true" />
+      ) : (
+        <ArrowUp className="size-3" aria-hidden="true" />
+      )}
+    </button>
   )
 }
 

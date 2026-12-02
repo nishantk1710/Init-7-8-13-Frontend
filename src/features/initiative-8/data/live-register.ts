@@ -539,6 +539,13 @@ export type RegisterFilters = {
    * register is off: there are no new purchases to leave out.
    */
   lineType?: string
+  /**
+   * `daysOpen` or `-daysOpen`. Absent keeps the default order.
+   *
+   * The server sorts, not the browser: the register is paged, so sorting the
+   * rows a page already holds would order each page against itself.
+   */
+  sort?: string
 }
 
 /** The register's quick views, in the order the screen shows them.
@@ -641,6 +648,7 @@ const TEXT_FILTERS = [
   "view",
   "lineStatus",
   "lineType",
+  "sort",
 ] as const
 
 export function parseRegisterParams(raw: RawSearchParams): {
@@ -695,6 +703,7 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     view: filters.view,
     lineStatus: filters.lineStatus,
     lineType: filters.lineType,
+    sort: filters.sort,
   }
 }
 

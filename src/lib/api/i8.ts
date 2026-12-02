@@ -688,6 +688,9 @@ export type RegisterQuery = {
    * what the register holds while the unified register is off.
    */
   lineType?: string
+  /** `daysOpen` or `-daysOpen` (the minus is descending). Omitted keeps the
+   *  default order: PO rows, then PRs. */
+  sort?: string
   /** Material number or description, repair line, or the PO or PR number. */
   q?: string
   page?: number

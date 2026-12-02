@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { nextDaysOpenSort } from "@/features/initiative-8/components/repair-register-table"
 import {
   activeRegisterFilters,
   buildRegisterOptions,
@@ -1022,5 +1023,27 @@ describe("ruleIsOn", () => {
       fetchSnapshot: vi.fn().mockRejectedValue(new Error("down")),
     })
     expect(failed.repairRequestsEnabled).toBe(false)
+  })
+})
+
+describe("the days-open sort cycle", () => {
+  it("starts with the longest-waiting first", () => {
+    // The question a reader opens this column with is "what has been waiting
+    // longest", not "what is newest".
+    expect(nextDaysOpenSort(undefined)).toBe("-daysOpen")
+  })
+
+  it("then shortest first", () => {
+    expect(nextDaysOpenSort("-daysOpen")).toBe("daysOpen")
+  })
+
+  it("then back to the register's own order", () => {
+    // Three states, not two: a reader can always get back to what they saw
+    // when they arrived.
+    expect(nextDaysOpenSort("daysOpen")).toBeUndefined()
+  })
+
+  it("treats an order it does not know as no order", () => {
+    expect(nextDaysOpenSort("vendor")).toBe("-daysOpen")
   })
 })
