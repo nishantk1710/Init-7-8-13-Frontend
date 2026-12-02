@@ -325,19 +325,30 @@ export function RepairRegisterTable({
       title="Repair Register"
       summary={
         <>
-          <span>{plural(meta.openLines, "open repair line")}</span>
+          {/* The caption describes the table under it. Until 2-Dec-2026 it
+              said "40 open repair lines" above 11,562 rows, because every
+              figure came from the repair half of a register that now holds
+              both. `total` is what is listed under the filters in force;
+              openLines is the subset SAP still has open. */}
+          <span>{plural(total, "line")}</span>
+          <Dot />
+          <span>{plural(meta.openLines, "open in SAP")}</span>
           {requestsNote && <span className="text-muted-foreground">{requestsNote}</span>}
           <Dot />
           <span>{plural(meta.distinctMaterials, "material")}</span>
           <InfoPopover title="What this list holds">
             <p>
-              Every repair PO line SAP still has open, for 80-series materials. A line leaves the list when SAP
-              marks it delivery completed.
+              Every 80-series requisition line SAP holds: sent for repair and bought new, still open and
+              already received. A line is here whether or not it ever became a purchase order.
+            </p>
+            <p>
+              Lines SAP has flagged for deletion are left out, and so are requests for quotation and lines
+              SAP has blocked.
             </p>
             {repairRequestsEnabled && (
               <p>
-                After them, the PRs raised for repair that have no PO yet. They have no vendor or return date until
-                the PO is raised, and are not counted in the open repair lines.
+                A repair asked for with no PO yet shows its PR. It has no vendor or return date until the
+                order is raised, and is not counted among the lines open in SAP.
               </p>
             )}
             {notShown.length > 0 && (
