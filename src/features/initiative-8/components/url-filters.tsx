@@ -37,7 +37,30 @@ export const FILTER_LIST_CLASS =
  * three screens share one copy.
  */
 
-const ALL = "all"
+// Radix needs a non-empty value for the "no filter" entry, and this is it.
+// NOT "all": the register's line-status filter has a real option whose value
+// is the string "all", and while the sentinel was spelt the same, choosing
+// "All lines" was read as "clear the filter" -- the parameter was dropped and
+// the backend fell back to its default, open. The register then showed open
+// lines under a filter that said All (2-Dec-2026). A sentinel has to be a
+// value no filter can legitimately carry.
+const NO_FILTER = "__none__"
+
+/**
+ * What a dropdown writes to the URL when the reader picks `next`.
+ *
+ * Empty means "leave the parameter out": a URL carrying the default says the
+ * same as one that omits it, and the shorter is the link people paste.
+ *
+ * The bug this is named for: the register's line-status filter has a real
+ * option valued "all", and the sentinel above used to be spelt the same.
+ * Choosing "All lines" was therefore read as "clear the filter" -- the
+ * parameter was dropped, the backend fell back to its default, and the
+ * register showed OPEN lines under a filter that said All.
+ */
+export function filterValueFor(next: string, emptyValue?: string): string {
+  return next === NO_FILTER || next === emptyValue ? "" : next
+}
 const DEBOUNCE_MS = 400
 
 /**
@@ -122,13 +145,13 @@ export function UrlSelect({
   const shown = selected ? (labels[selected] ?? selected) : allLabel
   return (
     <Select
-      value={selected || ALL}
+      value={selected || NO_FILTER}
       onValueChange={(v) => {
-        const next = v ?? ALL
+        const next = v ?? NO_FILTER
         // The empty one writes nothing: a URL carrying the default says the
         // same thing as one that leaves it out, and the shorter is the link
         // people paste.
-        onChange(next === ALL || next === emptyValue ? "" : next)
+        onChange(filterValueFor(next, emptyValue))
       }}
     >
       {/* A set filter looks set -- tinted, in the link colour -- so a page
@@ -142,13 +165,13 @@ export function UrlSelect({
         )}
       >
         <SelectValue placeholder={allLabel}>
-          {(shownValue: string) => (shownValue === ALL ? allLabel : labels[shownValue] ?? shownValue)}
+          {(shownValue: string) => (shownValue === NO_FILTER ? allLabel : labels[shownValue] ?? shownValue)}
         </SelectValue>
       </SelectTrigger>
       {/* Portalled out of the page, so it carries the I08 look itself. Opens
           under the button rather than over it, so it can be wider. */}
       <SelectContent className={FILTER_LIST_CLASS} alignItemWithTrigger={false} align="start">
-        {emptyValue === undefined && <SelectItem value={ALL}>{allLabel}</SelectItem>}
+        {emptyValue === undefined && <SelectItem value={NO_FILTER}>{allLabel}</SelectItem>}
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}

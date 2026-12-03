@@ -99,7 +99,12 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
  * under its frozen Material column rather than cutting a document number
  * short.
  */
-const DEFAULT_WIDTHS = [14.5, 8.5, 11.5, 8.5, 7, 11, 8.5, 10.5, 6, 11, 3]
+// Rebalanced 2-Dec-2026 for two columns that were being CUT, not squeezed --
+// the table is `table-fixed`, so anything past its column is clipped and the
+// reader never learns it was there. Type holds a chip reading "Sent for
+// repair" and had 100px at the minimum width, about 11px short. Days open had
+// 71px and now has to fit a two-line header plus a sort arrow.
+const DEFAULT_WIDTHS = [14, 11, 11, 8, 5.5, 11, 8.5, 10, 8, 10, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -784,7 +789,10 @@ function LineTypeTag({ lineType }: { lineType?: RegisterLineType }) {
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] items-center whitespace-nowrap rounded-md border px-2 text-xs font-semibold",
+        // Wraps rather than clips. A fixed-layout table cuts anything past
+        // the column, so "Sent for repair" on a narrow window lost its end
+        // silently; two short lines are worse-looking and better.
+        "inline-flex min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
         purchase
           ? "border-border bg-muted-foreground/10 text-muted-foreground"
           : "border-accent-foreground/20 bg-accent text-accent-foreground",
