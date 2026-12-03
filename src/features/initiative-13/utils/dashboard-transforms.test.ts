@@ -88,16 +88,19 @@ describe("nonMoverRowsToCsv", () => {
     const csv = nonMoverRowsToCsv([watchRow({ material: "A" }), watchRow({ material: "B" })])
     expect(csv).toHaveLength(2)
     expect(csv[0][0]).toBe("A")
-    expect(csv[0]).toHaveLength(4)
+    expect(csv[0]).toHaveLength(6)
   })
 
   it("exports when it was last issued, not the last movement of any type", () => {
     const [issued, never] = nonMoverRowsToCsv([
-      watchRow({ material: "A", lastIssueDate: "2023-06-15", lastMovementDate: "2026-06-01", stockOnHand: 2 }),
+      watchRow({
+        material: "A", lastIssueDate: "2023-06-15", lastMovementDate: "2026-06-01", stockOnHand: 2,
+        unit: "EA", mrpType: "V1",
+      }),
       watchRow({ material: "B", lastIssueDate: null, stockOnHand: null }),
     ])
-    expect(issued).toEqual(["A", "1300", "2023-06-15", 2])
-    expect(never).toEqual(["B", "1300", "Never issued", ""])
+    expect(issued).toEqual(["A", "1300", "V1", "2023-06-15", 2, "EA"])
+    expect(never).toEqual(["B", "1300", "", "Never issued", "", ""])
   })
 })
 
@@ -202,7 +205,7 @@ function planRow(overrides: Partial<PlanVsIssuedRow>): PlanVsIssuedRow {
 describe("planVsIssuedRowsToCsv", () => {
   it("exports both sources the same way, with the overdue marker", () => {
     const rows = [
-      planRow({}),
+      planRow({ mrpType: "VB" }),
       planRow({
         rowId: "PLAN-P1", source: "ASSISTANT", reservations: [], sessionId: "SABC", planId: "P1",
         plannedQuantity: "5.000", issuedQuantity: "0", status: "NOT_ISSUED",
@@ -215,9 +218,9 @@ describe("planVsIssuedRowsToCsv", () => {
       }),
     ]
     expect(planVsIssuedRowsToCsv(rows)).toEqual([
-      ["Direct from SAP", "MAT-1", "1300", "2022510/1", 15, 15, "Fully issued", "2026-06-04", "No"],
-      ["Via assistant", "MAT-1", "1300", "", 5, 0, "Not issued", "2026-10-23", "Yes"],
-      ["Via assistant", "MAT-1", "1300", "", 2, 0, "Awaiting reservation", "2026-12-01", "No"],
+      ["Direct from SAP", "MAT-1", "1300", "VB", "2022510/1", 15, 15, "Fully issued", "2026-06-04", "No"],
+      ["Via assistant", "MAT-1", "1300", "", "", 5, 0, "Not issued", "2026-10-23", "Yes"],
+      ["Via assistant", "MAT-1", "1300", "", "", 2, 0, "Awaiting reservation", "2026-12-01", "No"],
     ])
   })
 })

@@ -78,7 +78,7 @@ export function NonMoverTable({
   async function exportExcel() {
     downloadExcel(
       "i13-non-movers.xlsx",
-      ["Material", "Plant", "Last issued", "Stock on hand"],
+      ["Material", "Plant", "MRP type", "Last issued", "Stock on hand", "Unit"],
       nonMoverRowsToCsv(await exportNonMoverRows(filters))
     )
   }
@@ -121,7 +121,14 @@ export function NonMoverTable({
                 <LastIssued row={row} />
               </TableCell>
               <TableCell className="text-right text-foreground">
-                {row.stockOnHand !== null ? <span className="font-semibold whitespace-nowrap tabular-nums">{formatQuantity(row.stockOnHand)}</span> : <EmptyValue kind="noStockRecord" />}
+                {row.stockOnHand !== null ? (
+                  <span className="whitespace-nowrap">
+                    <span className="font-semibold tabular-nums">{formatQuantity(row.stockOnHand)}</span>
+                    {row.unit && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
+                  </span>
+                ) : (
+                  <EmptyValue kind="noStockRecord" />
+                )}
               </TableCell>
             </TableRow>
           ))}

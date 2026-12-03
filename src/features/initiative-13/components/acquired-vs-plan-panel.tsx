@@ -140,6 +140,7 @@ function PlanVsIssuedSection({
         "Source",
         "Material",
         "Plant",
+        "MRP type",
         "Reservation",
         "Required qty",
         "Issued qty",

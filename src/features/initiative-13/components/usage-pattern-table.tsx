@@ -83,7 +83,14 @@ export function UsagePatternTable({ rows }: { rows: UsagePattern[] }) {
             </TableCell>
             <TableCell className="text-muted-foreground">{sapPlantLabel(row.plant)}</TableCell>
             <TableCell className="text-right text-foreground">
-              {row.stockOnHand === null ? <EmptyValue kind="noStockRecord" /> : <span className="whitespace-nowrap tabular-nums">{formatQuantity(row.stockOnHand)}</span>}
+              {row.stockOnHand === null ? (
+                <EmptyValue kind="noStockRecord" />
+              ) : (
+                <span className="whitespace-nowrap">
+                  <span className="tabular-nums">{formatQuantity(row.stockOnHand)}</span>
+                  {row.unit && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
+                </span>
+              )}
             </TableCell>
             <TableCell>
               {row.agingBand ? (

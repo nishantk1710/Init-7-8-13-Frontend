@@ -12,7 +12,7 @@ export const COLUMN_SOURCES = {
   material: "SAP: MARA-MATNR (material) · name from MAKT-MAKTX",
   plant: "SAP: MARC-WERKS (plant)",
   reservation: "SAP: RESB-RSNUM / RSPOS (reservation / item)",
-  stockOnHand: "SAP: MARD-LABST (unrestricted stock), summed over storage locations",
+  stockOnHand: "SAP: MARD-LABST (unrestricted stock), summed over storage locations, in the base unit (MARA-MEINS)",
 
   // --- reservations
   required: "SAP: RESB-BDTER (requirement date)",
@@ -24,7 +24,8 @@ export const COLUMN_SOURCES = {
   stage:
     "Calculated from SAP: RESB-BANFN → EBAN (PR) → EKPO (PO) → EKBE (receipts) → MSEG 201/261 (issues), deletion flags RESB-XLOEK / EBAN-LOEKZ",
   sessionItemText: "SAP: RESB-SGTXT (item text), read for the request (R…) or session (S…) ID",
-  requester: "Spares AI: the Requester box of the assistant session the reservation's item text names (not in SAP)",
+  requester:
+    "Spares AI: the Requester box of the assistant session the reservation's item text names. Non-AI: SAP RKPF-USNAM (the user who created the reservation)",
 
   // --- procurement lines
   poPr: "SAP: EKPO-EBELN / EBELP (PO / item) · EBAN-BANFN / BNFPO (PR / item)",

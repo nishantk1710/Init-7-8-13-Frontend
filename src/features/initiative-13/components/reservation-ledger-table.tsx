@@ -93,7 +93,7 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
           <ColumnHead source="sessionItemText">Session (item text)</ColumnHead>
           <ColumnHead
             source="requester"
-            note="Who the part was for, as typed in the assistant's Requester box. SAP holds no requester for a reservation."
+            note="Who the part was for, as typed in the assistant's Requester box. For a Non-AI reservation, the SAP user who created it (RKPF-USNAM)."
           >
             Requester
           </ColumnHead>
@@ -199,9 +199,10 @@ function RequiredByCell({ row }: { row: ReservationLedgerRow }) {
 
 /**
  * The requester: the name typed in the assistant for a reservation made through
- * it. A reservation raised directly in SAP (Non-AI) has none to show -- SAP
- * keeps no requester on a reservation, and RESB-WEMPF is the goods recipient
- * (often a system user or a role), not who asked -- so it reads as a placeholder.
+ * it. A reservation raised directly in SAP (Non-AI) shows the SAP user who
+ * created it (RKPF-USNAM, Dec 2026) -- an ID, since nothing turns it into a
+ * name. Until SAP's extract carries USNAM it reads as a placeholder: RESB-WEMPF
+ * is the goods recipient (often a system user or a role), not who asked.
  */
 function RequesterCell({ row }: { row: ReservationLedgerRow }) {
   if (row.requesterName) {
@@ -214,10 +215,21 @@ function RequesterCell({ row }: { row: ReservationLedgerRow }) {
       </span>
     )
   }
+  if (row.createdBy) {
+    return (
+      <span
+        className="flex flex-col gap-0.5"
+        title="Raised directly in SAP, without the assistant (Non-AI). The SAP user who created the reservation (RKPF-USNAM)."
+      >
+        <span className="text-[11px] text-foreground [overflow-wrap:anywhere]">{row.createdBy}</span>
+        <span className="text-[10px] text-muted-foreground">Non-AI · SAP user</span>
+      </span>
+    )
+  }
   return (
     <span
       className="text-[11px] text-muted-foreground"
-      title="Raised directly in SAP, without the assistant (Non-AI). SAP holds no requester for a reservation: RESB-WEMPF is the goods recipient, not who asked."
+      title="Raised directly in SAP, without the assistant (Non-AI). SAP's extract has not sent the user who created it (RKPF-USNAM). RESB-WEMPF is the goods recipient, not who asked."
     >
       Non-AI: not recorded
     </span>
