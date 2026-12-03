@@ -36,19 +36,33 @@ function documentLabel(doc: SAPDocumentReference | undefined): string {
  * "Department" arrived with the screen's own columns on 28-Oct-2026;
  * "Repair line" became "Repair PR" on 27-Nov-2026, with the screen.
  *
- * No turnaround, partial-receipt or blocked columns since 19-Oct-2026: every
- * line is open in SAP, and goods receipts are not read. No Justification or
- * Exceptions columns since 3-Nov-2026: the exception queue was removed, and the
- * reasons for buying new are on the Justifications page.
+ * No turnaround or partial-receipt columns since 19-Oct-2026: goods receipts
+ * are not read. No Justification or Exceptions columns since 3-Nov-2026: the
+ * exception queue was removed, and the reasons for buying new are on the
+ * Justifications page.
+ *
+ * "Repair PR", "Reservation" and "Line status" replaced "Repair line" on
+ * 23-Nov-2026, when the register started listing closed lines: a column that
+ * held a PO on one row and a PR on the next could not say which, and an export
+ * that no longer covers open lines alone has to state which each row is.
  */
 export const REGISTER_CSV_HEADERS = [
   "Line",
   "Repair PR",
+  "Reservation",
+  // Beside Line status: both say what the row IS, where everything after them
+  // says how it is going. A spreadsheet filtered on the repair columns is
+  // reading nonsense on a new-buy row without this one.
+  "Type",
+  // SAP's own value beside the words. The export is checked against SAP, and
+  // ZMNP is searchable in ME53N where "Sent for repair" is not.
+  "SAP doc type",
+  "Line status",
   "Material",
   "Description",
   "Plant",
   "Vendor",
-  "Department",
+  "Requisitioner",
   "Qty under repair",
   "Repair status",
   "Days in current stage",
@@ -93,6 +107,10 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       c.id,
       // As the screen shows it: the PR, 2000028756/10.
       repairPrLabel(c),
+      c.reservation ?? "",
+      c.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
+      c.sapDocType ?? "",
+      c.lineStatus === "CLOSED" ? "Closed" : "Open",
       c.material.materialCode,
       c.material.description,
       `${c.plant.plantId} ${c.plant.name}`,

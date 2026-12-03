@@ -1,8 +1,8 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react"
-import { Download, Loader2, Plus } from "lucide-react"
+import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Plus } from "lucide-react"
 
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TablePagination } from "@/components/shared/table-pagination"
@@ -22,7 +22,7 @@ import {
   type RegisterFacets,
   type RegisterFilters,
 } from "@/features/initiative-8/data/live-register"
-import type { RepairChain } from "@/features/initiative-8/types/repair"
+import type { RegisterLineType, RepairChain } from "@/features/initiative-8/types/repair"
 import { plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
 import { DECLARATION_DISPLAY } from "@/features/initiative-8/utils/declaration"
@@ -32,7 +32,6 @@ import {
   repairRequestsNote,
   requestedAgo,
   requestedAgoShort,
-  requesterText,
 } from "@/features/initiative-8/utils/repair-request"
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
 import {
@@ -71,7 +70,14 @@ export function repairHref(chain: Pick<RepairChain, "id">): string {
 /** Where the repair page's breadcrumb goes back to: the register as it was left. */
 export const REGISTER_RETURN_KEY = "i08.register.lastHref"
 
-/** The columns that are off by default, behind the "+" at the end of the header. */
+/**
+ * The columns that are off by default, behind the "+" at the end of the header.
+ *
+ * "Repair PR" and "Repair PO" left on 23-Nov-2026. The PR is now a column of
+ * its own, always on, so an optional copy of it duplicated the row's own name;
+ * the PO it duplicated too, for every row that had one, and belongs on the
+ * detail page where a row with no PO can say so properly.
+ */
 const OPTIONAL_COLUMNS = [
   { value: "qty", label: "Qty under repair" },
   { value: "crit", label: "Criticality" },
@@ -80,32 +86,40 @@ const OPTIONAL_COLUMNS = [
 type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 
 /**
- * Widths, in %, of the nine default columns and the "+" that ends the header,
- * in header order: Material, Repair PR, Plant, Vendor, Department, Stage,
- * Expected back, Days open, Declaration, "+". The Exceptions column went on
- * 3-Nov-2026; the Repair PR column took the repair line's place on
- * 27-Nov-2026 and needs less room, having dropped the `PR ` prefix.
+ * Widths, in %, of the default columns and the "+" that ends the header, in
+ * header order: Material, Type, Repair PR, Reservation, Plant, Vendor, Stage,
+ * Expected back, Days open, "+". Requisitioner went on
+ * 2-Dec-2026 -- it is on the line's own page, where there is room to say
+ * which of the two things AFNAM is holding. The Exceptions column
+ * went on 3-Nov-2026; the Repair PR column took the repair line's place on
+ * 27-Nov-2026, and Reservation arrived with the closed lines.
+ *
+ * They fit the page at `BASE_MIN_WIDTH`; narrower, the table scrolls sideways
+ * under its frozen Material column rather than cutting a document number
+ * short.
  */
-const DEFAULT_WIDTHS = [14.5, 12, 9.5, 10.5, 12, 8.5, 11.5, 6, 10, 3]
+// Rebalanced 2-Dec-2026 for two columns that were being CUT, not squeezed --
+// the table is `table-fixed`, so anything past its column is clipped and the
+// reader never learns it was there. Type holds a chip reading "Sent for
+// repair" and had 100px at the minimum width, about 11px short. Days open had
+// 71px and now has to fit a two-line header plus a sort arrow.
+// Ten columns and the "+". Declaration left the register on 3-Dec-2026 and
+// its 10% went back to the rest; the row still totals 100.
+const DEFAULT_WIDTHS = [16, 11.5, 12, 9, 6, 12.5, 9.5, 11.5, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
- * The floor the table will not shrink below, by how many optional columns are
- * on. Below it the table scrolls sideways under its frozen Material column
- * rather than cut a document number short.
+ * The floor the table will not shrink below, and what each added column adds
+ * to it.
  *
- * It has to grow per column. One flat width for "any optional column at all"
- * was the bug this replaces: turning all of them on squeezed the nine default
- * columns into the same 1440px instead of widening the table, and the frozen
- * Material column had nothing to scroll against.
- *
- * One entry per number of optional columns on, 0 to all of them, each 130px
- * wider than the last. Written out rather than computed because Tailwind only
- * compiles the classes it can read in the source; `min-w-[${n}px]` reaches
- * the browser as nothing. A column added to OPTIONAL_COLUMNS needs an entry
- * here too, or the last one stands in and the table squeezes again.
+ * It grows per column on purpose. A single flat floor for "any optional
+ * column at all" was the bug this replaces: one extra column and all of them
+ * shared the same 1440px, so turning them all on squeezed the ten default
+ * columns instead of widening the table, and the frozen Material column had
+ * nothing to scroll.
  */
-const MIN_WIDTHS = ["min-w-[1080px]", "min-w-[1210px]", "min-w-[1340px]", "min-w-[1470px]"] as const
+const BASE_MIN_WIDTH_PX = 1180
+const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
 const DECLARATION: Record<string, { tone: "warn" | "good" | "crit" | "muted"; label: string; hint?: string }> =
@@ -177,6 +191,7 @@ export function RepairRegisterTable({
     DEFAULT_WIDTHS[DEFAULT_WIDTHS.length - 1],
   ]
   const widthTotal = widths.reduce((sum, w) => sum + w, 0)
+  const minWidthPx = BASE_MIN_WIDTH_PX + columns.length * PER_OPTIONAL_COLUMN_PX
 
   // The repair page's breadcrumb returns here, to the same filters and page.
   useEffect(() => {
@@ -227,6 +242,10 @@ export function RepairRegisterTable({
   const vendorName = (code?: string) => facets.vendors.find((v) => v.value === code)?.label ?? code
   const chips = [
     filters.q && { key: "q", label: `Search: “${filters.q}”` },
+    filters.lineType && {
+      key: "lineType",
+      label: filters.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
+    },
     filters.plant && { key: "plant", label: `Plant: ${plantName(filters.plant)}` },
     filters.vendor && { key: "vendor", label: `Vendor: ${vendorName(filters.vendor)}` },
     filters.repairStatus && { key: "repairStatus", label: `Stage: ${stageLabel(filters.repairStatus)}` },
@@ -254,13 +273,21 @@ export function RepairRegisterTable({
     },
     filters.department && {
       key: "department",
-      label: `Department: ${facets.departments.find((d) => d.value === filters.department)?.label ?? filters.department}`,
+      label: `Requisitioner: ${facets.departments.find((d) => d.value === filters.department)?.label ?? filters.department}`,
     },
   ].filter((chip): chip is { key: string; label: string } => Boolean(chip))
+
+  // What the header shows, and what a click asks for next. The cycle starts
+  // DESCENDING: the question a reader opens this column with is "what has been
+  // waiting longest", not "what is newest".
+  const daysOpenOrder: "ascending" | "descending" | "none" =
+    filters.sort === "daysOpen" ? "ascending" : filters.sort === "-daysOpen" ? "descending" : "none"
 
   function clearAll() {
     push({
       q: undefined,
+      lineType: undefined,
+      sort: undefined,
       plant: undefined,
       vendor: undefined,
       repairStatus: undefined,
@@ -311,19 +338,30 @@ export function RepairRegisterTable({
       title="Repair Register"
       summary={
         <>
-          <span>{plural(meta.openLines, "open repair line")}</span>
+          {/* The caption describes the table under it. Until 2-Dec-2026 it
+              said "40 open repair lines" above 11,562 rows, because every
+              figure came from the repair half of a register that now holds
+              both. `total` is what is listed under the filters in force;
+              openLines is the subset SAP still has open. */}
+          <span>{plural(total, "line")}</span>
+          <Dot />
+          <span>{plural(meta.openLines, "open in SAP")}</span>
           {requestsNote && <span className="text-muted-foreground">{requestsNote}</span>}
           <Dot />
           <span>{plural(meta.distinctMaterials, "material")}</span>
           <InfoPopover title="What this list holds">
             <p>
-              Every repair PO line SAP still has open, for 80-series materials. A line leaves the list when SAP
-              marks it delivery completed.
+              Every 80-series requisition line SAP holds: sent for repair and bought new, still open and
+              already received. A line is here whether or not it ever became a purchase order.
+            </p>
+            <p>
+              Lines SAP has flagged for deletion are left out, and so are requests for quotation and lines
+              SAP has blocked.
             </p>
             {repairRequestsEnabled && (
               <p>
-                After them, the PRs raised for repair that have no PO yet. They have no vendor or return date until
-                the PO is raised, and are not counted in the open repair lines.
+                A repair asked for with no PO yet shows its PR. It has no vendor or return date until the
+                order is raised, and is not counted among the lines open in SAP.
               </p>
             )}
             {notShown.length > 0 && (
@@ -362,6 +400,34 @@ export function RepairRegisterTable({
           placeholder="Search material, PO, PR or repair line"
           ariaLabel="Search the repair register"
           className="w-full sm:w-80"
+        />
+        {/*
+          All / Open / Closed, with `emptyValue` saying that an absent
+          parameter means OPEN -- not everything, as it does on every other
+          filter here. Without that the select renders its own "all" entry
+          too and "Open lines" appears twice (24-Nov-2026).
+        */}
+        <UrlSelect
+          value={filters.lineStatus ?? ""}
+          onChange={(value) => push({ lineStatus: value || undefined })}
+          allLabel="Open lines"
+          emptyValue="open"
+          options={[
+            { value: "all", label: "All lines" },
+            { value: "open", label: "Open lines" },
+            { value: "closed", label: "Closed lines" },
+          ]}
+          className="sm:w-44"
+        />
+        <UrlSelect
+          value={filters.lineType ?? ""}
+          onChange={(value) => push({ lineType: value })}
+          allLabel="Repairs and purchases"
+          options={[
+            { value: "REPAIR", label: "Sent for repair" },
+            { value: "NEW_PURCHASE", label: "New purchase" },
+          ]}
+          className="sm:w-52"
         />
         <UrlSelect
           value={filters.plant ?? ""}
@@ -410,7 +476,7 @@ export function RepairRegisterTable({
           </div>
         ) : (
           <>
-            <StickyScrollTable tableClassName={cn("table-fixed", MIN_WIDTHS[columns.length] ?? MIN_WIDTHS[MIN_WIDTHS.length - 1])}>
+            <StickyScrollTable tableClassName="table-fixed" minWidth={minWidthPx}>
               <colgroup>
                 {widths.map((width, index) => (
                   <col key={index} style={{ width: `${((width / widthTotal) * 100).toFixed(2)}%` }} />
@@ -419,16 +485,21 @@ export function RepairRegisterTable({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <Head frozen source="material">Material</Head>
+                  <Head source="lineType">Type</Head>
                   <Head source="repairPr">Repair PR</Head>
+                  <Head source="reservation">Reservation</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
-                  <Head source="department">Department</Head>
                   <Head source="stage">Stage</Head>
                   <Head source="expectedBack">Expected back</Head>
-                  <Head right wrap source="daysOpen">
-                    Days open
+                  <Head right wrap source="daysOpen" sort={daysOpenOrder}>
+                    <SortButton
+                      order={daysOpenOrder}
+                      onClick={() => push({ sort: nextDaysOpenSort(filters.sort) })}
+                    >
+                      Days open
+                    </SortButton>
                   </Head>
-                  <Head source="declaration">Declaration</Head>
                   {columns.includes("qty") && (
                     <Head right source="qtyUnderRepair">
                       Qty
@@ -446,10 +517,13 @@ export function RepairRegisterTable({
                   const href = repairHref(c)
                   const overdue = overdueStatusOf(c)
                   const late = c.daysRemainingInRepair !== undefined && c.daysRemainingInRepair < 0 ? -c.daysRemainingInRepair : 0
-                  const declaration = DECLARATION[c.declarationStatus] ?? { tone: "warn" as const, label: c.declarationStatus }
                   // A repair requested with no PO yet: no vendor and no date.
                   const requested = isPrOnly(c)
-                  const department = requesterText(c)
+                  const closed = c.lineStatus === "CLOSED"
+                  // Nothing still out means the units came back. A closed line
+                  // keeps whatever is outstanding, so this separates the lines
+                  // that were received from the ones SAP simply shut.
+                  const received = closed && c.qtyUnderRepair === 0
                   return (
                     <TableRow
                       key={c.id}
@@ -474,6 +548,17 @@ export function RepairRegisterTable({
                             ) : undefined
                           }
                         />
+                        {c.flagged && (
+                          <span
+                            className="mt-1 inline-flex max-w-[260px] items-center gap-1 rounded-md border border-i08-warn-border bg-i08-warn-tint px-1.5 py-0.5 text-[11.5px] leading-snug font-semibold text-i08-warn-ink"
+                            title="The register noticed something about this part. Open the line to see what."
+                          >
+                            Needs a look
+                          </span>
+                        )}
+                      </Cell>
+                      <Cell>
+                        <LineTypeTag lineType={c.lineType} />
                       </Cell>
                       <Cell>
                         <span
@@ -487,6 +572,20 @@ export function RepairRegisterTable({
                           {repairPrLabel(c)}
                         </span>
                       </Cell>
+                      <Cell>
+                        {c.reservation ? (
+                          <span className="font-mono text-[12.5px] whitespace-nowrap" title="The repair order's reservation (RESB.RSNUM)">
+                            {c.reservation}
+                          </span>
+                        ) : (
+                          <span
+                            className="text-muted-foreground"
+                            title="No repair order names this PR — normal for a line raised outside the reservation flow"
+                          >
+                            —
+                          </span>
+                        )}
+                      </Cell>
                       <Cell wrap>
                         <span title={c.plant.name}>{plantShort(c.plant.name)}</span>
                       </Cell>
@@ -499,17 +598,6 @@ export function RepairRegisterTable({
                           <span className="block truncate" title={c.vendor ? `${vendorLabel(c)} (vendor ${c.vendor})` : vendorLabel(c)}>
                             {vendorLabel(c)}
                           </span>
-                        )}
-                      </Cell>
-                      <Cell wrap>
-                        {/* Who asked: the department code, with its name when the
-                            department list knows it. */}
-                        {department ? (
-                          <span className="line-clamp-2 text-[13px] leading-snug" title={department}>
-                            {department}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
                         )}
                       </Cell>
                       <Cell>
@@ -527,6 +615,32 @@ export function RepairRegisterTable({
                               {requestedAgoShort(c.daysOpen)}
                             </StatusDot>
                           </div>
+                        ) : closed ? (
+                          /*
+                           * A closed line's promised date is spent: it is behind
+                           * the line whatever happened, so showing it invites the
+                           * reader to judge lateness on something already settled
+                           * (23-Nov-2026).
+                           *
+                           * "Received" is only written where the units came back
+                           * -- ELIKZ is SAP saying no further delivery is
+                           * expected, which a buyer can also tick by hand on a
+                           * line nothing returned on. Measured on the production
+                           * copy: 574 of 5,112 closed repair lines, 11.2%, have
+                           * no goods receipt at all. Those read "Closed", which
+                           * is all the flag actually says.
+                           */
+                          <StatusDot tone="muted" small>
+                            <span
+                              title={
+                                received
+                                  ? "SAP closed the line and the units were received"
+                                  : "SAP closed the line (Delivery completed) with no goods receipt against it"
+                              }
+                            >
+                              {received ? "Received" : "Closed"}
+                            </span>
+                          </StatusDot>
                         ) : (
                           <div className="flex flex-col gap-0.5 leading-snug">
                             <span>{c.expectedReturn ?? <span className="text-muted-foreground">No date</span>}</span>
@@ -547,20 +661,6 @@ export function RepairRegisterTable({
                         )}
                       </Cell>
                       <Cell right>{formatCount(c.daysOpen)}</Cell>
-                      <Cell wrap>
-                        {/* A PR row shows its declaration status like a PO line. */}
-                        <span
-                          title={
-                            c.declaredAt
-                              ? `Declared ${c.declaredAt}${c.condition ? `: ${c.condition}` : ""}`
-                              : declaration.hint
-                          }
-                        >
-                          <StatusDot tone={declaration.tone} wrap>
-                            {declaration.label}
-                          </StatusDot>
-                        </span>
-                      </Cell>
                       {columns.includes("qty") && <Cell right>{formatCount(c.qtyUnderRepair)}</Cell>}
                       {columns.includes("crit") && (
                         <Cell>
@@ -608,6 +708,83 @@ export function RepairRegisterTable({
         )}
       </ResultsCard>
     </I08Page>
+  )
+}
+
+/** Longest-waiting first, then shortest, then back to the register's own
+ *  order. Three states rather than two, so a reader can always get back to
+ *  what they saw when they arrived. */
+export function nextDaysOpenSort(current: string | undefined): string | undefined {
+  if (current === "-daysOpen") return "daysOpen"
+  if (current === "daysOpen") return undefined
+  return "-daysOpen"
+}
+
+/** A column header that sorts. The arrow says which way, and says nothing at
+ *  all when the column is not the one in force. */
+function SortButton({
+  order,
+  onClick,
+  children,
+}: {
+  order: "ascending" | "descending" | "none"
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      title={
+        order === "descending"
+          ? "Sorted longest open first. Click for shortest first."
+          : order === "ascending"
+            ? "Sorted shortest open first. Click to clear."
+            : "Sort by days open, longest first"
+      }
+    >
+      {children}
+      {order === "none" ? (
+        <ArrowUpDown className="size-3 opacity-40" aria-hidden="true" />
+      ) : order === "descending" ? (
+        <ArrowDown className="size-3" aria-hidden="true" />
+      ) : (
+        <ArrowUp className="size-3" aria-hidden="true" />
+      )}
+    </button>
+  )
+}
+
+/**
+ * Repair or new purchase, as a chip.
+ *
+ * The register held only repairs until 1-Dec-2026, so this is the column that
+ * makes the rest of the row readable: "Stage", "Expected back" and
+ * "Declaration" all describe a repair, and on a new-buy row they are empty or
+ * beside the point. Naming the kind first is what stops that reading as
+ * missing data.
+ *
+ * Repair takes the accent; a purchase is deliberately quieter. Most rows are
+ * purchases (5,392 of 7,889 on the 24-Nov-2026 export), and tinting the
+ * majority would make the table louder without saying anything.
+ */
+function LineTypeTag({ lineType }: { lineType?: RegisterLineType }) {
+  const purchase = lineType === "NEW_PURCHASE"
+  return (
+    <span
+      className={cn(
+        // Wraps rather than clips. A fixed-layout table cuts anything past
+        // the column, so "Sent for repair" on a narrow window lost its end
+        // silently; two short lines are worse-looking and better.
+        "inline-flex min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
+        purchase
+          ? "border-border bg-muted-foreground/10 text-muted-foreground"
+          : "border-accent-foreground/20 bg-accent text-accent-foreground",
+      )}
+    >
+      {purchase ? "New purchase" : "Sent for repair"}
+    </span>
   )
 }
 

@@ -169,6 +169,18 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     },
     repairPO: document_(row.repairPo),
 
+    // A backend that predates closed lines sends neither field. Defaulting to
+    // OPEN keeps such a response reading exactly as it did, because every row
+    // it could send was open.
+    lineStatus: row.lineStatus === "CLOSED" ? "CLOSED" : "OPEN",
+    lineType: row.lineType === "NEW_PURCHASE" ? "NEW_PURCHASE" : "REPAIR",
+    sapDocType: row.sapDocType ?? undefined,
+    flagged: row.flagged === true,
+    raisedBy: row.raisedBy ?? undefined,
+    reservedBy: row.reservedBy ?? undefined,
+    reservationDate: row.reservationDate ?? undefined,
+    reservation: orUndefined(row.reservation),
+
     vendor: orUndefined(row.vendor),
     vendorName: orUndefined(row.vendorName),
 
@@ -512,6 +524,29 @@ export type RegisterFilters = {
   department?: string
   /** A quick view: `overdue`, `undeclared`, `atVendor` or `notOrdered`. */
   view?: string
+  /**
+   * `open` (the default when absent), `closed` or `all` — SAP's "Delivery
+   * completed" flag (23-Nov-2026).
+   *
+   * Absent means open, so every link made before closed lines existed still
+   * opens the open register, and the Overview — which asks for no line status
+   * at all — keeps the figures it passed UAT with.
+   */
+  lineStatus?: string
+  /**
+   * `REPAIR` or `NEW_PURCHASE` — repair or new purchase (1-Dec-2026).
+   *
+   * Absent means both, which is also what every line is while the unified
+   * register is off: there are no new purchases to leave out.
+   */
+  lineType?: string
+  /**
+   * `daysOpen` or `-daysOpen`. Absent keeps the default order.
+   *
+   * The server sorts, not the browser: the register is paged, so sorting the
+   * rows a page already holds would order each page against itself.
+   */
+  sort?: string
 }
 
 /** The register's quick views, in the order the screen shows them.
@@ -523,6 +558,7 @@ export const REGISTER_VIEWS = [
   { value: "undeclared", label: "Not declared" },
   { value: "atVendor", label: "At vendor" },
   { value: "notOrdered", label: "No PO yet" },
+  { value: "needsLook", label: "Needs a look" },
 ] as const
 
 /**
@@ -546,6 +582,12 @@ export function registerViewChoices(
   return REGISTER_VIEWS.flatMap((view) => {
     const count = viewCounts[view.value === "" ? "all" : view.value]
     if (count === undefined) return []
+    // Hidden at zero unless it is the selected view: with the unified
+    // register off there is nothing for the signals to read, and an empty
+    // pill invites a click that can only disappoint.
+    if (screen && view.value === "needsLook" && screen.selected !== view.value && count === 0) {
+      return []
+    }
     if (
       screen &&
       view.value === "notOrdered" &&
@@ -605,6 +647,9 @@ const TEXT_FILTERS = [
   "lateAging",
   "department",
   "view",
+  "lineStatus",
+  "lineType",
+  "sort",
 ] as const
 
 export function parseRegisterParams(raw: RawSearchParams): {
@@ -637,8 +682,11 @@ export function registerHref(filters: RegisterFilters, page = 1): string {
 }
 
 /**
- * The request for what the screen shows. Nothing is held back: every line the
- * backend serves is open in SAP.
+ * The request for what the screen shows.
+ *
+ * `lineStatus` is passed straight through, including when it is absent: the
+ * backend's own default is open, so saying nothing and saying `open` are the
+ * same request.
  */
 function registerQuery(filters: RegisterFilters): RegisterQuery {
   return {
@@ -654,6 +702,9 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     lateAgingBucket: filters.lateAging,
     department: filters.department,
     view: filters.view,
+    lineStatus: filters.lineStatus,
+    lineType: filters.lineType,
+    sort: filters.sort,
   }
 }
 

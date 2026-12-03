@@ -31,14 +31,40 @@
 
 import type { TimelineEvent } from "@/components/shared/timeline"
 import { toRepairChain } from "@/features/initiative-8/data/live-register"
-import type { RepairChain } from "@/features/initiative-8/types/repair"
-import type { ApiLifecycleStage } from "@/lib/api/i8"
+import type { RegisterLineType, RepairChain } from "@/features/initiative-8/types/repair"
+import type { ApiLifecycleStage, ApiMaterialHistoryItem } from "@/lib/api/i8"
 import { getRepairLine } from "@/lib/api/i8"
 import { i08Date } from "@/features/initiative-8/utils/format"
+import { formatMoney } from "@/lib/utils"
 
 export type LiveRepairDetail = {
   chain: RepairChain
   timeline: TimelineEvent[]
+  /** Every repair and purchase of this part, newest first. Empty from a
+   *  backend older than the panel, and on a part with nothing else recorded. */
+  history: MaterialHistoryRow[]
+  /** What the register noticed. Empty means nothing is wrong. */
+  signals: RegisterSignal[]
+}
+
+/** One thing worth a look, with the documents that say so. */
+export type RegisterSignal = {
+  code: string
+  headline: string
+  detail: string
+  evidence: string[]
+}
+
+/** One row of the "every requisition for this material" panel. */
+export type MaterialHistoryRow = {
+  raisedAt: string
+  lineType: RegisterLineType
+  status: string
+  document: string
+  purchaseOrder: string
+  value: string
+  /** Whether this row is the line the page is about, so it can be marked. */
+  isThisLine: boolean
 }
 
 /** Stages that mean something happened, so a date makes them a success. No
@@ -148,10 +174,51 @@ export async function loadLiveRepairDetail(
     throw error
   }
 
+  const chain = toRepairChain(detail.line)
   return {
-    chain: toRepairChain(detail.line),
+    chain,
     timeline: detail.timeline
       .filter((stage) => !DROPPED_STAGES.has(stage.stage))
       .map(toTimelineEvent),
+    history: (detail.materialHistory ?? []).map((item) => toHistoryRow(item, chain)),
+    signals: (detail.signals ?? []).map((signal) => ({
+      code: signal.code,
+      headline: signal.headline,
+      detail: signal.detail,
+      evidence: signal.evidence ?? [],
+    })),
+  }
+}
+
+/** The status vocabulary the backend sends, as a reader would say it. */
+const HISTORY_STATUS: Record<string, string> = {
+  PR_RAISED: "PR raised",
+  RFQ_RAISED: "RFQ raised",
+  ORDERED_OPEN: "Ordered — open",
+  ORDERED_RECEIVED: "Ordered — received",
+}
+
+function documentOf(number?: string | null, item?: string | null): string {
+  if (!number) return ""
+  return item ? `${number}/${item}` : number
+}
+
+function toHistoryRow(item: ApiMaterialHistoryItem, chain: RepairChain): MaterialHistoryRow {
+  const pr = documentOf(item.purchaseRequisition, item.requisitionItem)
+  const po = documentOf(item.purchaseOrder, item.orderItem)
+  return {
+    // A date SAP never sent is said so, not left blank: a blank cell in a
+    // history reads as a row nobody finished writing.
+    raisedAt: item.raisedAt ? i08Date(item.raisedAt) : "Not recorded",
+    lineType: item.lineType === "NEW_PURCHASE" ? "NEW_PURCHASE" : "REPAIR",
+    status: HISTORY_STATUS[item.status] ?? item.status,
+    document: pr,
+    purchaseOrder: po,
+    // Unpriced, not free: a requisition nobody has ordered has no price, and
+    // a zero here would be read as one.
+    value: item.value ? formatMoney(Number(item.value), chain.repairCostCurrency) : "",
+    isThisLine:
+      (pr !== "" && pr === documentOf(chain.repairPR?.documentNumber, chain.repairPR?.line)) ||
+      (po !== "" && po === documentOf(chain.repairPO?.documentNumber, chain.repairPO?.line)),
   }
 }

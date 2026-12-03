@@ -47,7 +47,9 @@ export function StickyScrollTable({
    *  supplies its own `<colgroup>` / layout through `tableClassName`. */
   widths?: number[]
   /** Below this width in px the table stops shrinking and scrolls sideways
-   *  (browser zoom, narrow windows). Only used together with `widths`. */
+   *  (browser zoom, narrow windows). Works with `widths` or with a caller's
+   *  own `<colgroup>` — the register's floor grows as columns are switched
+   *  on, and it supplies its own colgroup. */
   minWidth?: number
   /** Let cell text wrap (the shared Table's cells are `nowrap`), so a fixed
    *  column shows its whole value rather than spilling into the next one. */
@@ -148,7 +150,7 @@ export function StickyScrollTable({
           ref={tableRef}
           data-slot="table"
           className={tableClasses}
-          style={widths && minWidth ? { minWidth } : undefined}
+          style={minWidth ? { minWidth } : undefined}
         >
           {widths && (
             <colgroup>

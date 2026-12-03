@@ -41,6 +41,14 @@ describe("repairPrLabel", () => {
     expect(repairPrLabel({ ...poRow, repairPR: { type: "PR", documentNumber: "" } })).toBe("PO 4500001719/10")
   })
 
+  it("treats the dash the wire mapper substitutes as no PR at all", () => {
+    // An older backend sends the em-dash it would have rendered rather than an
+    // empty string. That is not a document number, so the row falls back.
+    expect(repairPrLabel({ ...poRow, repairPR: { type: "PR", documentNumber: "—" } })).toBe(
+      "PO 4500001719/10",
+    )
+  })
+
   it("says nothing rather than something wrong when the row has neither", () => {
     expect(repairPrLabel({ lineKind: "PR", repairPR: { type: "PR", documentNumber: "  " } })).toBe("—")
   })

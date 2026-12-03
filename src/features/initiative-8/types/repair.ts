@@ -81,6 +81,24 @@ export type OverdueStatus = "ON_TIME" | "OVERDUE" | "NO_DUE_DATE" | "RECEIVED" |
 export type RegisterLineKind = "PO" | "PR"
 
 /**
+ * Whether SAP still has the line open — its "Delivery completed" flag.
+ *
+ * Two values, not three: a deleted line is never listed, so there is nothing
+ * for a "Cancelled" to describe.
+ */
+export type RegisterLineStatus = "OPEN" | "CLOSED"
+
+/**
+ * What a register line IS, as against what stage it has reached: a repair sent
+ * out to a vendor, or a new unit bought (1-Dec-2026).
+ *
+ * SAP decides it on the requisition's document type — ZMNP is a repair, every
+ * other type on an 80-series part is a purchase — and independently on the PO
+ * item category. The two were measured to agree on every in-scope line.
+ */
+export type RegisterLineType = "REPAIR" | "NEW_PURCHASE"
+
+/**
  * Where a repair line stands against the material's planned delivery time.
  *
  * Served by `GET /api/i8/register` as `leadTimeStatus`. A **second,
@@ -152,6 +170,59 @@ export interface RepairChain {
   qtyUnderRepair: number
   repairPR: SAPDocumentReference
   repairPO?: SAPDocumentReference
+
+  /**
+   * `OPEN` or `CLOSED` — SAP's "Delivery completed" flag. The register lists
+   * closed lines since 23-Nov-2026; before that every row was open, so a row
+   * without this field is read as open.
+   */
+  lineStatus?: RegisterLineStatus
+
+  /**
+   * Repair or new purchase. Optional, and absent means `REPAIR`: every line
+   * was one until the register was rebuilt on EBAN, so a backend that does not
+   * send it is a backend whose register holds repairs only.
+   */
+  lineType?: RegisterLineType
+
+  /**
+   * EBAN.BSART as SAP wrote it: `ZMNP`, `NB`, `ZMPR`. What `lineType` was
+   * decided from.
+   *
+   * Export only. A spreadsheet is read away from the register, often against
+   * SAP itself, and "Sent for repair" is not a value anyone can search for in
+   * ME53N. On screen the words are clearer, so the register keeps them.
+   */
+  sapDocType?: string
+
+  /**
+   * The register noticed something about this part at this plant; the detail
+   * page says what. Absent means no — from an older backend, and on the great
+   * majority of rows, which is the normal answer rather than a gap.
+   */
+  flagged?: boolean
+
+  /**
+   * EBAN.ERNAM — who keyed the requisition in. Often a desk (REP, GINCO) on a
+   * new purchase, a numbered user on a repair. Not the same as `requester`,
+   * which is the department code.
+   */
+  raisedBy?: string
+  /** RKPF.USNAM — who raised the reservation, so on a repair the person who
+   *  wanted the unit. Undefined until SAP sends RKPF; never set on a new
+   *  purchase, which has no reservation. */
+  reservedBy?: string
+  /** RKPF.RSDAT — the reservation's base date. Same story as `reservedBy`. */
+  reservationDate?: string
+
+  /**
+   * `RESB.RSNUM` of the repair order whose reservation raised this line's PR.
+   *
+   * Undefined is normal rather than missing data: a new-buy PR names no
+   * reservation (3 of 6,259 do), and nor does a repair raised outside the
+   * reservation flow. The cell shows a dash, not an error.
+   */
+  reservation?: string
 
   /**
    * Optional: the vendor comes from the purchase-order header, and 455 of the

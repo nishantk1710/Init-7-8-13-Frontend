@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { nextDaysOpenSort } from "@/features/initiative-8/components/repair-register-table"
 import {
   activeRegisterFilters,
   buildRegisterOptions,
@@ -661,9 +662,20 @@ describe("registerRowsToCsv", () => {
     // A PO line is named by the PR it was raised from, not by its PO -- the
     // same column, read the same way, on both rows (27-Nov-2026).
     expect(cell(po, "Repair PR")).toBe("2000028388/10")
-    expect(cell(po, "Department")).toBe("10303 · ENGG-PLANT MAINT")
+    // "Requisitioner", not "Department": AFNAM is a 5-digit department code
+    // only on a repair PR. On a new purchase it holds a desk -- REP, BINCO,
+    // GINCO, OAR, POD, BMW -- so the old heading was wrong on most rows once
+    // purchases were listed (1-Dec-2026).
+    // SAP's own value, beside the words. The export is checked against SAP,
+    // where ZMNP is searchable and "Sent for repair" is not. The register
+    // itself shows only the words (2-Dec-2026).
+    expect(REGISTER_CSV_HEADERS).toContain("SAP doc type")
+    expect(cell(po, "Requisitioner")).toBe("10303 · ENGG-PLANT MAINT")
     expect(cell(pr, "Repair PR")).toBe("2000028756/10")
-    expect(cell(pr, "Department")).toBe("40200")
+    expect(cell(pr, "Requisitioner")).toBe("40200")
+    // The PO is still written down, in the reference columns at the end.
+    expect(cell(po, "Repair PO")).toBe("4500001052/1310")
+    expect(cell(pr, "Repair PO")).toBe("")
   })
 
   it("exports no lead-time verdict where there is no benchmark", () => {
@@ -1015,5 +1027,27 @@ describe("ruleIsOn", () => {
       fetchSnapshot: vi.fn().mockRejectedValue(new Error("down")),
     })
     expect(failed.repairRequestsEnabled).toBe(false)
+  })
+})
+
+describe("the days-open sort cycle", () => {
+  it("starts with the longest-waiting first", () => {
+    // The question a reader opens this column with is "what has been waiting
+    // longest", not "what is newest".
+    expect(nextDaysOpenSort(undefined)).toBe("-daysOpen")
+  })
+
+  it("then shortest first", () => {
+    expect(nextDaysOpenSort("-daysOpen")).toBe("daysOpen")
+  })
+
+  it("then back to the register's own order", () => {
+    // Three states, not two: a reader can always get back to what they saw
+    // when they arrived.
+    expect(nextDaysOpenSort("daysOpen")).toBeUndefined()
+  })
+
+  it("treats an order it does not know as no order", () => {
+    expect(nextDaysOpenSort("vendor")).toBe("-daysOpen")
   })
 })

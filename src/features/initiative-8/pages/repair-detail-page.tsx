@@ -5,6 +5,7 @@ import { useSyncExternalStore, type ReactNode } from "react"
 import {
   Calendar,
   Check,
+  CircleCheck,
   ClipboardList,
   Clock,
   Copy,
@@ -25,7 +26,7 @@ import { REGISTER_RETURN_KEY } from "@/features/initiative-8/components/repair-r
 import { REGISTER_PATH } from "@/features/initiative-8/data/live-register"
 import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-detail"
 import type { RepairChain } from "@/features/initiative-8/types/repair"
-import { conditionLabel, humanize, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import { NO_PO_YET, repairRequestBanner, requesterText } from "@/features/initiative-8/utils/repair-request"
 import { declarationDisplay, declarationLinkLabel } from "@/features/initiative-8/utils/declaration"
 import {
@@ -35,6 +36,7 @@ import {
   isRepairOverdue,
   vendorLabel,
 } from "@/features/initiative-8/utils/status"
+import type { MaterialHistoryRow, RegisterSignal } from "@/features/initiative-8/data/live-repair-detail"
 import { cn, formatMoney } from "@/lib/utils"
 
 export type RepairDetailPageProps = {
@@ -43,7 +45,12 @@ export type RepairDetailPageProps = {
    * The line and its lifecycle, fetched by the route. Absent means the backend
    * answered and has no such line, which renders the not-found state.
    */
-  detail?: { chain: RepairChain; timeline: TimelineEvent[] }
+  detail?: {
+    chain: RepairChain
+    timeline: TimelineEvent[]
+    history?: MaterialHistoryRow[]
+    signals?: RegisterSignal[]
+  }
   /** Set when the fetch failed. Rendered as a failure, never as "not found". */
   loadError?: string | null
 }
@@ -143,9 +150,15 @@ export function RepairDetailPage({
   }
 
   const late = chain.daysRemainingInRepair !== undefined && chain.daysRemainingInRepair < 0 ? -chain.daysRemainingInRepair : 0
-  const overdue = isRepairOverdue(chain)
+  // SAP has settled a closed line, so it is not late and nobody needs to
+  // chase its vendor -- the banners below are all about work in flight
+  // (24-Nov-2026).
+  const closed = chain.lineStatus === "CLOSED"
+  const received = closed && chain.qtyUnderRepair === 0
+  const overdue = !closed && isRepairOverdue(chain)
   // No PO yet: nothing to declare against, no vendor to chase, no date agreed.
   const requested = isPrOnly(chain)
+  const isPurchase = chain.lineType === "NEW_PURCHASE"
   const banner = requested ? repairRequestBanner(chain) : null
   // The split only when the backend knows it: false means only the total is
   // known, and the total is then what the page shows.
@@ -183,7 +196,15 @@ export function RepairDetailPage({
           {chain.expectedReturn ?? "on an unrecorded date"}. Follow up with {vendorLabel(chain)}.
         </Banner>
       )}
-      {!overdue && !requested && hasNoDueDate(chain) && isOpenRepair(chain) && (
+      {closed && (
+        <Banner tone="info" icon={<Check className="mt-0.5 size-[18px] shrink-0" />}>
+          <b className="font-semibold">{received ? "Received." : "Closed in SAP."}</b>{" "}
+          {received
+            ? "The units came back and SAP marked the line Delivery completed. It is here as history, not as work in hand."
+            : "SAP marked the line Delivery completed with nothing received against it — a buyer closed it rather than a goods receipt doing so."}
+        </Banner>
+      )}
+      {!closed && !overdue && !requested && hasNoDueDate(chain) && isOpenRepair(chain) && (
         // Its own state, not "on time": nobody agreed a return date, so there
         // is nothing to be late against and nothing will chase it.
         <Banner tone="warn" icon={<Calendar className="mt-0.5 size-[18px] shrink-0" />}>
@@ -289,10 +310,19 @@ export function RepairDetailPage({
                 {chain.repairPO ? <span className="font-mono text-[13.5px]">{docRef(chain.repairPO)}</span> : <Faint>Not yet raised</Faint>}
               </Fact>
               <Fact label={requested ? "PR raised on" : "Open since"}>{chain.poIssuedAt ?? chain.raisedAt}</Fact>
-              {/* A requisitioner CODE (a department on a repair PR), with the
-                  department's name only when the department list knows it.
-                  Across the card, and wrapped: the names are long. */}
-              <Fact label="Requester" wide>
+              {/* Who asked for it. Four rows on a repair, two on a new
+                  purchase, and the difference is not tidiness: a new purchase
+                  has no reservation, so the reservation's user and date can
+                  never exist on one. "Not recorded" has to keep meaning "we
+                  expect this and do not have it yet" -- printed on a line
+                  where it can never arrive, it would be a lie that looks like
+                  a gap. Same rule as the vendor stages on the timeline.
+
+                  AFNAM is the department code on a repair PR and a desk tag
+                  (REP, GINCO, OAR) on a new-buy one, so the label changes with
+                  the row rather than calling a desk a department. This column
+                  left the register on 2-Dec-2026 and lives here now. */}
+              <Fact label={isPurchase ? "Raised for" : "Department"} wide>
                 {chain.requester ? (
                   <span title={requesterText(chain)}>
                     <span className="font-mono text-[13.5px]">{chain.requester}</span>
@@ -302,11 +332,191 @@ export function RepairDetailPage({
                   <Faint>Not recorded</Faint>
                 )}
               </Fact>
+              <Fact label="Raised by">
+                {chain.raisedBy ? (
+                  <span className="font-mono text-[13.5px]" title="SAP user who keyed the requisition in (EBAN-ERNAM)">
+                    {chain.raisedBy}
+                  </span>
+                ) : (
+                  <Faint>Not recorded</Faint>
+                )}
+              </Fact>
+              {!isPurchase && (
+                <>
+                  <Fact label="Requested by">
+                    {chain.reservedBy ? (
+                      <span className="font-mono text-[13.5px]">{chain.reservedBy}</span>
+                    ) : (
+                      <Faint title="Who raised the reservation (RKPF-USNAM). SAP does not send this yet.">
+                        Not recorded
+                      </Faint>
+                    )}
+                  </Fact>
+                  {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
+                      only for a manual reservation; for an order component --
+                      which most repair reservations are -- it is the
+                      maintenance order's creation date. Useful, but not the
+                      thing a "reservation date" label would promise. */}
+                  <Fact label="Reservation created">
+                    {chain.reservationDate ? (
+                      <span title="RESB-CRDAT. The maintenance order's creation date where the reservation is an order component.">
+                        {i08Date(chain.reservationDate)}
+                      </span>
+                    ) : (
+                      <Faint title="RESB-CRDAT. Empty where no repair order names this line's PR.">
+                        Not recorded
+                      </Faint>
+                    )}
+                  </Fact>
+                </>
+              )}
             </dl>
           </Card>
         </div>
       </div>
+
+      <WhatTheRegisterNoticed signals={detail.signals ?? []} />
+      <MaterialHistory rows={detail.history ?? []} material={chain.material.materialCode} />
     </I08Page>
+  )
+}
+
+/**
+ * What the register noticed about this part, and what says so.
+ *
+ * The green state is not filler. Most lines are fine -- 94% of decisions were
+ * agreed in the 19-Nov-2026 backtest -- and a panel that appears only when
+ * something is wrong leaves the reader of a good line wondering whether it was
+ * checked at all. Saying "nothing to query" is the answer, not the absence of
+ * one.
+ *
+ * The evidence under each signal is the point. Every one of these questions a
+ * decision somebody made, and the first thing they will ask is "says who?".
+ */
+function WhatTheRegisterNoticed({ signals }: { signals: RegisterSignal[] }) {
+  return (
+    <Card className="mt-4 px-5 pt-4.5 pb-5">
+      <h2 className="text-[15.5px] font-semibold text-foreground">What the register noticed</h2>
+      {signals.length === 0 ? (
+        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-i08-good-border bg-i08-good-tint px-4 py-3">
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-i08-good-ink" aria-hidden="true" />
+          <div>
+            <p className="text-[14px] font-semibold text-i08-good-ink">Nothing to query on this line</p>
+            <p className="mt-0.5 text-[13px] text-foreground">
+              No earlier request for this part is still waiting, and no repair of it is past its
+              promised date.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2.5">
+          {signals.map((signal) => (
+            <div
+              key={signal.code}
+              className="rounded-lg border border-i08-warn-border bg-i08-warn-tint px-4 py-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-i08-warn-ink" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold text-i08-warn-ink">{signal.headline}</p>
+                  <p className="mt-0.5 text-[13px] text-foreground">{signal.detail}</p>
+                  {signal.evidence.length > 0 && (
+                    <ul className="mt-2.5 border-t border-foreground/10 pt-2.5 text-[12.5px] text-muted-foreground">
+                      {signal.evidence.map((line) => (
+                        <li key={line} className="mt-1 first:mt-0">
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/**
+ * Every repair and purchase of this part, newest first.
+ *
+ * The panel the unified register exists to make possible. One line's own
+ * story is rarely the interesting one; what a reader is after is whether this
+ * part keeps going out for repair, keeps being replaced, or -- the case worth
+ * finding -- was being repaired and bought at the same time.
+ *
+ * Hidden when there is nothing else to show, rather than drawn empty: on a
+ * part with one record the panel would say nothing and still take the space.
+ */
+function MaterialHistory({ rows, material }: { rows: MaterialHistoryRow[]; material: string }) {
+  if (rows.length <= 1) return null
+
+  const repairs = rows.filter((row) => row.lineType === "REPAIR").length
+  const purchases = rows.length - repairs
+
+  return (
+    <Card className="mt-4 px-5 pt-4.5 pb-5">
+      <h2 className="text-[15.5px] font-semibold text-foreground">Every requisition for {material}</h2>
+      <p className="mt-0.5 mb-4 text-[13px] text-muted-foreground">
+        {repairs === 1 ? "1 repair" : `${repairs} repairs`} and{" "}
+        {purchases === 1 ? "1 new purchase" : `${purchases} new purchases`} on record, newest first.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-[13.5px]">
+          <thead>
+            <tr className="border-b border-border text-left text-[12.5px] text-muted-foreground">
+              <th className="py-2 pr-3 font-semibold">Raised</th>
+              <th className="py-2 pr-3 font-semibold">Type</th>
+              <th className="py-2 pr-3 font-semibold">PR</th>
+              <th className="py-2 pr-3 font-semibold">PO</th>
+              <th className="py-2 pr-3 font-semibold">Status</th>
+              <th className="py-2 text-right font-semibold">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr
+                key={`${row.document}-${row.purchaseOrder}-${index}`}
+                className={cn(
+                  "border-b border-border/70 last:border-0",
+                  // The line the reader came from, so the row they already
+                  // know is the one they can find again.
+                  row.isThisLine && "bg-accent/40",
+                )}
+              >
+                <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">{row.raisedAt}</td>
+                <td className="py-2 pr-3">
+                  <span
+                    className={cn(
+                      "inline-flex h-[21px] items-center whitespace-nowrap rounded-md border px-1.5 text-[11.5px] font-semibold",
+                      row.lineType === "NEW_PURCHASE"
+                        ? "border-border bg-muted-foreground/10 text-muted-foreground"
+                        : "border-accent-foreground/20 bg-accent text-accent-foreground",
+                    )}
+                  >
+                    {row.lineType === "NEW_PURCHASE" ? "New purchase" : "Repair"}
+                  </span>
+                </td>
+                <td className="py-2 pr-3 font-mono text-[12.5px] whitespace-nowrap">
+                  {row.document || <Faint>—</Faint>}
+                </td>
+                <td className="py-2 pr-3 font-mono text-[12.5px] whitespace-nowrap">
+                  {row.purchaseOrder || <Faint>—</Faint>}
+                </td>
+                <td className="py-2 pr-3 whitespace-nowrap">{row.status}</td>
+                <td className="py-2 text-right tabular-nums whitespace-nowrap">
+                  {/* Blank, not zero: a requisition nobody has ordered has no
+                      price, and a nought here would be read as one. */}
+                  {row.value || <Faint>—</Faint>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   )
 }
 
@@ -314,8 +524,15 @@ function docRef(doc: { documentNumber: string; line?: string }): string {
   return doc.line ? `${doc.documentNumber}/${doc.line}` : doc.documentNumber
 }
 
-function Faint({ children }: { children: ReactNode }) {
-  return <span className="font-normal text-muted-foreground">{children}</span>
+function Faint({ children, title }: { children: ReactNode; title?: string }) {
+  // `title` says WHY a value is missing on hover. "Not recorded" on its own
+  // reads as a gap in the data; on these rows it is a field SAP does not send
+  // us yet, which is a different thing and worth being able to find out.
+  return (
+    <span className="font-normal text-muted-foreground" title={title}>
+      {children}
+    </span>
+  )
 }
 
 /** One fact. `wide` spans the card and wraps, for a value too long to cut. */
@@ -478,24 +695,43 @@ function RepairTimeline({ chain, stages }: { chain: RepairChain; stages: Timelin
     }
   })
 
-  const overdue = isRepairOverdue(chain)
+  const closed = chain.lineStatus === "CLOSED"
+  const received = closed && chain.qtyUnderRepair === 0
+  // A closed line is not late, whatever its promised date says: SAP has
+  // settled it (24-Nov-2026). Same rule as the register's column.
+  const overdue = !closed && isRepairOverdue(chain)
   const late = chain.daysRemainingInRepair !== undefined && chain.daysRemainingInRepair < 0 ? -chain.daysRemainingInRepair : 0
-  steps.push({
-    key: "expected",
-    title: "Expected back",
-    icon: overdue ? Clock : Calendar,
-    state: overdue ? "late" : "missing",
-    when: chain.expectedReturn,
-    note: overdue
-      ? late
-        ? `${plural(late, "day")} late`
-        : "Late"
-      : chain.expectedReturn
-        ? "From the PO delivery schedule"
-        : requested
-          ? `${NO_PO_YET}, so no date`
-          : "No date agreed",
-  })
+  steps.push(
+    closed
+      ? {
+          key: "expected",
+          title: received ? "Received" : "Closed in SAP",
+          icon: Check,
+          state: "done",
+          // No date: EKPO carries the flag, not the day it was set, and the
+          // goods receipt's date is not read here. Saying when would mean
+          // inventing it.
+          note: received
+            ? "The units came back and SAP closed the line"
+            : "SAP closed the line (Delivery completed) with nothing received against it",
+        }
+      : {
+          key: "expected",
+          title: "Expected back",
+          icon: overdue ? Clock : Calendar,
+          state: overdue ? "late" : "missing",
+          when: chain.expectedReturn,
+          note: overdue
+            ? late
+              ? `${plural(late, "day")} late`
+              : "Late"
+            : chain.expectedReturn
+              ? "From the PO delivery schedule"
+              : requested
+                ? `${NO_PO_YET}, so no date`
+                : "No date agreed",
+        },
+  )
 
   return (
     <ol className="flex flex-col">
