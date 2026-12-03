@@ -32,7 +32,6 @@ import {
   repairRequestsNote,
   requestedAgo,
   requestedAgoShort,
-  requesterText,
 } from "@/features/initiative-8/utils/repair-request"
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
 import {
@@ -89,7 +88,7 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 /**
  * Widths, in %, of the default columns and the "+" that ends the header, in
  * header order: Material, Type, Repair PR, Reservation, Plant, Vendor, Stage,
- * Expected back, Days open, Declaration, "+". Requisitioner went on
+ * Expected back, Days open, "+". Requisitioner went on
  * 2-Dec-2026 -- it is on the line's own page, where there is room to say
  * which of the two things AFNAM is holding. The Exceptions column
  * went on 3-Nov-2026; the Repair PR column took the repair line's place on
@@ -104,7 +103,9 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // reader never learns it was there. Type holds a chip reading "Sent for
 // repair" and had 100px at the minimum width, about 11px short. Days open had
 // 71px and now has to fit a two-line header plus a sort arrow.
-const DEFAULT_WIDTHS = [14, 11, 11, 8, 5.5, 11, 8.5, 10, 8, 10, 3]
+// Ten columns and the "+". Declaration left the register on 3-Dec-2026 and
+// its 10% went back to the rest; the row still totals 100.
+const DEFAULT_WIDTHS = [16, 11.5, 12, 9, 6, 12.5, 9.5, 11.5, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -499,7 +500,6 @@ export function RepairRegisterTable({
                       Days open
                     </SortButton>
                   </Head>
-                  <Head source="declaration">Declaration</Head>
                   {columns.includes("qty") && (
                     <Head right source="qtyUnderRepair">
                       Qty
@@ -517,7 +517,6 @@ export function RepairRegisterTable({
                   const href = repairHref(c)
                   const overdue = overdueStatusOf(c)
                   const late = c.daysRemainingInRepair !== undefined && c.daysRemainingInRepair < 0 ? -c.daysRemainingInRepair : 0
-                  const declaration = DECLARATION[c.declarationStatus] ?? { tone: "warn" as const, label: c.declarationStatus }
                   // A repair requested with no PO yet: no vendor and no date.
                   const requested = isPrOnly(c)
                   const closed = c.lineStatus === "CLOSED"
@@ -662,20 +661,6 @@ export function RepairRegisterTable({
                         )}
                       </Cell>
                       <Cell right>{formatCount(c.daysOpen)}</Cell>
-                      <Cell wrap>
-                        {/* A PR row shows its declaration status like a PO line. */}
-                        <span
-                          title={
-                            c.declaredAt
-                              ? `Declared ${c.declaredAt}${c.condition ? `: ${c.condition}` : ""}`
-                              : declaration.hint
-                          }
-                        >
-                          <StatusDot tone={declaration.tone} wrap>
-                            {declaration.label}
-                          </StatusDot>
-                        </span>
-                      </Cell>
                       {columns.includes("qty") && <Cell right>{formatCount(c.qtyUnderRepair)}</Cell>}
                       {columns.includes("crit") && (
                         <Cell>
