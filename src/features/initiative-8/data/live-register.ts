@@ -174,6 +174,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     // it could send was open.
     lineStatus: row.lineStatus === "CLOSED" ? "CLOSED" : "OPEN",
     lineType: row.lineType === "NEW_PURCHASE" ? "NEW_PURCHASE" : "REPAIR",
+    sapDocType: row.sapDocType ?? undefined,
     flagged: row.flagged === true,
     raisedBy: row.raisedBy ?? undefined,
     reservedBy: row.reservedBy ?? undefined,

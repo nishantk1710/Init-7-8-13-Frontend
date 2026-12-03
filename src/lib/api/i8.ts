@@ -140,6 +140,9 @@ export type ApiRepairChain = {
    * register held new purchases omits it, and everything it sends is a repair.
    */
   lineType?: string | null
+  /** EBAN.BSART as SAP wrote it — ZMNP, NB, ZMPR. The value `lineType` was
+   *  decided from. Exported, not shown on the register. */
+  sapDocType?: string | null
   /** Whether the register noticed something about this part (1-Dec-2026). */
   flagged?: boolean | null
   /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */

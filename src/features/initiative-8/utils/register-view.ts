@@ -54,6 +54,9 @@ export const REGISTER_CSV_HEADERS = [
   // says how it is going. A spreadsheet filtered on the repair columns is
   // reading nonsense on a new-buy row without this one.
   "Type",
+  // SAP's own value beside the words. The export is checked against SAP, and
+  // ZMNP is searchable in ME53N where "Sent for repair" is not.
+  "SAP doc type",
   "Line status",
   "Material",
   "Description",
@@ -106,6 +109,7 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       repairPrLabel(c),
       c.reservation ?? "",
       c.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
+      c.sapDocType ?? "",
       c.lineStatus === "CLOSED" ? "Closed" : "Open",
       c.material.materialCode,
       c.material.description,

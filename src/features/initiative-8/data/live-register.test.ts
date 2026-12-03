@@ -666,6 +666,10 @@ describe("registerRowsToCsv", () => {
     // only on a repair PR. On a new purchase it holds a desk -- REP, BINCO,
     // GINCO, OAR, POD, BMW -- so the old heading was wrong on most rows once
     // purchases were listed (1-Dec-2026).
+    // SAP's own value, beside the words. The export is checked against SAP,
+    // where ZMNP is searchable and "Sent for repair" is not. The register
+    // itself shows only the words (2-Dec-2026).
+    expect(REGISTER_CSV_HEADERS).toContain("SAP doc type")
     expect(cell(po, "Requisitioner")).toBe("10303 · ENGG-PLANT MAINT")
     expect(cell(pr, "Repair PR")).toBe("2000028756/10")
     expect(cell(pr, "Requisitioner")).toBe("40200")

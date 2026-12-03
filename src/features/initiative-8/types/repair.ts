@@ -186,6 +186,16 @@ export interface RepairChain {
   lineType?: RegisterLineType
 
   /**
+   * EBAN.BSART as SAP wrote it: `ZMNP`, `NB`, `ZMPR`. What `lineType` was
+   * decided from.
+   *
+   * Export only. A spreadsheet is read away from the register, often against
+   * SAP itself, and "Sent for repair" is not a value anyone can search for in
+   * ME53N. On screen the words are clearer, so the register keeps them.
+   */
+  sapDocType?: string
+
+  /**
    * The register noticed something about this part at this plant; the detail
    * page says what. Absent means no — from an older backend, and on the great
    * majority of rows, which is the normal answer rather than a gap.
