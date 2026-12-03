@@ -47,7 +47,14 @@ export const NEVER_ISSUED = "Never issued"
 
 /** The Non-movers export: the table's four columns -- Material, Plant, Last issued, Stock on hand. */
 export function nonMoverRowsToCsv(rows: WatchMetric[]): (string | number)[][] {
-  return rows.map((r) => [r.material, r.plant, r.lastIssueDate ?? NEVER_ISSUED, r.stockOnHand ?? ""])
+  return rows.map((r) => [
+    r.material,
+    r.plant,
+    r.mrpType ?? "",
+    r.lastIssueDate ?? NEVER_ISSUED,
+    r.stockOnHand ?? "",
+    r.unit ?? "",
+  ])
 }
 
 export function planVsIssuedRowsToCsv(rows: PlanVsIssuedRow[]): (string | number)[][] {
@@ -55,6 +62,7 @@ export function planVsIssuedRowsToCsv(rows: PlanVsIssuedRow[]): (string | number
     PLAN_VS_ISSUED_SOURCE_LABEL[r.source],
     r.material,
     r.plant,
+    r.mrpType ?? "",
     r.reservations.join(", "),
     Number(r.plannedQuantity),
     Number(r.issuedQuantity),

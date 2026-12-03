@@ -24,6 +24,7 @@ export function NonMoverExport({ filters }: { filters: WatchFilters }) {
           [
             "Material",
             "Plant",
+            "MRP type",
             "Aging band",
             "Months of cover",
             "Days since movement",
@@ -33,6 +34,7 @@ export function NonMoverExport({ filters }: { filters: WatchFilters }) {
           rows.map((row) => [
             row.material,
             row.plant,
+            row.mrpType ?? "",
             row.agingBand,
             // Empty rather than 0: no consumption means cover cannot be
             // calculated, and a 0 would read as "no cover left" — the opposite

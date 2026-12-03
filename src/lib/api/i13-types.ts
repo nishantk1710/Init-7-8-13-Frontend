@@ -146,6 +146,8 @@ export type PlanVsIssuedRow = {
   material: string
   materialDescription: string | null
   plant: string
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
   /** `number/item`. A plan's may be empty: no reservation stands for it yet. */
   reservations: string[]
   sessionId: string | null
@@ -207,6 +209,8 @@ export interface UtilisationLedgerEntry {
   /** MAKT / ZMM065 text, where the backend sends one. */
   materialDescription?: string | null
   plant: string
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
 
   reservationNumber: string | null
   reservationItem: string | null
@@ -257,6 +261,10 @@ export interface WatchMetric {
   /** MAKT / ZMM065 text, where the backend sends one. */
   materialDescription?: string | null
   plant: string
+  /** MARA-MEINS: the base unit stock on hand is counted in. */
+  unit?: string | null
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
   materialScope: MaterialScope | null
 
   stockOnHand: number | null
@@ -348,6 +356,8 @@ export interface ActException {
   /** MAKT / ZMM065 text, where the backend sends one. */
   materialDescription?: string | null
   plant: string
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
 
   reservationNumber: string | null
   reservationItem: string | null
@@ -450,6 +460,8 @@ export interface ConsumptionPlan {
   /** MAKT / ZMM065 text, where the backend sends one. */
   materialDescription?: string | null
   plant: string
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
   purpose: string
   plannedQuantity: string
   windowStart: string | null
@@ -656,6 +668,8 @@ export interface GrniEntry {
   /** MAKT / ZMM065 text, where the backend sends one. */
   materialDescription?: string | null
   plant: string
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
   materialScope: MaterialScope
   prNumber: string | null
   prItem: string | null
@@ -699,6 +713,10 @@ export interface UsagePattern {
   /** MAKT / ZMM065 text, where the backend sends one. */
   materialDescription?: string | null
   plant: string
+  /** MARA-MEINS: the base unit stock on hand is counted in. */
+  unit?: string | null
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
   materialScope: MaterialScope
   agingBand: AgingBand | null
   stockOnHand: number | null
@@ -741,6 +759,8 @@ export interface ReservationLedgerRow {
   /** MAKT / ZMM065 text, where the backend sends one. */
   materialDescription?: string | null
   plant: string
+  /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
+  mrpType?: string | null
   reservationQuantity: number | null
   requirementDate: string | null
   prNumber: string | null
@@ -761,6 +781,8 @@ export interface ReservationLedgerRow {
   sessionReference: string | null
   /** The name in the assistant's Requester box. Null for a reservation raised directly in SAP (Non-AI). */
   requesterName: string | null
+  /** RKPF-USNAM: the SAP user who created the reservation -- the requester of a Non-AI one. Null until SAP's extract carries it. */
+  createdBy?: string | null
   sgtxt: string | null
   uatSimulated: boolean
   /**

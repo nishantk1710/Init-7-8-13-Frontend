@@ -145,6 +145,7 @@ function UsageCard({
           ) : (
             <span className={cn("text-base font-semibold whitespace-nowrap tabular-nums", row.stockOnHand === 0 ? "text-destructive" : "text-foreground")}>
               {formatQuantity(row.stockOnHand)}
+              {row.unit && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
             </span>
           )}
         </Cell>
