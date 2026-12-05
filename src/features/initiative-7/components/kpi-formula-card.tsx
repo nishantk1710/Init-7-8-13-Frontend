@@ -16,6 +16,7 @@ import { formulaFields, insertName, type Draft } from "@/features/initiative-7/u
 
 const BADGE: Record<InfoTone, string> = {
   info: "bg-primary/10 text-primary",
+  action: "bg-action/10 text-action",
   success: "bg-success/10 text-success",
   warning: "bg-warning/10 text-warning",
   danger: "bg-destructive/10 text-destructive",

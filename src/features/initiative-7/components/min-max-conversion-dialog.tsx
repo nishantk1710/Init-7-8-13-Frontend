@@ -51,6 +51,7 @@ function MaterialList({ view, generatedFrom, generatedTo }: { view: View; genera
     adoptedInSap: view === "converted" ? true : undefined,
     generatedFrom,
     generatedTo,
+    latestInPeriod: true,
   })
   const state = pagedTableView(loading, data)
   if (state === "skeleton") return <LoadingSpinner label="Loading materials" className="h-48 w-full" />

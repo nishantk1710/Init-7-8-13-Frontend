@@ -442,12 +442,46 @@ export interface ApiAdoptionFieldRow {
   days_after: number | null
   /** null when SAP recorded nothing about this field. */
   matched: boolean | null
+  /** Not the approved value, but moved from `before` in the recommended direction (partial). Absent from an older
+   * backend. */
+  toward?: boolean | null
+  /** "up" / "down": which way the recommendation asked the field to move; null for no move asked. */
+  direction?: "up" | "down" | null
+}
+
+/** A reorder point and max stock, each with its Value change: unit_price * (SAP at generation - value). Positive
+ * releases working capital, negative ties more up; null means it could not be worked out, never 0. */
+export interface ApiAdoptionValueSet {
+  rop: ApiDecimal | null
+  max_stock: ApiDecimal | null
+  rop_value_change: ApiDecimal | null
+  max_stock_value_change: ApiDecimal | null
+}
+
+/** The values behind an adoption check. system_recommended and sap_now are kept apart on purpose. */
+export interface ApiAdoptionValues {
+  unit_price: ApiDecimal | null
+  /** "ZAR" when the value changes are stated in ZAR; null otherwise. */
+  currency: string | null
+  /** SAP when the recommendation was generated -- what every value change is measured from. */
+  before: ApiAdoptionValueSet
+  /** What the pipeline generated, before any approver adjustment. */
+  system_recommended: ApiAdoptionValueSet
+  /** What was handed to SAP: the adoption target. Differs from system_recommended only when adjusted. */
+  approved: ApiAdoptionValueSet
+  adjusted: boolean
+  /** SAP's MARC now; null before the hand-over or with no MARC row. */
+  sap_now: ApiAdoptionValueSet | null
 }
 
 export interface ApiAdoptionListItem {
   recommendation_id: string
   sap_material_number: string
   sap_plant_code: string
+  /** The material's short text (MAKT); null when staging has none. */
+  description?: string | null
+  /** STOCK_ITEM, OAR_TO_STOCK or STOCK_TO_OAR; absent from an older backend. */
+  recommendation_type?: string
   status: string
   is_conversion_adoption: boolean
   detail: string
@@ -458,6 +492,11 @@ export interface ApiAdoptionListItem {
   window_open?: boolean
   /** UNKNOWN while the tracking window is still open -- waiting for SAP. */
   pending?: boolean
+  first_partial_on?: string | null
+  adopted_on?: string | null
+  already_satisfied?: boolean
+  /** Recommended and SAP-adopted values with their Value change; absent from an older backend. */
+  values?: ApiAdoptionValues | null
 }
 
 export interface ApiAdoptionListResponse {
@@ -483,7 +522,10 @@ export interface ApiAdoptionSummary {
   adopted_count: number
   partially_adopted_count: number
   not_adopted_count: number
+  /** Pending: approved by every role and handed to SAP, with no SAP result yet. */
   unknown_count: number
+  /** Not reviewed: nobody has reviewed it yet (Pending Review). Absent from an older backend. */
+  not_reviewed_count?: number
   adoption_rate_percentage: number | null
   /** What the Adopted card counts: `adopted_count` unless the Calculation page changed it. Absent from a
    * backend that predates editable calculations. */

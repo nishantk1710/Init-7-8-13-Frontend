@@ -113,23 +113,22 @@ describe("adoptionOf", () => {
 })
 
 describe("stockLevelRows", () => {
-  it("lists safety stock, reorder point and maximum stock with each change", () => {
+  it("lists reorder point and maximum stock with each change, never a safety stock row", () => {
     const rows = stockLevelRows([
       { key: "rop", current: 10, recommended: 25 },
       { key: "ss", current: 4, recommended: 3 },
       { key: "max", current: 20, recommended: 20 },
     ])
     expect(rows.map((r) => [r.key, r.delta])).toEqual([
-      ["ss", -1],
       ["rop", 15],
       ["max", 0],
     ])
   })
 
-  it("has no change for a level without both values, and shows all three when none was captured", () => {
-    expect(stockLevelRows([{ key: "ss", current: null, recommended: 3 }])[0].delta).toBeNull()
+  it("has no change for a level without both values, and shows both when none was captured", () => {
+    expect(stockLevelRows([{ key: "rop", current: null, recommended: 3 }])[0].delta).toBeNull()
     const none = stockLevelRows(null)
-    expect(none).toHaveLength(3)
+    expect(none).toHaveLength(2)
     expect(none.every((r) => r.current === null && r.recommended === null && r.delta === null)).toBe(true)
   })
 })

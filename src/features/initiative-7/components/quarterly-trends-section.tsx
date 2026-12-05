@@ -202,7 +202,7 @@ export function QuarterEndCard({ trends, period = "quarter" }: { trends: ApiQuar
               </TableRow>
             </TableHeader>
             <TableBody>
-              {end.stock_levels.map((level) => (
+              {end.stock_levels.filter((level) => level.key !== "safety_stock").map((level) => (
                 <TableRow key={level.key}>
                   <TableCell>{level.label}</TableCell>
                   {[level.current, level.recommended].map((value, i) => (

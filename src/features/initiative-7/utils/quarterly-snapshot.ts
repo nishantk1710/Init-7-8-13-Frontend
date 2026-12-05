@@ -155,7 +155,8 @@ export const STOCK_LEVEL_LABELS: Record<StockLevelKey, { label: string; hint: st
 /** The three levels in the order the table lists them, each with its change; a level without both values has
  * no change. */
 export function stockLevelRows(levels: SnapshotStockLevel[] | null) {
-  const order: StockLevelKey[] = ["ss", "rop", "max"]
+  // No safety stock row: the report shows reorder point and max stock only.
+  const order: StockLevelKey[] = ["rop", "max"]
   return order.map((key) => {
     const found = levels?.find((level) => level.key === key)
     const current = found?.current ?? null

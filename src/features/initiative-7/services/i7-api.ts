@@ -24,6 +24,8 @@ import type {
   ApiAdoptionListResponse,
   ApiAdoptionResponse,
   ApiAdoptionSummary,
+  ApiAdoptionValues,
+  ApiAdoptionValueSet,
   ApiApprovalAction,
   ApiApprovalEventsResponse,
   ApiApprovalHistoryResponse,
@@ -503,6 +505,9 @@ export interface RecommendationListParams {
   generatedFrom?: string
   /** Exclusive upper bound on generated_at, ISO 8601. */
   generatedTo?: string
+  /** The quarterly report's rule: the newest recommendation of each material-plant generated WITHIN generatedFrom /
+   * generatedTo, not the newest overall -- so a later (manual) run never removes a material from a closed period. */
+  latestInPeriod?: boolean
 }
 
 export interface RecommendationListResult {
@@ -538,6 +543,7 @@ function toQueryString(params: RecommendationListParams): string {
   if (params.risk) search.set("risk", params.risk)
   if (params.generatedFrom) search.set("generated_from", params.generatedFrom)
   if (params.generatedTo) search.set("generated_to", params.generatedTo)
+  if (params.latestInPeriod) search.set("latest_in_period", "true")
   const query = search.toString()
   return query ? `?${query}` : ""
 }
@@ -1089,17 +1095,80 @@ export interface AdoptionFieldLine {
   changedTime: string | null
   daysAfter: number | null
   matched: boolean | null
+  toward: boolean | null
+  direction: "up" | "down" | null
+}
+
+/** A reorder point and max stock with their Value change (unit price x (SAP at generation - value)): positive
+ * releases working capital, negative ties more up, null could not be worked out. */
+export interface AdoptionValueSet {
+  rop: number | null
+  maxStock: number | null
+  ropValueChange: number | null
+  maxStockValueChange: number | null
+}
+
+export interface AdoptionValues {
+  unitPrice: number | null
+  currency: string | null
+  before: AdoptionValueSet
+  systemRecommended: AdoptionValueSet
+  approved: AdoptionValueSet
+  adjusted: boolean
+  /** null until SAP is read (before the hand-over, or no MARC row). */
+  sapNow: AdoptionValueSet | null
+}
+
+function mapValueSet(set: ApiAdoptionValueSet): AdoptionValueSet {
+  return {
+    rop: toNumber(set.rop),
+    maxStock: toNumber(set.max_stock),
+    ropValueChange: toNumber(set.rop_value_change),
+    maxStockValueChange: toNumber(set.max_stock_value_change),
+  }
+}
+
+export function mapAdoptionValues(values: ApiAdoptionValues | null | undefined): AdoptionValues | null {
+  if (!values) return null
+  return {
+    unitPrice: toNumber(values.unit_price),
+    currency: values.currency,
+    before: mapValueSet(values.before),
+    systemRecommended: mapValueSet(values.system_recommended),
+    approved: mapValueSet(values.approved),
+    adjusted: values.adjusted,
+    sapNow: values.sap_now ? mapValueSet(values.sap_now) : null,
+  }
+}
+
+/** The recommendation type, worded as the Recommendations page's switch words it. */
+export type AdoptionRecommendationType = "Stock item" | "OAR to Stock item" | "Stock item to OAR"
+
+const RECOMMENDATION_TYPE_LABEL: Record<string, AdoptionRecommendationType> = {
+  STOCK_ITEM: "Stock item",
+  OAR_TO_STOCK: "OAR to Stock item",
+  STOCK_TO_OAR: "Stock item to OAR",
+}
+
+/** The row's type; an older backend that does not send it is told apart by the conversion flag. */
+export function adoptionRecommendationType(
+  raw: string | undefined,
+  isConversionAdoption: boolean,
+): AdoptionRecommendationType {
+  return (raw && RECOMMENDATION_TYPE_LABEL[raw]) || (isConversionAdoption ? "OAR to Stock item" : "Stock item")
 }
 
 export interface AdoptionListRow {
   recommendationId: string
   materialId: string
+  description: string | null
   plantId: string
   status: AdoptionDisplayStatus
   /** What the page shows: Unknown becomes Pending while the window is open, else stays Unknown. */
   pageStatus: AdoptionPageStatus
   rawStatus: string
   isConversionAdoption: boolean
+  recommendationType: AdoptionRecommendationType
   detail: string
   /** The fields the check looked at, e.g. "Reorder point · Max stock". */
   checkType: string
@@ -1108,6 +1177,10 @@ export interface AdoptionListRow {
   windowEndsOn: string | null
   windowOpen: boolean
   pending: boolean
+  firstPartialOn: string | null
+  adoptedOn: string | null
+  alreadySatisfied: boolean
+  values: AdoptionValues | null
 }
 
 export interface AdoptionListResult {
@@ -1162,11 +1235,13 @@ export function mapAdoptionListItem(row: ApiAdoptionListItem): AdoptionListRow {
   return {
     recommendationId: row.recommendation_id,
     materialId: row.sap_material_number,
+    description: row.description ?? null,
     plantId: row.sap_plant_code,
     status,
     pageStatus: adoptionPageStatus(status, pending),
     rawStatus: row.status,
     isConversionAdoption: row.is_conversion_adoption,
+    recommendationType: adoptionRecommendationType(row.recommendation_type, row.is_conversion_adoption),
     detail: row.detail,
     checkType:
       row.check_type || (row.is_conversion_adoption ? "Min-Max conversion" : "Planning parameters"),
@@ -1180,11 +1255,17 @@ export function mapAdoptionListItem(row: ApiAdoptionListItem): AdoptionListRow {
       changedTime: field.changed_time,
       daysAfter: field.days_after,
       matched: field.matched,
+      toward: field.toward ?? null,
+      direction: field.direction ?? null,
     })),
     approvedOn: row.approved_on ?? null,
     windowEndsOn: row.window_ends_on ?? null,
     windowOpen: row.window_open ?? true,
     pending,
+    firstPartialOn: row.first_partial_on ?? null,
+    adoptedOn: row.adopted_on ?? null,
+    alreadySatisfied: row.already_satisfied ?? false,
+    values: mapAdoptionValues(row.values),
   }
 }
 
@@ -1211,7 +1292,10 @@ export interface AdoptionSummaryResult {
   adoptedCount: number
   partiallyAdoptedCount: number
   notAdoptedCount: number
+  /** Pending: approved by every role and handed to SAP, with no SAP result yet -- waiting on the SAP side. */
   unknownCount: number
+  /** Not reviewed: nobody has reviewed the recommendation yet. Only the live Overview summary carries it. */
+  notReviewedCount?: number
   /** Rate among recommendations with real SAP evidence (excludes UNKNOWN
    * from the denominator) -- null when every evaluated row is still
    * UNKNOWN, never a fabricated 0%. See ApiAdoptionSummary's own docstring. */
@@ -1260,6 +1344,7 @@ export async function fetchAdoptionSummary(params: AdoptionSummaryParams = {}): 
     partiallyAdoptedCount: response.partially_adopted_count,
     notAdoptedCount: response.not_adopted_count,
     unknownCount: response.unknown_count,
+    notReviewedCount: response.not_reviewed_count ?? 0,
     adoptionRatePercentage: response.adoption_rate_percentage,
     countedAsAdopted: response.counted_as_adopted ?? null,
   }

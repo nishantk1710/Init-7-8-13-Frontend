@@ -226,4 +226,15 @@ export const CARD_FORMULA: Record<string, string[]> = {
     "Over every eligible OAR material-plant, adopted or not",
     "Shown as: − cash released, + cash tied up",
   ],
+  working_capital_stock_to_oar: [
+    "Impact = unit price × (current reorder point − 0)",
+    "Converted to OAR, a stock item holds no reorder point",
+    "Over the stock items whose conversion SAP has adopted",
+    "Shown as: − cash released",
+  ],
+  working_capital_stock_to_oar_potential: [
+    "Impact = unit price × (current reorder point − 0)",
+    "Over every stock item eligible to convert to OAR, adopted or not",
+    "Shown as: − cash released",
+  ],
 }

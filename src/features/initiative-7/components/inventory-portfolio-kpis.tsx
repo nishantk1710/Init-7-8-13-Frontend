@@ -12,20 +12,25 @@ import {
   netWorkingCapitalImpact,
 } from "@/features/initiative-7/utils/inventory-calc"
 
-type Tone = "info" | "success" | "warning" | "danger"
+/** `action` is the app's blue (the buttons' and tables' colour); `info` is the indigo primary. */
+export type Tone = "info" | "action" | "success" | "warning" | "danger" | "neutral"
 
 const VALUE_TONE: Record<Tone, string> = {
   info: "text-primary",
+  action: "text-action",
   success: "text-success",
   warning: "text-warning",
   danger: "text-destructive",
+  neutral: "text-muted-foreground",
 }
 
 const ICON_TONE: Record<Tone, string> = {
   info: "bg-primary/15 text-primary",
+  action: "bg-action/15 text-action",
   success: "bg-success/15 text-success",
   warning: "bg-warning/15 text-warning",
   danger: "bg-destructive/10 text-destructive",
+  neutral: "bg-muted text-muted-foreground",
 }
 
 // The Overview's cards take the Repairable Spares Overview's look: a plain card with a 3px accent bar
@@ -34,9 +39,11 @@ const ICON_TONE: Record<Tone, string> = {
 // out in full so Tailwind can see every class.
 const CARD_BAR: Record<Tone, string> = {
   info: "before:bg-primary",
+  action: "before:bg-action",
   success: "before:bg-success",
   warning: "before:bg-warning",
   danger: "before:bg-destructive",
+  neutral: "before:bg-muted-foreground",
 }
 
 function pct(part: number, whole: number): string {

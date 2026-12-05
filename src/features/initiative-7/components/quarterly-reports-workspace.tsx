@@ -75,31 +75,18 @@ import { SNAPSHOT_CAPTION, SNAPSHOT_QUARTER } from "@/features/initiative-7/util
 import {
   REPORT_KINDS,
   landingReports,
+  recentQuarters,
   reportKindOf,
   reportNoun,
   type ReportKind,
 } from "@/features/initiative-7/utils/report-period"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-/** Every quarter this UI lets someone generate a report for -- current + the
- * three previous, in reverse chronological order. There is no backend
- * "list valid quarters" endpoint (only already-generated ones), so this is a
- * small client-side convenience list, not read from the wire. */
+/** Every quarter this UI lets someone generate a report for -- the current one and the five before it, newest first,
+ * on the pipeline cycle (Q1 = 1 Dec - end Feb; see `quarterOf`). There is no backend "list valid quarters" endpoint
+ * (only already-generated ones), so this is a small client-side convenience list, not read from the wire. */
 function candidateQuarters(): string[] {
-  const now = new Date()
-  const currentQ = Math.floor(now.getMonth() / 3) + 1
-  const out: string[] = []
-  let q = currentQ
-  let y = now.getFullYear()
-  for (let i = 0; i < 6; i++) {
-    out.push(`Q${q} ${y}`)
-    q -= 1
-    if (q < 1) {
-      q = 4
-      y -= 1
-    }
-  }
-  return out
+  return recentQuarters(new Date(), 6)
 }
 /** Text-color-only treatment for the material table's Crit. column, keyed on
  * the app's mapped Criticality (not the raw ZMM065 tier), applied as plain
@@ -262,6 +249,7 @@ export function QuarterlyReportsWorkspace() {
         pageSize: PDF_TABLE_SIZE,
         generatedFrom: `${report.metadata.period_start}T00:00:00`,
         generatedTo: `${dayAfter(report.metadata.period_end)}T00:00:00`,
+        latestInPeriod: true,
       } as const
       const [eligible, adopted] = await Promise.all([
         fetchRecommendations({ ...period, type: "oar", conversionEligibility: "ELIGIBLE", hasRecommended: true }),
@@ -383,6 +371,7 @@ export function QuarterlyReportsWorkspace() {
               ? {
                   generatedFrom: `${report.metadata.period_start}T00:00:00`,
                   generatedTo: `${dayAfter(report.metadata.period_end)}T00:00:00`,
+                  latestInPeriod: true,
                 }
               : {}),
           }
@@ -646,13 +635,6 @@ export function QuarterlyReportsWorkspace() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {stockPolicyRow("Safety Stock") && (
-                          <StockPolicyRow
-                            label="Safety stock"
-                            sublabel="demand buffer"
-                            row={stockPolicyRow("Safety Stock")!}
-                          />
-                        )}
                         {stockPolicyRow("ROP") && (
                           <StockPolicyRow
                             label="Reorder point"
@@ -671,8 +653,7 @@ export function QuarterlyReportsWorkspace() {
                     </StickyScrollTable>
                   </div>
                   <p className="mt-2 text-[11px] text-muted-foreground">
-                    A dash means no value is set in SAP — not a stock level of zero. Current Safety Stock is
-                    confirmed NOT_AVAILABLE on this extract (EISBE is absent from MARC).
+                    A dash means no value is set in SAP — not a stock level of zero.
                   </p>
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     {report.reorder_point.current_sap_value_reused_note}

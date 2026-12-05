@@ -11,7 +11,7 @@ export type ValueChangeView =
   | { kind: "released" | "tied-up" | "unchanged"; amount: number; ropPercent: number | null }
 
 export function valueChangeView(rec: Recommendation): ValueChangeView {
-  if (rec.factors.some((factor) => factor.label === "Blocked")) return { kind: "not-computed" }
+  if (rec.factors?.some((factor) => factor.label === "Blocked")) return { kind: "not-computed" }
 
   // Unit price x (current ROP - recommended ROP), worked out by the backend: positive releases working
   // capital (the reorder point goes down), negative ties more up (it goes up). null: not calculable.
