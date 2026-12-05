@@ -40,13 +40,11 @@ const management = {
     basis: "snapshot", months: [{ month: "2026-10-01", label: "Oct 2026", consumption_status: "NOT_COVERED", recommendations_generated: 21343 }],
     warnings: ["A coverage warning."], items: [{ key: "stockout", label: "Latest stockout measurement", value: "30 Jul 2026", status: "Stale", detail: "Too old." }],
   },
-  performance: { months: [{ label: "Sep 2026", records_generated: null, material_plants_generated: null, submitted: null, approved: null, rejected: null, sent_back: null, excess_state: "MISSING", excess_opportunity: null },
-    { label: "Oct 2026", records_generated: 21343, material_plants_generated: 18575, submitted: 0, approved: 0, rejected: 0, sent_back: 0, excess_state: "MONTH_END", excess_opportunity: "100" }], notes: [] },
   definitions: ["A definition of a kind of figure."],
 } as unknown as ApiQuarterManagement
 
 const report = {
-  metadata: { quarter: "Oct 2026", period_start: "2026-10-01", period_end: "2026-10-31", generated_at: "2026-11-05T10:00:00Z", report_version: "1.2" },
+  metadata: { quarter: "Q4 2026", period_start: "2026-09-01", period_end: "2026-11-30", generated_at: "2026-11-05T10:00:00Z", report_version: "1.2" },
 } as unknown as ApiQuarterlyReport
 
 const rec = (id: string): Recommendation =>
@@ -64,19 +62,21 @@ describe("the report as a PDF file", () => {
     const blob = await buildReportPdf(base)
     expect(blob.size).toBeGreaterThan(5_000)
     expect(await blob.slice(0, 5).text()).toBe("%PDF-")
-    expect(reportPdfFilename(report)).toBe("i7-monthly-report-Oct_2026.pdf")
+    expect(reportPdfFilename(report)).toBe("i7-quarterly-report-Q4_2026.pdf")
     expect((await composeReportPdf(base)).getNumberOfPages()).toBeGreaterThanOrEqual(2)
   })
 
   it("carries the page's sections in its words: the two tables, the charts, the activity and the coverage", async () => {
     const out = await text(base)
     for (const heading of [
-      "Monthly Report", "Key figures", "Current vs recommended in Oct 2026", "Adopted recommendations in Oct 2026", "Stockout Risk Distribution",
-      "Approval status", "SAP adoption", "Activity by month", "Data coverage and limitations", "How each number is worked out",
+      "Quarterly Deep-Dive Report", "Key figures", "Current vs recommended in Q4 2026", "Adopted recommendations in Q4 2026",
+      "Stockout Risk Distribution", "Approval status", "SAP adoption", "Activity in the quarter", "Quarter total", "Data coverage and limitations", "How each number is worked out",
     ]) expect(out).toContain(heading)
     expect(out).toContain("5000080191") // an eligible OAR material, with its code
     expect(out).toContain("No recommendation generated in this period has been adopted in SAP yet.")
     expect(out).toContain("A coverage warning.")
+    expect(out).not.toContain("Monthly Report")
+    expect(out).not.toContain("Activity by month")
   })
 
   it("shows the cards the page shows, and leaves out a card the page does not", async () => {
@@ -93,9 +93,7 @@ describe("the report as a PDF file", () => {
     expect(out).toContain("Stockout risk was last measured on 30 Jul 2026.")
   })
 
-  it("names the period the way the page does: the month for a monthly report, the quarter otherwise", () => {
-    expect(periodNameOf(report)).toBe("Oct 2026")
-    const quarter = { metadata: { quarter: "Q4 2026", period_start: "2026-10-01", period_end: "2026-12-31" } } as unknown as ApiQuarterlyReport
-    expect(periodNameOf(quarter)).toBe("Q4 2026")
+  it("names the period the way the page does: by its quarter", () => {
+    expect(periodNameOf(report)).toBe("Q4 2026")
   })
 })

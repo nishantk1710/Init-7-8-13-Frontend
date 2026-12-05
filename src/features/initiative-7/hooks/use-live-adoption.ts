@@ -12,7 +12,7 @@ import {
   type AdoptionListRow,
   type AdoptionSummaryParams,
   type AdoptionSummaryResult,
-  type RecommendationListParams,
+  type AdoptionListParams,
 } from "@/features/initiative-7/services/i7-api"
 
 export interface LiveAdoptionState {
@@ -25,7 +25,7 @@ export interface LiveAdoptionState {
 
 /** GET /recommendations/adoption, refetched whenever `params` changes. */
 export function useLiveAdoption(
-  params: Omit<RecommendationListParams, "sort" | "sortDesc"> = {},
+  params: AdoptionListParams = {},
   options: { enabled?: boolean } = {},
 ): LiveAdoptionState {
   const enabled = options.enabled ?? true
@@ -54,7 +54,7 @@ export function useLiveAdoption(
     }
     let cancelled = false
 
-    fetchAdoptionList(JSON.parse(paramsKey) as RecommendationListParams)
+    fetchAdoptionList(JSON.parse(paramsKey) as AdoptionListParams)
       .then((result) => {
         if (cancelled) return
         setItems(result.items)

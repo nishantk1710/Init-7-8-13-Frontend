@@ -155,11 +155,10 @@ export const AdoptionSkeletonBody = () => body(ADOPTION, <AdoptionShape />)
 
 // --- Reports ----------------------------------------------------------------------------------------------------------
 
-/** quarterly-reports-workspace.tsx, the landing: the Monthly / Quarterly switch, a line, the period cards. */
+/** quarterly-reports-workspace.tsx, the landing: a line, the quarter cards. */
 function ReportsShape() {
   return (
     <>
-      <SkeletonTabs segmented count={2} />
       <div className="flex items-center justify-between">
         <Bone className="h-3.5 w-80 max-w-full" />
         <Bone className="h-9 w-28 rounded-lg" />

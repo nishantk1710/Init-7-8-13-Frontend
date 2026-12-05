@@ -1,4 +1,4 @@
-// The monthly report's new sections: the month-end position (from a saved snapshot only), excess in money by plant, the
+// The report's added sections: the month-end position (from a saved snapshot only), excess in money by plant, the
 // approval stages kept apart from SAP adoption, the recommendations' status filter and the coverage statuses.
 
 import { createElement } from "react"

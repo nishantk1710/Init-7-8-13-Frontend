@@ -1,6 +1,5 @@
-// The PDF of a quarterly report: the same file download as the monthly one, with what the quarterly page shows -- the three monthly
-// trend charts over all three months of the quarter, the monthly trends table and the quarter-end position -- instead of the monthly
-// report's last-months charts. The monthly PDF is not touched by any of it.
+// The PDF of a quarterly report: what the quarterly page shows, with the quarter as one figure -- no month-by-month trend charts,
+// trends table or quarter-end position section.
 
 import { writeFileSync } from "node:fs"
 
@@ -54,7 +53,6 @@ const management = (over: object = {}) =>
   }) as unknown as ApiQuarterManagement
 
 const quarterly = { metadata: { quarter: "Q4 2026", period_start: "2026-10-01", period_end: "2026-12-31", generated_at: "2027-01-05T10:00:00Z", report_version: "1.2" } } as unknown as ApiQuarterlyReport
-const monthly = { metadata: { quarter: "Oct 2026", period_start: "2026-10-01", period_end: "2026-10-31", generated_at: "2026-11-05T10:00:00Z", report_version: "1.2" } } as unknown as ApiQuarterlyReport
 const none = { eligibleOar: [], eligibleOarTotal: 0, adopted: [], adoptedTotal: 0 }
 
 const out = async (report: ApiQuarterlyReport, m: ApiQuarterManagement) => (await composeReportPdf({ report, management: m, ...none })).output()
@@ -80,18 +78,10 @@ describe("the PDF of a quarterly report", () => {
     expect(text).not.toContain("The saved Dec 2026 month-end snapshot")
   })
 
-  it("leaves out the monthly report's last-months charts, which the quarterly page does not show", async () => {
+  it("draws no last-months charts: no approval activity or excess trend by month", async () => {
     const text = await out(quarterly, management())
     expect(text).not.toContain("Approval activity")
     expect(text).not.toContain("Excess inventory trend")
-  })
-
-  it("leaves the monthly report as it was: its charts, and no quarterly trend sections", async () => {
-    const text = await out(monthly, management())
-    expect(text).toContain("Approval activity")
-    expect(text).toContain("Excess inventory trend")
-    expect(text).not.toContain("Monthly Trends")
-    expect(text).not.toContain("Quarter-end position")
   })
 
   it("does not draw the trend sections for a quarterly report saved before the snapshots", async () => {
