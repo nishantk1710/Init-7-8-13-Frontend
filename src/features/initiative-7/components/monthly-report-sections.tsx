@@ -1,7 +1,7 @@
 "use client"
 
-// The sections the monthly (and quarterly) report adds around the Overview's own charts: which kind of figure a section
-// speaks for, the month-end inventory position, excess in money by plant, where the recommendations stand in approval
+// The sections the quarterly report adds around the Overview's own charts: which kind of figure a section speaks for,
+// excess in money by plant, where the recommendations stand in approval
 // (apart from SAP adoption), and what each figure rests on.
 //
 // Everything is read from the saved report through `utils/quarterly-sections.ts`. A figure that was not measured says so

@@ -42,14 +42,12 @@ import {
 } from "@/features/initiative-7/components/monthly-report-sections"
 import { OverviewInfo } from "@/features/initiative-7/components/overview-info-popup"
 import { MinMaxConversionDialog } from "@/features/initiative-7/components/min-max-conversion-dialog"
-import { PerformanceTrends } from "@/features/initiative-7/components/performance-trends-section"
 import { ValueChangeFigure } from "@/features/initiative-7/components/value-change-figure"
 import { useLiveRecommendations } from "@/features/initiative-7/hooks/use-live-recommendations"
 import type { ApiKpiCard, ApiQuarterlyReport, ApiQuarterManagement } from "@/features/initiative-7/types/api"
 import type { Criticality, StockParameters } from "@/features/initiative-7/types/inventory"
 import { pagedTableView } from "@/features/initiative-7/utils/paged-table-state"
 import { stockFigure } from "@/features/initiative-7/utils/stock-figure"
-import { reportKindOf, reportNoun } from "@/features/initiative-7/utils/report-period"
 import {
   activityCell,
   adoptionSummaryOf,
@@ -210,29 +208,19 @@ function ManagementKpiCard({ card, onOpen }: { card: ApiKpiCard; onOpen?: () => 
   )
 }
 
-// --- Activity by month -----------------------------------------------------------------------------
+// --- Activity in the quarter -----------------------------------------------------------------------
 
-function ActivityTable({ management, totalLabel, byMonth = true }: { management: ApiQuarterManagement; totalLabel: string; byMonth?: boolean }) {
+function ActivityTable({ management }: { management: ApiQuarterManagement }) {
   const { rows } = management.monthly_activity
-  // A quarterly report is one figure for the quarter: the pipeline runs once a quarter, so no month columns.
-  const months = byMonth ? management.monthly_activity.months : []
+  // The report is one figure for the quarter: the pipeline runs once a quarter, so no month columns.
   return (
     <>
       <div className="rounded-lg border border-border">
-        <StickyScrollTable
-          widths={[30, ...Array.from({ length: months.length + 1 }, () => 70 / (months.length + 1))]}
-          minWidth={240 + (months.length + 1) * 100}
-          wrapCells
-        >
+        <StickyScrollTable widths={[30, 70]} minWidth={340} wrapCells>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
               <TableHead>Metric</TableHead>
-              {months.map((m) => (
-                <TableHead key={m.month} className="text-right">
-                  {m.label}
-                </TableHead>
-              ))}
-              <TableHead className="text-right">{totalLabel}</TableHead>
+              <TableHead className="text-right">Quarter total</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -244,11 +232,6 @@ function ActivityTable({ management, totalLabel, byMonth = true }: { management:
                     <div className="font-medium text-foreground">{row.label}</div>
                     <div className="text-[11px] text-muted-foreground">{row.unit}</div>
                   </TableCell>
-                  {(byMonth ? row.months : []).map((value, i) => (
-                    <TableCell key={months[i]?.month ?? i} className="text-right tabular-nums">
-                      {num(value) === null ? <span className="text-muted-foreground">—</span> : activityCell(value)}
-                    </TableCell>
-                  ))}
                   <TableCell className="text-right font-medium tabular-nums">
                     {num(row.quarter_total) === null ? <span className="font-normal text-muted-foreground">—</span> : activityCell(row.quarter_total)}
                     {(adds === false || row.reconciles === false) && (
@@ -277,16 +260,12 @@ function periodTypeLabel(value: PeriodTypeFilter): string {
   return value === "all" ? "All recommendations" : (RECOMMENDATION_TYPE_OPTIONS.find((o) => o.value === value)?.label ?? value)
 }
 
-/** "Oct 2026" for a one-month report, the quarter's own name ("Q4 2026") otherwise. */
+/** The quarter's own name ("Q4 2026"). */
 function periodName(report: ApiQuarterlyReport): string {
-  const start = new Date(`${report.metadata.period_start}T00:00:00`)
-  const end = new Date(`${report.metadata.period_end}T00:00:00`)
-  return start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()
-    ? start.toLocaleDateString("en-US", { month: "short", year: "numeric" })
-    : report.metadata.quarter
+  return report.metadata.quarter
 }
 
-/** The month (or quarter) the figures below are for, in place of an "as of today" tag. */
+/** The quarter the figures below are for, in place of an "as of today" tag. */
 function PeriodBadge({ report }: { report: ApiQuarterlyReport }) {
   return (
     <span
@@ -760,8 +739,6 @@ function NotAvailableChart({ summary, reason }: { summary: string; reason: strin
 }
 
 export function QuarterlyManagementView({ report, management }: { report: ApiQuarterlyReport; management: ApiQuarterManagement }) {
-  // A month or a quarter: the words and the trend charts follow it.
-  const kind = reportKindOf(report.metadata.quarter)
   const usable = stockoutUsable(management)
   const stockout = management.position.stockout
   const staleReason = `${stockout.stale_note ?? "The stockout usage has not been built, so nothing can be judged."} This is not zero risk: it was not measured for the period.`
@@ -850,22 +827,16 @@ export function QuarterlyManagementView({ report, management }: { report: ApiQua
           )}
         </ChartCard>
 
-        {/* --- From the saved monthly snapshots -------------------------------------------------- */}
-        {/* A month has one point per chart, so there is no trend to draw: its report shows the month-end position only. */}
-        {/* A quarterly report has no month-by-month trend: the pipeline runs once a quarter, so the quarter is one figure. */}
-        {management.performance && kind === "monthly" && <PerformanceTrends performance={management.performance} />}
-
-
-        {/* --- What happened, month by month ------------------------------------------------------- */}
-
+        {/* --- What happened in the quarter --------------------------------------------------------- */}
+        {/* No month-by-month trend: the pipeline runs once a quarter, so the quarter is one figure. */}
         <ChartCard
-          title={kind === "quarterly" ? "Activity in the quarter" : "Activity by month"}
-          subtitle={kind === "quarterly" ? "What happened in the quarter, as one total." : "What happened each month."}
+          title="Activity in the quarter"
+          subtitle="What happened in the quarter, as one total."
           info={<ActivityInfo />}
           span={12}
         >
           <PerspectiveTag perspective="monthly" />
-          <ActivityTable management={management} totalLabel={reportNoun(kind).total} byMonth={kind !== "quarterly"} />
+          <ActivityTable management={management} />
         </ChartCard>
       </div>
     </>

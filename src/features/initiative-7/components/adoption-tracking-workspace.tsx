@@ -47,6 +47,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useLiveAdoption } from "@/features/initiative-7/hooks/use-live-adoption"
+import { RecommendationTypeToggle } from "@/features/initiative-7/components/recommendation-type-toggle"
+import type { AdoptionViewType } from "@/features/initiative-7/services/i7-api"
 import type {
   AdoptionFieldLine,
   AdoptionListRow,
@@ -298,13 +300,34 @@ export function AdoptionRowDetail({ row }: { row: AdoptionListRow }) {
   )
 }
 
+/** The page's toggle, in the Recommendations page's order and words. The page opens on OAR to Stock item. */
+export const ADOPTION_VIEW_OPTIONS: readonly { value: AdoptionViewType; label: string }[] = [
+  { value: "oar", label: "OAR to Stock item" },
+  { value: "stock_to_oar", label: "Stock item to OAR" },
+  { value: "stock_item", label: "Stock item" },
+]
+
 export function AdoptionTrackingWorkspace() {
+  const [view, setView] = useState<AdoptionViewType>("oar")
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState<string>(ALL)
   const [query, setQuery] = useState("")
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
-  const { items, total, loading, error, refetch } = useLiveAdoption({ page, pageSize: PAGE_SIZE })
+  const { items, total, loading, error, refetch } = useLiveAdoption({ page, pageSize: PAGE_SIZE, type: view })
+
+  // Above the loading and error states too, so the switch never disappears while a view loads.
+  const toggle = (
+    <RecommendationTypeToggle
+      value={view}
+      options={ADOPTION_VIEW_OPTIONS}
+      onChange={(next) => {
+        setView(next as AdoptionViewType)
+        setPage(1)
+        setExpandedId(null)
+      }}
+    />
+  )
 
   const visible = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -320,28 +343,35 @@ export function AdoptionTrackingWorkspace() {
 
   if (loading) {
     return (
-      <AdoptionSkeletonBody />
+      <div className="flex flex-col gap-4">
+        {toggle}
+        <AdoptionSkeletonBody />
+      </div>
     )
   }
 
   if (error) {
     return (
-      <EmptyState
-        icon={<AlertTriangle className="size-4" />}
-        title="Could not load adoption tracking from the backend"
-        description={error.message}
-        actions={
-          <Button size="sm" variant="outline" onClick={refetch}>
-            <RefreshCw className="size-3.5" />
-            Retry
-          </Button>
-        }
-      />
+      <div className="flex flex-col gap-4">
+        {toggle}
+        <EmptyState
+          icon={<AlertTriangle className="size-4" />}
+          title="Could not load adoption tracking from the backend"
+          description={error.message}
+          actions={
+            <Button size="sm" variant="outline" onClick={refetch}>
+              <RefreshCw className="size-3.5" />
+              Retry
+            </Button>
+          }
+        />
+      </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-4">
+      {toggle}
       {/* The same bold bordered, shadowed track as the other pages' filters. */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
         <div className="relative w-full sm:w-56">

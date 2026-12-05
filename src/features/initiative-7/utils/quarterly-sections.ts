@@ -4,7 +4,7 @@
 // not measured stays null -- it is never turned into 0. The sections that mix kinds of figure (what happened in the
 // period, a saved month-end reading, how things stand now) say which one they are.
 
-import type { ApiAdoptionQuarter, ApiPerformanceTrends, ApiQuarterManagement } from "@/features/initiative-7/types/api"
+import type { ApiAdoptionQuarter, ApiQuarterManagement } from "@/features/initiative-7/types/api"
 import { num } from "@/features/initiative-7/utils/quarterly-management"
 
 // --- Which perspective a section speaks for ----------------------------------------------------------
@@ -165,43 +165,6 @@ export function coverageItemsOf(management: ApiQuarterManagement): CoverageItem[
   const items = management.data_coverage.items
   return items && items.length > 0 ? (items as CoverageItem[]) : null
 }
-
-// --- Performance trends ---------------------------------------------------------------------------------------
-
-export interface PerformancePoint {
-  label: string
-  records: number | null
-  materialPlants: number | null
-  submitted: number | null
-  approved: number | null
-  rejected: number | null
-  sentBack: number | null
-  /** The month-end excess value; null for a month with no valid month-end snapshot (never 0). */
-  excess: number | null
-}
-
-/** One point per month for the three trend charts. A month with no figure is null, so a chart breaks its line or leaves the bar
- * out instead of drawing 0. */
-export function performancePoints(performance: ApiPerformanceTrends): PerformancePoint[] {
-  return performance.months.map((m) => ({
-    label: m.label,
-    records: m.records_generated,
-    materialPlants: m.material_plants_generated,
-    submitted: m.submitted,
-    approved: m.approved,
-    rejected: m.rejected,
-    sentBack: m.sent_back,
-    excess: m.excess_state === "MONTH_END" ? num(m.excess_opportunity) : null,
-  }))
-}
-
-/** How many months have a figure for any of the given series. */
-export function pointCount(points: PerformancePoint[], keys: (keyof Omit<PerformancePoint, "label">)[]): number {
-  return points.filter((p) => keys.some((key) => p[key] !== null)).length
-}
-
-/** The excess trend needs at least two month-end points to be a trend; one is a single reading. */
-export const MIN_EXCESS_POINTS = 2
 
 /** The rule behind a card, written out the way the Overview's calculator popups write a formula. Only cards that are a calculation
  * have one; the rest are explained in words. */

@@ -149,56 +149,33 @@ describe("the Reports page", () => {
     expect(read2("src/app/(live)/inventory-planning/reports/page.tsx")).toContain('title: "Reports — Inventory Planning — Spares AI"')
   })
 
-  it("has a Monthly | Quarterly toggle in the Action Center's blue bordered style, above the list", () => {
-    expect(workspace).toContain("REPORT_KINDS.map")
-    expect(workspace).toContain("border-2 border-action/40 bg-card p-1 shadow-lg") // the same track as the Action Center's tabs
-    expect(workspace).toContain("landingReports(kind,") // the list follows the toggle
+  it("lists quarterly reports only: no Monthly | Quarterly switch, and no monthly report code left", () => {
+    expect(workspace).not.toContain("TabsTrigger")
+    expect(workspace).not.toContain("ReportKind")
+    expect(workspace).not.toContain('"monthly"')
+    expect(workspace).not.toContain('"month"')
+    expect(workspace).toContain("landingReports((existingReports ?? []).map((r) => r.quarter))")
   })
 
-  it("generates the latest closed month under the Monthly toggle and the latest closed quarter under the other", () => {
-    expect(workspace).toContain('generateQuarterlyReport(undefined, kind === "monthly" ? "month" : undefined)')
-    expect(workspace).toContain("Generate latest closed ${noun}")
+  it("generates the latest closed quarter", () => {
+    expect(workspace).toContain("await generateQuarterlyReport()")
+    expect(workspace).toContain('"Generate latest closed quarter"')
   })
 
-  it("returns from a report to the list it came from", () => {
-    expect(workspace).toContain("setKind(reportKindOf(quarter))") // opening a report sets the toggle to its kind
+  it("returns from a report to the list", () => {
     expect(workspace).toContain("← All reports")
     expect(workspace).not.toContain("← All quarters")
   })
 })
 
-describe("a monthly report", () => {
-  const monthly = (m: ApiQuarterManagement) => {
-    const base = report(m) as unknown as { metadata: Record<string, unknown> }
-    return { ...base, metadata: { ...base.metadata, quarter: "Oct 2026", period_start: "2026-10-01", period_end: "2026-10-31" } }
-  }
-  const renderMonthly = (m: ApiQuarterManagement) =>
-    renderToStaticMarkup(createElement(QuarterlyManagementView, { report: monthly(m) as unknown as ApiQuarterlyReport, management: m }))
-  const trends = {
-    months: [{ month: "2026-10-01", label: "Oct 2026", state: "FINAL" as const, measured_on: "2026-11-02", month_end_valid: true, stockout_valid: true,
-      population: 1, stockout_at_risk: 5, stockout_evaluated: 50, stockout_insufficient: 0, excess_count: 1, excess_opportunity: "100.00",
-      net_rop_value_impact: "-50.00", net_rop_change_from_previous: null, currency: null, revision: 1, calc_version: "1", note: null }],
-    quarter_end: { status: "NOT_AVAILABLE" as const, month: "2026-10-01", label: "Oct 2026", snapshot_state: "MISSING", measured_on: null,
-      reason: "No snapshot was captured for Oct 2026.", population: null, stock_levels: [], latest_available_month: null,
-      latest_available_label: null, latest_available_measured_on: null },
-    notes: [],
-  }
-
-  it("has a Month total column, and no month-end or quarter-end position card of its own", () => {
-    const html = renderMonthly(management({ trends }))
-    expect(html).not.toContain("Month-end position") // the figures it held are in the cards above and the Excel
-    expect(html).not.toContain("Quarter-end position")
-    expect(html).toContain("Month total")
-    expect(html).not.toContain("Quarter total")
-  })
-
-  it("draws no monthly trend charts -- one month is one point per chart", () => {
-    const html = renderMonthly(management({ trends }))
-    for (const subtitle of ["Materials at risk each month", "Stock above the recommended maximum", "Cash freed (+) or tied up (−)"]) {
-      expect(html).not.toContain(subtitle)
-    }
-    // Nor does a quarterly report: the pipeline runs once a quarter, so the quarter is one figure.
-    expect(render(management({ trends }))).not.toContain("Materials at risk each month")
+describe("a report's activity and trends", () => {
+  it("is one Quarter total, with no month columns and no monthly trend charts", () => {
+    const html = render(management())
+    expect(html).toContain("Activity in the quarter")
+    expect(html).toContain("Quarter total")
+    expect(html).not.toContain("Month total")
+    expect(html).not.toContain("Activity by month")
+    expect(html).not.toContain("Materials at risk each month")
   })
 })
 

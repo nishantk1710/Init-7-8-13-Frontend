@@ -22,7 +22,6 @@ import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { formatMoney, formatCount, formatIsoDateDMY } from "@/lib/utils"
 import type { ApiQuarterlyReport, ApiQuarterManagement } from "@/features/initiative-7/types/api"
 import type { Recommendation, StockParameters } from "@/features/initiative-7/types/inventory"
-import { reportKindOf, reportNoun } from "@/features/initiative-7/utils/report-period"
 import { approvalStageRows, coverageItemsOf } from "@/features/initiative-7/utils/quarterly-sections"
 import {
   activityCell,
@@ -79,10 +78,7 @@ export interface ManagementPrintProps {
 
 export function ManagementPrintView({ report, management, materials, materialsTotal, comparison = [], comparisonTotal = 0, conversion = [], conversionTotal = 0 }: ManagementPrintProps) {
   const meta = report.metadata
-  const kind = reportKindOf(meta.quarter)
-  const noun = reportNoun(kind)
   const stages = approvalStageRows(management.adoption)
-  const performance = management.performance
   const coverageItems = coverageItemsOf(management)
   const minMax = management.kpis.find((card) => card.key === "min_max_conversion")
   const usable = stockoutUsable(management)
@@ -100,7 +96,7 @@ export function ManagementPrintView({ report, management, materials, materialsTo
     <div className="print-root" data-testid="report-print-view" data-quarter={meta.quarter}>
       <header className="print-cover">
         <p className="print-eyebrow">Initiative 07 — Predictive Inventory &amp; Safety Stock</p>
-        <h1 className="print-title">{kind === "monthly" ? "Monthly Report" : "Quarterly Deep-Dive Report"}</h1>
+        <h1 className="print-title">Quarterly Deep-Dive Report</h1>
         <p className="print-quarter">{meta.quarter}</p>
         <dl className="print-meta">
           <div>
@@ -125,7 +121,7 @@ export function ManagementPrintView({ report, management, materials, materialsTo
           </div>
           <div>
             <dt>Figures are</dt>
-            <dd>{coverage.basis === "snapshot" ? `${noun.endPosition.replace(" position", "")} snapshot, with current calculations` : "Current calculations"}</dd>
+            <dd>{coverage.basis === "snapshot" ? "Quarter-end snapshot, with current calculations" : "Current calculations"}</dd>
           </div>
         </dl>
       </header>
@@ -153,14 +149,13 @@ export function ManagementPrintView({ report, management, materials, materialsTo
 
       <Section
         number={next()}
-        title={kind === "quarterly" ? "Activity in the Quarter" : "Activity by Month"}
-        subtitle={kind === "quarterly" ? "Events in the quarter, as one total." : `Events counted in the month they happened in. The months add up to the ${noun.singular} total.`}
+        title="Activity in the Quarter"
+        subtitle="Events in the quarter, as one total."
       >
         <Table
-          headers={["Metric", ...(kind === "quarterly" ? [] : management.monthly_activity.months.map((m) => m.label)), noun.total]}
+          headers={["Metric", "Quarter total"]}
           rows={management.monthly_activity.rows.map((row) => [
             `${row.label} (${row.unit})`,
-            ...(kind === "quarterly" ? [] : row.months).map((value) => (num(value) === null ? NOT_AVAILABLE : activityCell(value))),
             num(row.quarter_total) === null ? NOT_AVAILABLE : activityCell(row.quarter_total),
           ])}
         />
@@ -294,37 +289,6 @@ export function ManagementPrintView({ report, management, materials, materialsTo
         </p>
       </Section>
 
-      {performance && kind === "monthly" && (
-        <Section
-          number={next()}
-          title="Monthly Performance and Trends"
-          subtitle="The last months, from what was recorded at the time. A month with no figure is not available, not zero."
-        >
-          <Table
-            headers={["Month", "Recommendation records", "Distinct material-plants", "Sent for approval", "Approval decisions", "Rejections", "Sent back", "Excess value (month-end)"]}
-            rows={performance.months.map((m) => [
-              m.label,
-              m.records_generated === null ? NOT_AVAILABLE : formatCount(m.records_generated),
-              m.material_plants_generated === null ? NOT_AVAILABLE : formatCount(m.material_plants_generated),
-              m.submitted === null ? NOT_AVAILABLE : formatCount(m.submitted),
-              m.approved === null ? NOT_AVAILABLE : formatCount(m.approved),
-              m.rejected === null ? NOT_AVAILABLE : formatCount(m.rejected),
-              m.sent_back === null ? NOT_AVAILABLE : formatCount(m.sent_back),
-              m.excess_state === "MONTH_END" && num(m.excess_opportunity) !== null ? moneyExact(num(m.excess_opportunity), m.currency) : NOT_AVAILABLE,
-            ])}
-          />
-          <p className="print-disclosure">
-            Records are recommendation runs; distinct material-plants count each once. Approval events are counted in the month they happened, from the
-            dated approval history. Excess is the saved month-end snapshot, and an estimate, not a saving.
-          </p>
-          {performance.notes.map((note) => (
-            <p key={note} className="print-disclosure">
-              {note}
-            </p>
-          ))}
-        </Section>
-      )}
-
       {/* No trend or quarter-end position section: the report shows the quarter as one figure. */}
 
       <Section number={next()} title="Current SAP vs I07 Recommendation" subtitle="Average per recommendation generated this period, over those with both a current and a recommended value.">
@@ -385,12 +349,6 @@ export function ManagementPrintView({ report, management, materials, materialsTo
             <Table
               headers={["Month", "Forecast", "Actual", "Material-plants"]}
               rows={[
-                ...(kind === "quarterly" ? [] : forecast.months).map((m) => [
-                  formatIsoDateDMY(m.month).replace(/^\d+ /, ""),
-                  num(m.forecast) === null ? NOT_AVAILABLE : formatCount(Math.round(num(m.forecast) as number)),
-                  num(m.actual) === null ? NOT_AVAILABLE : formatCount(Math.round(num(m.actual) as number)),
-                  formatCount(m.material_count),
-                ]),
                 ["Quarter total", formatCount(Math.round(num(forecast.forecast_total) ?? 0)), formatCount(Math.round(num(forecast.actual_total) ?? 0)), "—"],
               ]}
             />

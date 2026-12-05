@@ -28,7 +28,6 @@ import {
   stockoutUsable,
 } from "@/features/initiative-7/utils/quarterly-management"
 import { CARD_FORMULA, approvalStageRows, coverageItemsOf } from "@/features/initiative-7/utils/quarterly-sections"
-import { reportKindOf, reportNoun } from "@/features/initiative-7/utils/report-period"
 import { valueChangeView } from "@/features/initiative-7/utils/value-change"
 import { stockFigure } from "@/features/initiative-7/utils/stock-figure"
 
@@ -81,18 +80,13 @@ export interface ReportPdfInput {
   adoptedTotal: number
 }
 
-/** "Oct 2026" for a one-month report, the quarter's own name otherwise: the same name the page puts on its tables. */
+/** The quarter's own name ("Q4 2026"): the same name the page puts on its tables. */
 export function periodNameOf(report: ApiQuarterlyReport): string {
-  const start = new Date(`${report.metadata.period_start}T00:00:00`)
-  const end = new Date(`${report.metadata.period_end}T00:00:00`)
-  return start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()
-    ? start.toLocaleDateString("en-US", { month: "short", year: "numeric" })
-    : report.metadata.quarter
+  return report.metadata.quarter
 }
 
 export function reportPdfFilename(report: ApiQuarterlyReport): string {
-  const kind = reportKindOf(report.metadata.quarter) === "monthly" ? "monthly" : "quarterly"
-  return `i7-${kind}-report-${report.metadata.quarter.replace(/\s+/g, "_")}.pdf`
+  return `i7-quarterly-report-${report.metadata.quarter.replace(/\s+/g, "_")}.pdf`
 }
 
 /** The PDF's built-in font has no glyph for a few characters the page uses (the true minus sign and arrows, and the narrow spaces some
@@ -121,8 +115,6 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   const { autoTable } = await import("jspdf-autotable")
   const { report, management } = input
   const meta = report.metadata
-  const kind = reportKindOf(meta.quarter)
-  const noun = reportNoun(kind)
   const periodName = periodNameOf(report)
 
   const pdf = new PDF({ orientation: "portrait", unit: "mm", format: "a4" })
@@ -292,7 +284,7 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
 
   // --- Title ------------------------------------------------------------------------------------------------------
   text("Initiative 07 — Predictive Inventory & Safety Stock", margin, y + 3, 8, c.muted)
-  text(kind === "monthly" ? "Monthly Report" : "Quarterly Deep-Dive Report", margin, y + 11, 19, c.ink, "bold")
+  text("Quarterly Deep-Dive Report", margin, y + 11, 19, c.ink, "bold")
   text(meta.quarter, margin, y + 18, 13, c.primary, "bold")
   y += 22
   const facts: [string, string][] = [
@@ -400,7 +392,6 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   const usable = stockoutUsable(management)
   const stockout = management.position.stockout
   const unavailableReason = stockout.stale_note ?? "The stockout usage has not been built, so nothing can be judged."
-  const performance = management.performance
   const plantName = (code: string | null) => (code === null ? "All plants" : sapPlantLabel(code))
   const chartH = 58
 
@@ -457,53 +448,9 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   }
 
   pair(chartH, stockoutDistribution, stockoutByPlant)
-  if (kind === "monthly") {
-    // The monthly report's charts: the last months' recommendation volume, approval activity and month-end excess.
-    pair(
-      chartH,
-      excessByPlant,
-      (x, top, w) => {
-        frame(x, top, w, chartH, "Recommendations generated", "Records created each month, beside the distinct material-plants they cover.")
-        if (!performance) return unavailable(x, top + 8, w, chartH - 8, `${NOT_AVAILABLE} for this report.`)
-        const months = performance.months.slice(-2)
-        groupedBars(x, top + 12, w, chartH - 12, months.map((m) => m.label), [
-          { name: "Records", color: c.s1, values: months.map((m) => m.records_generated) },
-          { name: "Distinct material-plants", color: c.s2, values: months.map((m) => m.material_plants_generated) },
-        ])
-      },
-    )
-    pair(
-      chartH,
-      (x, top, w) => {
-        frame(x, top, w, chartH, "Approval activity", "Decisions recorded each month, counted when they happened.")
-        if (!performance) return unavailable(x, top + 8, w, chartH - 8, `${NOT_AVAILABLE} for this report.`)
-        const months = performance.months
-        const anyFigure = months.some((m) => [m.submitted, m.approved, m.rejected, m.sent_back].some((v) => v !== null))
-        if (!anyFigure) return unavailable(x, top + 8, w, chartH - 8, "No approval event has been recorded in these months.")
-        groupedBars(x, top + 12, w, chartH - 12, months.map((m) => m.label), [
-          { name: "Sent for approval", color: c.s1, values: months.map((m) => m.submitted) },
-          { name: "Approval decisions", color: c.s3, values: months.map((m) => m.approved) },
-          { name: "Rejections", color: c.s4, values: months.map((m) => m.rejected) },
-          { name: "Sent back", color: c.s5, values: months.map((m) => m.sent_back) },
-        ])
-      },
-      (x, top, w) => {
-        frame(x, top, w, chartH, "Excess inventory trend", "Estimated value of stock above the recommended maximum, at each month's end.")
-        const points = (performance?.months ?? [])
-          .filter((m) => m.excess_state === "MONTH_END" && num(m.excess_opportunity) !== null)
-          .map((m) => ({ label: m.label, value: num(m.excess_opportunity) as number }))
-        if (points.length < 2) {
-          return unavailable(x, top + 8, w, chartH - 8, `Only ${points.length === 1 ? "one month has" : "no month has"} a saved month-end snapshot, so there is no trend yet. A past month cannot be rebuilt from today's data.`)
-        }
-        groupedBars(x, top + 12, w, chartH - 12, points.map((p) => p.label), [{ name: "Excess value", color: c.s1, values: points.map((p) => p.value) }])
-      },
-    )
-    pair(chartH, approvalStatus, sapAdoption)
-  } else {
-    // The quarterly report's charts, as the quarterly page draws them: the position charts here, the three monthly trends below.
-    pair(chartH, excessByPlant, approvalStatus)
-    pair(chartH, sapAdoption)
-  }
+  // The position charts here, the activity below.
+  pair(chartH, excessByPlant, approvalStatus)
+  pair(chartH, sapAdoption)
 
   // --- Excess by plant, in money ------------------------------------------------------------------------------------
   heading("Excess inventory by plant", "An estimate of stock above the recommended maximum, not a saving.")
@@ -513,16 +460,13 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
     { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } } },
   )
 
-  // --- Activity by month --------------------------------------------------------------------------------------------
-  // A quarterly report is one figure for the quarter: the pipeline runs once a quarter, so no month columns.
-  const byMonth = kind !== "quarterly"
-  if (byMonth) heading("Activity by month", `What happened each month, counted in the month it happened. The months add up to the ${noun.singular} total.`)
-  else heading("Activity in the quarter", "What happened in the quarter, as one total.")
+  // --- Activity in the quarter --------------------------------------------------------------------------------------
+  // One figure for the quarter: the pipeline runs once a quarter, so no month columns.
+  heading("Activity in the quarter", "What happened in the quarter, as one total.")
   table(
-    ["Metric", ...(byMonth ? management.monthly_activity.months.map((m) => m.label) : []), noun.total],
+    ["Metric", "Quarter total"],
     management.monthly_activity.rows.map((row) => [
       `${row.label} (${row.unit})`,
-      ...(byMonth ? row.months : []).map((value) => (num(value) === null ? NOT_AVAILABLE : activityCell(value))),
       num(row.quarter_total) === null ? NOT_AVAILABLE : activityCell(row.quarter_total),
     ]),
     { columnStyles: { 0: { cellWidth: 56 } } },
@@ -535,18 +479,12 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   // --- Forecast ------------------------------------------------------------------------------------------------------
   const forecast = management.forecast_actual
   heading("Forecast vs actual demand", "The champion model's one-month-ahead forecast against what was actually used in the same month.")
-  if (forecast.status === "AVAILABLE" && forecast.months.length > 0 && !byMonth) {
+  if (forecast.status === "AVAILABLE" && forecast.months.length > 0) {
     // The quarter as one total, not month by month.
     table(
       ["Period", "Forecast", "Actual"],
       [[meta.quarter, num(forecast.forecast_total) === null ? NOT_AVAILABLE : formatCount(Math.round(num(forecast.forecast_total) as number)), num(forecast.actual_total) === null ? NOT_AVAILABLE : formatCount(Math.round(num(forecast.actual_total) as number))]],
       { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } } },
-    )
-  } else if (forecast.status === "AVAILABLE" && forecast.months.length > 0) {
-    table(
-      ["Month", "Forecast", "Actual", "Materials"],
-      forecast.months.map((m) => [m.month, num(m.forecast) === null ? NOT_AVAILABLE : formatCount(num(m.forecast) as number), num(m.actual) === null ? NOT_AVAILABLE : formatCount(num(m.actual) as number), formatCount(m.material_count)]),
-      { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } } },
     )
   } else {
     paragraph(`${NOT_AVAILABLE}. ${forecast.note}`)

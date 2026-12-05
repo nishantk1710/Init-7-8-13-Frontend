@@ -136,9 +136,9 @@ function management(over: Record<string, unknown> = {}, stockout: object = stale
 const report = (m: ApiQuarterManagement): ApiQuarterlyReport =>
   ({
     metadata: {
-      quarter: "Oct 2026",
-      period_start: "2026-10-01",
-      period_end: "2026-10-31",
+      quarter: "Q4 2026",
+      period_start: "2026-09-01",
+      period_end: "2026-11-30",
       generated_at: "2026-11-03T00:00:00Z",
       report_version: "1.2",
     },
@@ -190,7 +190,7 @@ describe("the stockout charts with nothing to draw", () => {
   it("say it in one short line, with the last data date, and keep the full reason behind Why?", () => {
     const html = page(management())
     const visible = outsideFolded(html)
-    expect(visible).toContain("Not measured for Oct 2026. Last data: 30 Jul 2026.")
+    expect(visible).toContain("Not measured for Q4 2026. Last data: 30 Jul 2026.")
     expect(visible).not.toContain("93 days before this report")
     expect(html).toContain("Why?")
     expect(html).toContain("93 days before this report") // the full reason is still there, one click away
@@ -199,7 +199,7 @@ describe("the stockout charts with nothing to draw", () => {
 
   it("draw the figures, with no Why?, when the reading is current", () => {
     const m = management({ kpis: [] }, goodStockout)
-    expect(page(m)).not.toContain("Not measured for Oct 2026")
+    expect(page(m)).not.toContain("Not measured for Q4 2026")
   })
 })
 
@@ -226,7 +226,7 @@ describe("the longer notes", () => {
 
   it("keep each section to one short line under its title", () => {
     const visible = outsideFolded(page(management()))
-    expect(visible).toContain("What happened each month.")
+    expect(visible).toContain("What happened in the quarter, as one total.")
     expect(visible).not.toContain("Decisions come from the dated approval history, not from a recommendation")
     expect(visible).not.toContain("Fast and slow moving material-plants")
   })

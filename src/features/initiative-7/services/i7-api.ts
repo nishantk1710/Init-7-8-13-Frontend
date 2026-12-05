@@ -1009,18 +1009,13 @@ export async function fetchQuarterlyReport(quarter: string): Promise<ApiQuarterl
  * current data volumes (see app/api/i7/reports.py's module docstring).
  * Idempotent per quarter: calling twice overwrites the one row rather than
  * creating a duplicate. `quarter` is optional -- omit it to have the backend
- * resolve and generate the latest *closed* calendar quarter itself (see
+ * resolve and generate the latest *closed* quarter itself (see
  * `latest_closed_quarter` on the backend); the returned report's
  * `metadata.quarter` says which quarter actually ran. */
-export async function generateQuarterlyReport(
-  quarter?: string,
-  period?: "quarter" | "month",
-): Promise<ApiQuarterlyReport> {
-  // `period: "month"` asks for the latest closed *month* when no label is given. Only sent for a month, so a quarterly
-  // call is byte-for-byte what it always was (and an older backend, which does not know the field, is never sent it).
+export async function generateQuarterlyReport(quarter?: string): Promise<ApiQuarterlyReport> {
   return apiFetch<ApiQuarterlyReport>(`${I7_BASE}/reports/quarterly/generate`, {
     method: "POST",
-    body: JSON.stringify({ ...(quarter ? { quarter } : {}), ...(period === "month" ? { period } : {}) }),
+    body: JSON.stringify(quarter ? { quarter } : {}),
   })
 }
 
@@ -1273,12 +1268,16 @@ export function mapAdoptionListItem(row: ApiAdoptionListItem): AdoptionListRow {
  * Accepts the same filter subset as the recommendations list (page/pageSize
  * plus status/plant/material/demandClass/isOar/confidence/criticality);
  * sort/sortDesc do not apply to this endpoint and are ignored if passed. */
-export async function fetchAdoptionList(
-  params: Omit<RecommendationListParams, "sort" | "sortDesc"> = {},
-): Promise<AdoptionListResult> {
-  const response = await apiFetch<ApiAdoptionListResponse>(
-    `${I7_BASE}/recommendations/adoption${toQueryString(params)}`,
-  )
+/** The Adoption Tracking page's toggle, as the backend's `type`: OAR to Stock item, Stock item to OAR, Stock item. */
+export type AdoptionViewType = "oar" | "stock_to_oar" | "stock_item"
+
+export type AdoptionListParams = Omit<RecommendationListParams, "sort" | "sortDesc" | "type"> & { type?: AdoptionViewType }
+
+export async function fetchAdoptionList(params: AdoptionListParams = {}): Promise<AdoptionListResult> {
+  const { type, ...rest } = params
+  const query = toQueryString(rest)
+  const typed = type ? `${query ? `${query}&` : "?"}type=${encodeURIComponent(type)}` : query
+  const response = await apiFetch<ApiAdoptionListResponse>(`${I7_BASE}/recommendations/adoption${typed}`)
   return {
     items: response.items.map(mapAdoptionListItem),
     total: response.total,

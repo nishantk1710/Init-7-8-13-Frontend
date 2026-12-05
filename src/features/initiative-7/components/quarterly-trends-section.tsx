@@ -175,18 +175,17 @@ export function MonthlyTrends({ trends }: { trends: ApiQuarterTrends }) {
   )
 }
 
-/** The closing position of the period: the last month's saved snapshot. For a monthly report that month is the whole
- * period, so ``period`` is ``"month"`` and the card says "Month-end"; a quarterly report says "Quarter-end". */
-export function QuarterEndCard({ trends, period = "quarter" }: { trends: ApiQuarterTrends; period?: "quarter" | "month" }) {
+/** The closing position of the quarter: the last month's saved snapshot. */
+export function QuarterEndCard({ trends }: { trends: ApiQuarterTrends }) {
   const end = trends.quarter_end
   const available = end.status === "AVAILABLE"
   return (
     <ChartCard
-      title={period === "month" ? "Month-end position" : "Quarter-end position"}
+      title="Quarter-end position"
       subtitle={
         available && end.measured_on
           ? `The saved ${end.label} month-end snapshot, measured ${formatIsoDateDMY(end.measured_on)}.`
-          : `The last month's saved snapshot, shown only when it is valid for the end of the ${period}.`
+          : `The last month's saved snapshot, shown only when it is valid for the end of the quarter.`
       }
       span={12}
     >
@@ -223,7 +222,7 @@ export function QuarterEndCard({ trends, period = "quarter" }: { trends: ApiQuar
           {end.latest_available_label && end.latest_available_measured_on && (
             <p className="mx-auto max-w-xl text-xs leading-relaxed text-muted-foreground">
               The latest snapshot available is {end.latest_available_label}, measured {formatIsoDateDMY(end.latest_available_measured_on)}.
-              It is not shown as the {period}-end.
+              It is not shown as the quarter-end.
             </p>
           )}
         </div>

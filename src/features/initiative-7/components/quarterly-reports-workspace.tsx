@@ -72,15 +72,7 @@ import type { Criticality } from "@/features/initiative-7/types/inventory"
 import { hasRealCircuit } from "@/features/initiative-7/utils/circuit"
 import { pagedTableView } from "@/features/initiative-7/utils/paged-table-state"
 import { SNAPSHOT_CAPTION, SNAPSHOT_QUARTER } from "@/features/initiative-7/utils/quarterly-snapshot"
-import {
-  REPORT_KINDS,
-  landingReports,
-  recentQuarters,
-  reportKindOf,
-  reportNoun,
-  type ReportKind,
-} from "@/features/initiative-7/utils/report-period"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { landingReports, recentQuarters } from "@/features/initiative-7/utils/report-period"
 
 /** Every quarter this UI lets someone generate a report for -- the current one and the five before it, newest first,
  * on the pipeline cycle (Q1 = 1 Dec - end Feb; see `quarterOf`). There is no backend "list valid quarters" endpoint
@@ -179,9 +171,6 @@ export function QuarterlyReportsWorkspace() {
   const { data: existingReports, refetch: refetchReportsList } = useQuarterlyReports(50)
   const [selectedQuarter, setSelectedQuarter] = useState<string>(quarters[0] ?? "")
   const [tab, setTab] = useState<GenerationTab>("landing")
-  // Which list the landing grid shows. Opening a report sets it to that report's kind, so "← All reports" returns to
-  // the list the report came from.
-  const [kind, setKind] = useState<ReportKind>("quarterly")
   const [materialsPage, setMaterialsPage] = useState(1)
   // Q2 2026 is a fixed snapshot with its own view; there is no generated report to fetch for it.
   const isSnapshot = tab === "report" && selectedQuarter === SNAPSHOT_QUARTER
@@ -211,8 +200,7 @@ export function QuarterlyReportsWorkspace() {
     setGeneratingLatest(true)
     setGenerateLatestError(null)
     try {
-      // "Latest closed" means the latest closed month or quarter, whichever toggle the landing grid is on.
-      const generated = await generateQuarterlyReport(undefined, kind === "monthly" ? "month" : undefined)
+      const generated = await generateQuarterlyReport()
       refetchReportsList()
       openReport(generated.metadata.quarter)
     } catch (err) {
@@ -297,7 +285,6 @@ export function QuarterlyReportsWorkspace() {
   }
 
   function openReport(quarter: string) {
-    setKind(reportKindOf(quarter))
     setSelectedQuarter(quarter)
     setTab("report")
     setMaterialsPage(1)
@@ -445,31 +432,14 @@ export function QuarterlyReportsWorkspace() {
   return (
     <div className="flex flex-col gap-4">
       {tab === "landing" && (
-        <>
-          {/* The Action Center's toggle: the same blue bordered track, one report kind at a time. */}
-          <Tabs value={kind} onValueChange={(v) => setKind(v as ReportKind)}>
-            <TabsList className="w-full max-w-sm border-2 border-action/40 bg-card p-1 shadow-lg ring-0 group-data-horizontal/tabs:h-11">
-              {REPORT_KINDS.map((k) => (
-                <TabsTrigger
-                  key={k.id}
-                  value={k.id}
-                  className="px-4 font-semibold text-foreground/70 duration-300 ease-out data-active:border-action data-active:bg-background data-active:text-foreground data-active:shadow-md dark:data-active:border-action dark:data-active:bg-background dark:data-active:text-foreground"
-                >
-                  {k.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          <QuarterlyLandingGrid
-            kind={kind}
-            quarters={landingReports(kind, (existingReports ?? []).map((r) => r.quarter))}
-            existingReports={existingReports ?? []}
-            onView={openReport}
-            onGenerateLatest={handleGenerateLatest}
-            generating={generatingLatest}
-            generateError={generateLatestError}
-          />
-        </>
+        <QuarterlyLandingGrid
+          quarters={landingReports((existingReports ?? []).map((r) => r.quarter))}
+          existingReports={existingReports ?? []}
+          onView={openReport}
+          onGenerateLatest={handleGenerateLatest}
+          generating={generatingLatest}
+          generateError={generateLatestError}
+        />
       )}
 
       {isSnapshot && <QuarterlySnapshotReport onBack={() => setTab("landing")} />}
@@ -845,7 +815,6 @@ function GenerateReportButton({
  * the backend resolves itself -- see period.latest_closed_quarter) sits
  * alongside the automatic path; it does not replace it. */
 function QuarterlyLandingGrid({
-  kind,
   quarters,
   existingReports,
   onView,
@@ -853,7 +822,6 @@ function QuarterlyLandingGrid({
   generating,
   generateError,
 }: {
-  kind: ReportKind
   quarters: string[]
   existingReports: QuarterlyReportListRow[]
   onView: (quarter: string) => void
@@ -862,18 +830,16 @@ function QuarterlyLandingGrid({
   generateError: string | null
 }) {
   const byQuarter = new Map(existingReports.map((r) => [r.quarter, r]))
-  // "month" or "quarter": the grid's words and its generate button follow the toggle.
-  const noun = reportNoun(kind).singular
-  const generateLabel = `Generate latest closed ${noun}`
+  const generateLabel = "Generate latest closed quarter"
 
   if (quarters.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
         <FileBarChart className="mx-auto size-10 text-muted-foreground" />
-        <div className="mt-3 text-base font-medium text-foreground">No {kind} reports yet</div>
+        <div className="mt-3 text-base font-medium text-foreground">No quarterly reports yet</div>
         <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
-          {kind === "monthly" ? "Monthly" : "Quarterly"} reports are generated automatically after each {noun}{" "}
-          {kind === "monthly" ? "ends" : "closes"}. You can also generate the latest closed {noun} manually.
+          Quarterly reports are generated automatically after each quarter closes. You can also generate the latest
+          closed quarter manually.
         </p>
         <div className="mt-4 flex justify-center">
           <GenerateReportButton label={generateLabel} generating={generating} onClick={onGenerateLatest} />
@@ -887,8 +853,8 @@ function QuarterlyLandingGrid({
     <div>
       <div className="mb-3.5 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Reports are generated automatically after each {noun} {kind === "monthly" ? "ends" : "closes"}. You can also
-          generate the latest closed {noun} manually.
+          Reports are generated automatically after each quarter closes. You can also generate the latest closed quarter
+          manually.
         </p>
         <GenerateReportButton label={generateLabel} generating={generating} onClick={onGenerateLatest} />
       </div>
@@ -940,9 +906,8 @@ function EmptyReportState({
       <FileBarChart className="mx-auto size-10 text-muted-foreground" />
       <div className="mt-3 text-base font-medium text-foreground">No report generated for {quarter}</div>
       <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
-        {reportKindOf(quarter) === "monthly"
-          ? "Monthly reports are generated automatically after each month ends. You can also generate this month's report manually."
-          : "Quarterly reports are generated automatically after each quarter closes. You can also generate the latest closed quarter manually."}
+        Quarterly reports are generated automatically after each quarter closes. You can also generate the latest closed
+        quarter manually.
       </p>
       <div className="mt-4 flex justify-center">
         <GenerateReportButton label={`Generate ${quarter}`} generating={generating} onClick={onGenerate} />

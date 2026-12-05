@@ -15,6 +15,7 @@ import {
   restoreSimilarMaterial,
   fetchForecastVsActual,
   fetchLastRebuilt,
+  fetchAdoptionList,
   fetchRecommendations,
   mapDemandType,
   fetchQuarterlyReport,
@@ -1082,22 +1083,6 @@ describe("fetchQuarterlyReport", () => {
       expect(JSON.parse(init?.body as string)).toEqual({})
     })
 
-    it("asks for the latest closed month with period: month, and sends nothing extra for a quarter", async () => {
-      stubFetchJson(reportFixture())
-      await generateQuarterlyReport(undefined, "month")
-      expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual({ period: "month" })
-
-      stubFetchJson(reportFixture())
-      await generateQuarterlyReport(undefined, "quarter")
-      expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual({}) // a quarterly call is as it always was
-    })
-
-    it("can name a month outright", async () => {
-      stubFetchJson(reportFixture())
-      await generateQuarterlyReport("Oct 2026")
-      expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual({ quarter: "Oct 2026" })
-    })
-
     it("returns the report the backend actually generated, including whichever quarter it picked", async () => {
       const report = reportFixture({ metadata: { ...reportFixture().metadata, quarter: "Q3 2026" } })
       stubFetchJson(report)
@@ -1305,6 +1290,23 @@ describe("the Type filter (OAR / Declining / Normal)", () => {
     await fetchRecommendations({ pageSize: 200 })
     expect(calls[0]).toContain("type=declining")
     expect(calls[1]).not.toContain("type=")
+  })
+
+  it("sends the Adoption Tracking toggle as the list's type, after the page", async () => {
+    const calls: string[] = []
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(String(url))
+      return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 25 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    })
+    await fetchAdoptionList({ page: 1, pageSize: 25, type: "stock_to_oar" })
+    await fetchAdoptionList({ type: "oar" })
+    await fetchAdoptionList({ page: 2 })
+    expect(calls[0]).toMatch(/\/recommendations\/adoption\?page=1&page_size=25&type=stock_to_oar$/)
+    expect(calls[1]).toMatch(/\/recommendations\/adoption\?type=oar$/)
+    expect(calls[2]).not.toContain("type=")
   })
 
   it("asks for the newest recommendation within the report's period only when the report says so", async () => {
