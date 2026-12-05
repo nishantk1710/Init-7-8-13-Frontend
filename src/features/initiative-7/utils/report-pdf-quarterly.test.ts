@@ -67,29 +67,17 @@ describe("the PDF of a quarterly report", () => {
     expect(text).toContain("Adopted recommendations in Q4 2026")
   })
 
-  it("has the monthly trends over all three months, with the month that has no snapshot named, never as a zero", async () => {
+  it("shows the quarter as one figure: no monthly trends, and the activity as a quarter total only", async () => {
     const text = await out(quarterly, management())
-    expect(text).toContain("Monthly Trends")
-    for (const label of ["Oct 2026", "Nov 2026", "Dec 2026"]) expect(text).toContain(label)
-    expect(text).toContain("At stockout risk")
-    expect(text).toContain("Excess inventory opportunity")
-    expect(text).toContain("Working capital impact")
-    expect(text).toContain("No figure for Nov 2026.")
-    expect(text).toContain("No snapshot was captured for Nov 2026.")
-    expect(text).toContain("Realised savings are not measured.")
+    expect(text).not.toContain("Monthly Trends")
+    expect(text).not.toContain("No figure for Nov 2026.")
+    expect(text).toContain("Activity in the quarter")
   })
 
-  it("has the quarter-end position from the last month's snapshot, and says why when there is none", async () => {
+  it("has no quarter-end position section: the quarter is one figure", async () => {
     const text = await out(quarterly, management())
-    expect(text).toContain("Quarter-end position")
-    expect(text).toContain("The saved Dec 2026 month-end snapshot")
-    expect(text).toContain("3.5")
-    const none_ = management({
-      trends: { ...trends, quarter_end: { ...trends.quarter_end, status: "NOT_AVAILABLE", stock_levels: [], reason: "No valid Dec 2026 snapshot.", latest_available_label: "Oct 2026", latest_available_measured_on: "2026-11-03" } },
-    })
-    const unavailable = await out(quarterly, none_)
-    expect(unavailable).toContain("No valid Dec 2026 snapshot.")
-    expect(unavailable).toContain("It is not shown as the quarter-end.")
+    expect(text).not.toContain("Quarter-end position")
+    expect(text).not.toContain("The saved Dec 2026 month-end snapshot")
   })
 
   it("leaves out the monthly report's last-months charts, which the quarterly page does not show", async () => {

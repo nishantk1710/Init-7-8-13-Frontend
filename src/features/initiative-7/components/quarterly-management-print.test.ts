@@ -145,20 +145,20 @@ describe("what is not available is said, not drawn as zero", () => {
     expect(out).not.toContain("9,916")
   })
 
-  it("prints the quarter-end as Not available with its reason, and the latest snapshot without calling it the quarter-end", () => {
+  it("prints no quarter-end position section", () => {
     const out = html()
-    expect(out).toContain("No snapshot was captured for Dec 2026.")
-    expect(out).toContain("The latest snapshot available is Oct 2026")
-    expect(out).toContain("not shown as the quarter-end")
+    expect(out).not.toContain("Quarter-End Position")
+    expect(out).not.toContain("not shown as the quarter-end")
   })
 
   it("prints a month with no figure as Not available in the activity table", () => {
     expect(html()).toContain("Not available")
   })
 
-  it("says counts are never added across months and that money figures are estimates", () => {
+  it("shows the quarter as one figure, not month by month, and says money figures are estimates", () => {
     const out = html()
-    expect(out).toContain("never added into a quarter total")
+    expect(out).not.toContain("Monthly Trends") // one pipeline run a quarter: no month-by-month breakdown
+    expect(out).toContain("Activity in the Quarter")
     expect(out).toContain("estimates of what the recommendations would change")
   })
 })

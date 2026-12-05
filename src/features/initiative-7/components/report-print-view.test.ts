@@ -232,11 +232,12 @@ describe("ReportPrintView — section coverage", () => {
     expect(EXPECTED_SECTIONS).toHaveLength(16)
   })
 
-  it("numbers the sections 2 through 16 after the cover", () => {
+  it("numbers the sections 2 through 15 after the cover, with no Safety Stock section", () => {
     const html = render()
-    for (let n = 2; n <= 16; n++) {
+    for (let n = 2; n <= 15; n++) {
       expect(html).toContain(`${n}.</span>`)
     }
+    expect(html).not.toContain(">Safety Stock<")
   })
 })
 

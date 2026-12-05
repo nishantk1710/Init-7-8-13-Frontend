@@ -43,12 +43,11 @@ import {
 import { OverviewInfo } from "@/features/initiative-7/components/overview-info-popup"
 import { MinMaxConversionDialog } from "@/features/initiative-7/components/min-max-conversion-dialog"
 import { PerformanceTrends } from "@/features/initiative-7/components/performance-trends-section"
-import { MonthlyTrends, QuarterEndCard } from "@/features/initiative-7/components/quarterly-trends-section"
+import { ValueChangeFigure } from "@/features/initiative-7/components/value-change-figure"
 import { useLiveRecommendations } from "@/features/initiative-7/hooks/use-live-recommendations"
 import type { ApiKpiCard, ApiQuarterlyReport, ApiQuarterManagement } from "@/features/initiative-7/types/api"
 import type { Criticality, StockParameters } from "@/features/initiative-7/types/inventory"
 import { pagedTableView } from "@/features/initiative-7/utils/paged-table-state"
-import { anyRecommendedSafetyStock } from "@/features/initiative-7/utils/safety-stock-display"
 import { stockFigure } from "@/features/initiative-7/utils/stock-figure"
 import { reportKindOf, reportNoun } from "@/features/initiative-7/utils/report-period"
 import {
@@ -70,7 +69,7 @@ import { ALL_FILTER, RECOMMENDATION_TYPE_OPTIONS } from "@/features/initiative-7
 const MATERIALS_PAGE_SIZE = 5
 
 /** The two money cards are estimates of what the recommendations would change, whatever else they are measured as. */
-const ESTIMATE_KEYS = new Set(["excess_inventory_opportunity", "working_capital_impact", "working_capital_stock", "working_capital_oar", "working_capital_potential"])
+const ESTIMATE_KEYS = new Set(["excess_inventory_opportunity", "working_capital_impact", "working_capital_stock", "working_capital_oar", "working_capital_potential", "working_capital_stock_to_oar", "working_capital_stock_to_oar_potential"])
 
 const CRITICALITY_TIER_TEXT: Record<Criticality, string> = {
   Critical: "text-destructive",
@@ -143,6 +142,8 @@ const CARD_LOOK: Record<string, { icon: ReactNode; tone: InfoTone }> = {
   working_capital_stock: { icon: <Wallet className="size-3.5" />, tone: "success" },
   working_capital_oar: { icon: <Wallet className="size-3.5" />, tone: "success" },
   working_capital_potential: { icon: <Wallet className="size-3.5" />, tone: "info" },
+  working_capital_stock_to_oar: { icon: <Wallet className="size-3.5" />, tone: "success" },
+  working_capital_stock_to_oar_potential: { icon: <Wallet className="size-3.5" />, tone: "info" },
   pending_approval: { icon: <Clock className="size-3.5" />, tone: "warning" },
   approved: { icon: <CheckCircle2 className="size-3.5" />, tone: "success" },
   oar_recommendations: { icon: <Repeat className="size-3.5" />, tone: "info" },
@@ -211,8 +212,10 @@ function ManagementKpiCard({ card, onOpen }: { card: ApiKpiCard; onOpen?: () => 
 
 // --- Activity by month -----------------------------------------------------------------------------
 
-function ActivityTable({ management, totalLabel }: { management: ApiQuarterManagement; totalLabel: string }) {
-  const { months, rows } = management.monthly_activity
+function ActivityTable({ management, totalLabel, byMonth = true }: { management: ApiQuarterManagement; totalLabel: string; byMonth?: boolean }) {
+  const { rows } = management.monthly_activity
+  // A quarterly report is one figure for the quarter: the pipeline runs once a quarter, so no month columns.
+  const months = byMonth ? management.monthly_activity.months : []
   return (
     <>
       <div className="rounded-lg border border-border">
@@ -241,7 +244,7 @@ function ActivityTable({ management, totalLabel }: { management: ApiQuarterManag
                     <div className="font-medium text-foreground">{row.label}</div>
                     <div className="text-[11px] text-muted-foreground">{row.unit}</div>
                   </TableCell>
-                  {row.months.map((value, i) => (
+                  {(byMonth ? row.months : []).map((value, i) => (
                     <TableCell key={months[i]?.month ?? i} className="text-right tabular-nums">
                       {num(value) === null ? <span className="text-muted-foreground">—</span> : activityCell(value)}
                     </TableCell>
@@ -322,13 +325,13 @@ function PeriodMaterials({ report }: { report: ApiQuarterlyReport }) {
     // The period itself, half-open: a record stamped late on the last day is in it, one on the next day is not.
     generatedFrom: `${period_start}T00:00:00`,
     generatedTo: `${dayAfter(period_end)}T00:00:00`,
+    // The newest recommendation of each material within the period, as the report's own counts use.
+    latestInPeriod: true,
     // Only what SAP has adopted (the reconciliation's ADOPTED result), not every recommendation generated.
     adoptedInSap: true,
     ...statusOption.query,
   })
   const view = pagedTableView(loading, data)
-  // The Safety stock column only when some listed recommendation carries one: a column of dashes says nothing.
-  const showSafetyStock = anyRecommendedSafetyStock(data ?? [])
   return (
     <ChartCard
       size="large"
@@ -375,7 +378,7 @@ function PeriodMaterials({ report }: { report: ApiQuarterlyReport }) {
           <div className={cn("rounded-lg border border-border transition-opacity", loading && "opacity-50")} aria-busy={loading}>
             <StickyScrollTable
               tableClassName="text-base"
-              widths={showSafetyStock ? [22, 8, 8, 12, 10, 10, 10, 10, 10] : [24, 9, 9, 14, 11, 11, 11, 11]}
+              widths={[22, 8, 8, 12, 9, 9, 13, 9, 10]}
               minWidth={900}
               wrapCells
             >
@@ -385,9 +388,9 @@ function PeriodMaterials({ report }: { report: ApiQuarterlyReport }) {
                   <TableHead>Plant</TableHead>
                   <TableHead>Crit.</TableHead>
                   <TableHead>Demand pattern</TableHead>
-                  {showSafetyStock && <TableHead className="text-right">Safety stock</TableHead>}
                   <TableHead className="text-right">Reorder point</TableHead>
                   <TableHead className="text-right">Max stock</TableHead>
+                  <TableHead className="text-right">Value change</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Generated</TableHead>
                 </TableRow>
@@ -407,17 +410,15 @@ function PeriodMaterials({ report }: { report: ApiQuarterlyReport }) {
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{rec.demandPattern}</TableCell>
-                    {showSafetyStock && (
-                      <TableCell className="text-right font-mono text-[15px] tabular-nums">
-                        {/* A dash, never a 0, for a recommendation that carries no safety stock. */}
-                        {figureCell(stockFigure(rec, "recommended", "safetyStock"))}
-                      </TableCell>
-                    )}
                     <TableCell className="text-right font-mono text-[15px] tabular-nums">
                       {formatCount(rec.recommended.rop)}
                     </TableCell>
                     <TableCell className="text-right font-mono text-[15px] tabular-nums">
                       {formatCount(rec.recommended.maxStock)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {/* The adopted values' Value change: unit price × (SAP before − adopted reorder point). */}
+                      <ValueChangeFigure rec={rec} />
                     </TableCell>
                     <TableCell>
                       <span className={cn("text-xs font-medium", STATUS_TEXT[rec.status] ?? "text-muted-foreground")}>{rec.status}</span>
@@ -452,8 +453,8 @@ function PeriodMaterials({ report }: { report: ApiQuarterlyReport }) {
 
 // --- Current SAP against the recommendation, a row per recommendation -------------------------------------
 
+// The report never shows a recommended safety stock (business decision, Dec 2026): only reorder point and max stock.
 const STOCK_LEVELS: { key: keyof StockParameters; label: string; sublabel: string }[] = [
-  { key: "safetyStock", label: "Safety stock", sublabel: "demand buffer" },
   { key: "rop", label: "Reorder point", sublabel: "when to raise a PO" },
   { key: "maxStock", label: "Maximum stock", sublabel: "ceiling to hold" },
 ]
@@ -507,6 +508,8 @@ function PeriodStockComparison({ report }: { report: ApiQuarterlyReport }) {
     pageSize: COMPARE_PAGE_SIZE,
     generatedFrom: `${period_start}T00:00:00`,
     generatedTo: `${dayAfter(period_end)}T00:00:00`,
+    // The newest recommendation of each material within the period, as the report's own counts use.
+    latestInPeriod: true,
     search: query || undefined,
     // Only OAR materials the conversion rule allows to move to Min-Max, with a recommended value: the same set as the OAR card.
     // Everything else is on the Recommendations page, which the link below leads to.
@@ -515,8 +518,7 @@ function PeriodStockComparison({ report }: { report: ApiQuarterlyReport }) {
     hasRecommended: true,
   })
   const view = pagedTableView(loading, data)
-  // The Safety stock pair only when some listed recommendation carries a safety stock: a pair of dashes says nothing.
-  const levels = STOCK_LEVELS.filter((level) => level.key !== "safetyStock" || anyRecommendedSafetyStock(data ?? []))
+  const levels = STOCK_LEVELS
 
   return (
     <ChartCard
@@ -549,7 +551,7 @@ function PeriodStockComparison({ report }: { report: ApiQuarterlyReport }) {
       ) : view === "rows" && data && data.length > 0 ? (
         <div className="flex flex-col gap-3">
           <div className={cn("rounded-lg border border-border transition-opacity", loading && "opacity-50")} aria-busy={loading}>
-            <StickyScrollTable tableClassName="text-base" widths={levels.length === 3 ? [28, 8, 11, 11, 11, 11, 10, 10] : [34, 10, 14, 14, 14, 14]} minWidth={900} wrapCells>
+            <StickyScrollTable tableClassName="text-base" widths={[28, 9, 11, 11, 11, 11, 19]} minWidth={900} wrapCells>
               <TableHeader>
                 <TableRow className="bg-action/10 hover:bg-action/10">
                   <TableHead rowSpan={2} className="align-bottom">
@@ -563,6 +565,9 @@ function PeriodStockComparison({ report }: { report: ApiQuarterlyReport }) {
                       {level.label}
                     </TableHead>
                   ))}
+                  <TableHead rowSpan={2} className="border-l border-action/20 text-right align-bottom font-semibold text-action">
+                    Value change
+                  </TableHead>
                 </TableRow>
                 <TableRow className="bg-action/10 hover:bg-action/10">
                   {levels.flatMap((level) => [
@@ -595,6 +600,9 @@ function PeriodStockComparison({ report }: { report: ApiQuarterlyReport }) {
                         {figureCell(stockFigure(rec, "recommended", level.key))}
                       </TableCell>,
                     ])}
+                    <TableCell className="border-l border-action/20 text-right">
+                      <ValueChangeFigure rec={rec} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -844,21 +852,20 @@ export function QuarterlyManagementView({ report, management }: { report: ApiQua
 
         {/* --- From the saved monthly snapshots -------------------------------------------------- */}
         {/* A month has one point per chart, so there is no trend to draw: its report shows the month-end position only. */}
-        {management.trends && kind === "quarterly" && <MonthlyTrends trends={management.trends} />}
+        {/* A quarterly report has no month-by-month trend: the pipeline runs once a quarter, so the quarter is one figure. */}
         {management.performance && kind === "monthly" && <PerformanceTrends performance={management.performance} />}
-        {management.trends && kind === "quarterly" && <QuarterEndCard trends={management.trends} period={reportNoun(kind).singular} />}
 
 
         {/* --- What happened, month by month ------------------------------------------------------- */}
 
         <ChartCard
-          title="Activity by month"
-          subtitle="What happened each month."
+          title={kind === "quarterly" ? "Activity in the quarter" : "Activity by month"}
+          subtitle={kind === "quarterly" ? "What happened in the quarter, as one total." : "What happened each month."}
           info={<ActivityInfo />}
           span={12}
         >
           <PerspectiveTag perspective="monthly" />
-          <ActivityTable management={management} totalLabel={reportNoun(kind).total} />
+          <ActivityTable management={management} totalLabel={reportNoun(kind).total} byMonth={kind !== "quarterly"} />
         </ChartCard>
       </div>
     </>

@@ -231,6 +231,9 @@ describe("adoption tracking rows", () => {
         changedTime: "10:32",
         daysAfter: 3,
         matched: true,
+        // An older backend sends no directional verdict: null, never a guessed false.
+        toward: null,
+        direction: null,
       },
     ])
   })
@@ -1302,6 +1305,22 @@ describe("the Type filter (OAR / Declining / Normal)", () => {
     await fetchRecommendations({ pageSize: 200 })
     expect(calls[0]).toContain("type=declining")
     expect(calls[1]).not.toContain("type=")
+  })
+
+  it("asks for the newest recommendation within the report's period only when the report says so", async () => {
+    const calls: string[] = []
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(String(url))
+      return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 50 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    })
+    const period = { generatedFrom: "2026-09-01T00:00:00", generatedTo: "2026-12-01T00:00:00" }
+    await fetchRecommendations({ ...period, latestInPeriod: true })
+    await fetchRecommendations(period)
+    expect(calls[0]).toContain("latest_in_period=true")
+    expect(calls[1]).not.toContain("latest_in_period")
   })
 })
 

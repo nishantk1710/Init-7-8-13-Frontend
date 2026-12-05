@@ -15,11 +15,11 @@
 //
 // Reports saved before the management view keep the older print view (report-print-view.tsx), unchanged.
 
-import { stockChange, stockFigure } from "@/features/initiative-7/components/quarterly-management-view"
-import { anyRecommendedSafetyStock } from "@/features/initiative-7/utils/safety-stock-display"
+import { stockFigure } from "@/features/initiative-7/components/quarterly-management-view"
+import { valueChangeView } from "@/features/initiative-7/utils/value-change"
 import { Row, Section, Table } from "@/features/initiative-7/components/report-print-view"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
-import { formatCount, formatIsoDateDMY } from "@/lib/utils"
+import { formatMoney, formatCount, formatIsoDateDMY } from "@/lib/utils"
 import type { ApiQuarterlyReport, ApiQuarterManagement } from "@/features/initiative-7/types/api"
 import type { Recommendation, StockParameters } from "@/features/initiative-7/types/inventory"
 import { reportKindOf, reportNoun } from "@/features/initiative-7/utils/report-period"
@@ -30,7 +30,6 @@ import {
   cardTitle,
   kpiValueText,
   moneyExact,
-  monthBasisLabel,
   num,
   isWorkingCapitalKey,
   orderedKpis,
@@ -52,10 +51,13 @@ const recommendedFigure = (rec: Recommendation, key: keyof StockParameters) => {
   return value === null ? "—" : formatCount(value)
 }
 
-/** The safety stock figure of one side of a recommendation, or a dash when there is none -- never a 0. */
-const stockFigureText = (rec: Recommendation, side: "current" | "recommended") => {
-  const value = stockFigure(rec, side, "safetyStock")
-  return value === null ? "—" : formatCount(value)
+/** The Recommendations page's Value change, in words: released or tied up, never a bare 0 for a figure that cannot be worked out. */
+const valueChangeText = (rec: Recommendation) => {
+  const view = valueChangeView(rec)
+  if (view.kind === "not-computed") return "not yet computed"
+  if (view.kind === "not-available") return NOT_AVAILABLE
+  const amount = formatMoney(view.amount, rec.workingCapitalCurrency ?? rec.currency)
+  return view.kind === "released" ? `↓ ${amount} released` : view.kind === "tied-up" ? `↑ ${amount} tied up` : "no change"
 }
 
 const date = (iso: string | null) => (iso ? formatIsoDateDMY(iso.slice(0, 10)) : NOT_AVAILABLE)
@@ -86,15 +88,11 @@ export function ManagementPrintView({ report, management, materials, materialsTo
   const usable = stockoutUsable(management)
   const stockout = management.position.stockout
   const adoption = adoptionSummaryOf(management.adoption)
-  const trends = management.trends
   const forecast = management.forecast_actual
   const coverage = management.data_coverage
   const cards = orderedKpis(management.kpis)
   const baseline = new Map(report.baseline_comparison.rows.map((row) => [row.metric, row]))
-  // A Safety stock column only where some listed recommendation carries one; otherwise it would be all dashes.
-  const conversionSs = anyRecommendedSafetyStock(conversion)
-  const comparisonSs = anyRecommendedSafetyStock(comparison)
-  const materialsSs = anyRecommendedSafetyStock(materials)
+  // The report never shows a recommended safety stock (business decision, Dec 2026): only reorder point and max stock.
   let section = 0
   const next = () => ++section
 
@@ -153,12 +151,16 @@ export function ManagementPrintView({ report, management, materials, materialsTo
         ))}
       </Section>
 
-      <Section number={next()} title="Activity by Month" subtitle={`Events counted in the month they happened in. The months add up to the ${noun.singular} total.`}>
+      <Section
+        number={next()}
+        title={kind === "quarterly" ? "Activity in the Quarter" : "Activity by Month"}
+        subtitle={kind === "quarterly" ? "Events in the quarter, as one total." : `Events counted in the month they happened in. The months add up to the ${noun.singular} total.`}
+      >
         <Table
-          headers={["Metric", ...management.monthly_activity.months.map((m) => m.label), noun.total]}
+          headers={["Metric", ...(kind === "quarterly" ? [] : management.monthly_activity.months.map((m) => m.label)), noun.total]}
           rows={management.monthly_activity.rows.map((row) => [
             `${row.label} (${row.unit})`,
-            ...row.months.map((value) => (num(value) === null ? NOT_AVAILABLE : activityCell(value))),
+            ...(kind === "quarterly" ? [] : row.months).map((value) => (num(value) === null ? NOT_AVAILABLE : activityCell(value))),
             num(row.quarter_total) === null ? NOT_AVAILABLE : activityCell(row.quarter_total),
           ])}
         />
@@ -248,14 +250,13 @@ export function ManagementPrintView({ report, management, materials, materialsTo
                 {`${formatCount(conversion.length)} of ${formatCount(conversionTotal)} converted material-plants, newest first. This is the list the card opens on the page.`}
               </p>
               <Table
-                headers={["Material", "Plant", "Crit.", ...(conversionSs ? ["Safety stock"] : []), "Reorder point", "Max stock", "Status", "Generated"]}
+                headers={["Material", "Plant", "Crit.", "Reorder point", "Max stock", "Status", "Generated"]}
                 rows={conversion.map((rec) => [
                   <span key="m">
                     {rec.material.description} <span className="print-mono">{rec.material.materialId}</span>
                   </span>,
                   rec.plantId,
                   rec.criticality,
-                  ...(conversionSs ? [<span key="s" className="print-mono">{recommendedFigure(rec, "safetyStock")}</span>] : []),
                   <span key="r" className="print-mono">{recommendedFigure(rec, "rop")}</span>,
                   <span key="x" className="print-mono">{recommendedFigure(rec, "maxStock")}</span>,
                   rec.status,
@@ -324,74 +325,12 @@ export function ManagementPrintView({ report, management, materials, materialsTo
         </Section>
       )}
 
-      {trends && kind === "quarterly" && (
-        <>
-          <Section number={next()} title="Monthly Trends" subtitle="What was measured at the time, from saved monthly snapshots. A month with no snapshot is not available, not zero.">
-            <Table
-              headers={["Month", "Snapshot", "Measured", "At stockout risk", "Excess opportunity", "Working capital (estimate)", "Change from last month"]}
-              rows={trends.months.map((m) => [
-                m.label,
-                monthBasisLabel(m),
-                date(m.measured_on),
-                m.stockout_at_risk === null ? NOT_AVAILABLE : `${formatCount(m.stockout_at_risk)}${m.stockout_evaluated !== null ? ` of ${formatCount(m.stockout_evaluated)}` : ""}`,
-                m.state === "MISSING" ? NOT_AVAILABLE : moneyExact(num(m.excess_opportunity), m.currency),
-                m.state === "MISSING" ? NOT_AVAILABLE : moneyExact(num(m.net_rop_value_impact), m.currency, true),
-                num(m.net_rop_change_from_previous) === null ? NOT_AVAILABLE : moneyExact(num(m.net_rop_change_from_previous), m.currency, true),
-              ])}
-            />
-            {trends.months.filter((m) => m.note).map((m) => (
-              <p key={m.month} className="print-disclosure">
-                <strong>{m.label}.</strong> {m.note}
-              </p>
-            ))}
-            {trends.notes.map((note) => (
-              <p key={note} className="print-disclosure">
-                {note}
-              </p>
-            ))}
-            <p className="print-disclosure">
-              Counts are positions on a date: each month shows its own, and they are never added into a quarter total.
-            </p>
-          </Section>
-
-          <Section number={next()} title="Quarter-End Position" subtitle="The last month's saved snapshot, shown only when it is valid for the end of the quarter.">
-            {trends.quarter_end.status === "AVAILABLE" ? (
-              <>
-                <p className="print-disclosure">
-                  The saved {trends.quarter_end.label} month-end snapshot, measured {date(trends.quarter_end.measured_on)}.
-                </p>
-                <Table
-                  headers={["Stock level", "Current (SAP), mean", "Recommended, mean", "Records"]}
-                  rows={trends.quarter_end.stock_levels.map((level) => [
-                    level.label,
-                    num(level.current) === null ? NOT_AVAILABLE : (num(level.current) as number).toFixed(1),
-                    num(level.recommended) === null ? NOT_AVAILABLE : (num(level.recommended) as number).toFixed(1),
-                    formatCount(level.records),
-                  ])}
-                />
-              </>
-            ) : (
-              <>
-                <p className="print-empty">
-                  {NOT_AVAILABLE}. {trends.quarter_end.reason}
-                </p>
-                {trends.quarter_end.latest_available_label && (
-                  <p className="print-disclosure">
-                    The latest snapshot available is {trends.quarter_end.latest_available_label}, measured{" "}
-                    {date(trends.quarter_end.latest_available_measured_on)}. It is not shown as the quarter-end.
-                  </p>
-                )}
-              </>
-            )}
-          </Section>
-        </>
-      )}
+      {/* No trend or quarter-end position section: the report shows the quarter as one figure. */}
 
       <Section number={next()} title="Current SAP vs I07 Recommendation" subtitle="Average per recommendation generated this period, over those with both a current and a recommended value.">
         <Table
           headers={["Stock level", "Current (SAP), average", "Recommended, average", "Change", "Records"]}
           rows={[
-            ["Safety Stock", "Safety stock"],
             ["ROP", "Reorder point"],
             ["Max Stock", "Maximum stock"],
           ].flatMap(([metric, label]) => {
@@ -413,23 +352,22 @@ export function ManagementPrintView({ report, management, materials, materialsTo
               {`${formatCount(comparison.length)} of ${formatCount(comparisonTotal)} recommendations with a recommended value, newest first. Those with no recommended value are not listed.`}
             </p>
             <Table
-              headers={["Material", "Plant", ...(comparisonSs ? ["Safety stock: SAP → rec. (diff.)"] : []), "Reorder point: SAP → rec. (diff.)", "Max stock: SAP → rec. (diff.)", "Generated"]}
+              headers={["Material", "Plant", "Reorder point: SAP → rec.", "Max stock: SAP → rec.", "Value change", "Generated"]}
               rows={comparison.map((rec) => [
                 <span key="m">
                   {rec.material.description} <span className="print-mono">{rec.material.materialId}</span>
                 </span>,
                 rec.plantId,
-                ...((comparisonSs ? ["safetyStock", "rop", "maxStock"] : ["rop", "maxStock"]) as ("safetyStock" | "rop" | "maxStock")[]).map((key) => {
+                ...(["rop", "maxStock"] as const).map((key) => {
                   const current = stockFigure(rec, "current", key)
                   const recommended = stockFigure(rec, "recommended", key)
-                  const change = stockChange(current, recommended)
                   return (
                     <span key={key} className="print-mono">
                       {current === null ? "—" : formatCount(current)} &rarr; {recommended === null ? "—" : formatCount(recommended)}
-                      {change === null ? "" : ` (${change.delta >= 0 ? "+" : "−"}${formatCount(Math.abs(change.delta))})`}
                     </span>
                   )
                 }),
+                valueChangeText(rec),
                 rec.generatedAt,
               ])}
             />
@@ -447,7 +385,7 @@ export function ManagementPrintView({ report, management, materials, materialsTo
             <Table
               headers={["Month", "Forecast", "Actual", "Material-plants"]}
               rows={[
-                ...forecast.months.map((m) => [
+                ...(kind === "quarterly" ? [] : forecast.months).map((m) => [
                   formatIsoDateDMY(m.month).replace(/^\d+ /, ""),
                   num(m.forecast) === null ? NOT_AVAILABLE : formatCount(Math.round(num(m.forecast) as number)),
                   num(m.actual) === null ? NOT_AVAILABLE : formatCount(Math.round(num(m.actual) as number)),
@@ -476,7 +414,7 @@ export function ManagementPrintView({ report, management, materials, materialsTo
           {`${formatCount(materials.length)} of ${formatCount(materialsTotal)} recommendations generated in this period, newest first. This is a list, not the population the figures above are over: those cover all ${formatCount(materialsTotal)}.`}
         </p>
         <Table
-          headers={["Material", "Plant", "Crit.", "Demand pattern", ...(materialsSs ? ["Safety stock"] : []), "Reorder point", "Max stock", "Status", "Generated"]}
+          headers={["Material", "Plant", "Crit.", "Demand pattern", "Reorder point", "Max stock", "Value change", "Status", "Generated"]}
           rows={materials.map((rec) => [
             <span key="m">
               {rec.material.description} <span className="print-mono">{rec.material.materialId}</span>
@@ -484,19 +422,13 @@ export function ManagementPrintView({ report, management, materials, materialsTo
             rec.plantId,
             rec.criticality,
             rec.demandPattern,
-            ...(materialsSs
-              ? [
-                  <span key="s" className="print-mono">
-                    {stockFigureText(rec, "current")} &rarr; {stockFigureText(rec, "recommended")}
-                  </span>,
-                ]
-              : []),
             <span key="r" className="print-mono">
               {formatCount(rec.current.rop)} &rarr; {formatCount(rec.recommended.rop)}
             </span>,
             <span key="x" className="print-mono">
               {formatCount(rec.current.maxStock)} &rarr; {formatCount(rec.recommended.maxStock)}
             </span>,
+            valueChangeText(rec),
             rec.status,
             rec.generatedAt,
           ])}

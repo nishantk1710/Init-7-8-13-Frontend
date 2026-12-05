@@ -98,6 +98,9 @@ export const KPI_ORDER = [
   "working_capital_stock",
   "working_capital_oar",
   "working_capital_potential",
+  // Stock item to OAR: what SAP has adopted, and what it would be if every eligible one were adopted.
+  "working_capital_stock_to_oar",
+  "working_capital_stock_to_oar_potential",
   "oar_recommendations",
   "min_max_conversion",
   "pending_approval", // carried only by reports saved before the card became Approved
@@ -111,9 +114,18 @@ export function orderedKpis(cards: ApiKpiCard[]): ApiKpiCard[] {
   })
 }
 
-/** The working capital card and its stock-item / OAR split: all money, all signed (+ frees cash, − ties it up). */
+const WORKING_CAPITAL_KEYS = new Set([
+  "working_capital_impact",
+  "working_capital_stock",
+  "working_capital_oar",
+  "working_capital_potential",
+  "working_capital_stock_to_oar",
+  "working_capital_stock_to_oar_potential",
+])
+
+/** The working capital cards (stock items, OAR, Stock item to OAR, and the if-all-adopted ones): all money, all signed. */
 export function isWorkingCapitalKey(key: string): boolean {
-  return key === "working_capital_impact" || key === "working_capital_stock" || key === "working_capital_oar" || key === "working_capital_potential"
+  return WORKING_CAPITAL_KEYS.has(key)
 }
 
 /** What a card shows as its big value: the number with its unit, or why it has none. */
@@ -144,6 +156,11 @@ const CARD_WORDING: Record<string, { title?: string; caption: string }> = {
   working_capital_stock: { caption: "Adopted stock items: cash freed (−) or tied up (+)" },
   working_capital_oar: { caption: "Adopted OAR: cash freed (−) or tied up (+)" },
   working_capital_potential: { title: "Working capital if all eligible OAR adopted", caption: "If every eligible OAR material were adopted" },
+  working_capital_stock_to_oar: { title: "Working capital impact: Stock item to OAR", caption: "Adopted Stock item to OAR: cash freed (−)" },
+  working_capital_stock_to_oar_potential: {
+    title: "Working capital if all eligible Stock item to OAR adopted",
+    caption: "If every eligible stock item were converted to OAR",
+  },
   oar_recommendations: { caption: "Eligible OAR materials in this period" },
   min_max_conversion: { caption: "OAR materials moved to Min-Max in SAP" },
   approved: { caption: "Approved, but not yet changed in SAP" },
@@ -167,6 +184,8 @@ const PAGE_DENOMINATOR: Record<string, string> = {
   working_capital_stock: "stock items included",
   working_capital_oar: "OAR materials included",
   working_capital_potential: "eligible OAR materials included",
+  working_capital_stock_to_oar: "stock items converted to OAR included",
+  working_capital_stock_to_oar_potential: "eligible stock items included",
   approved: "recommendations with a change for SAP",
 }
 

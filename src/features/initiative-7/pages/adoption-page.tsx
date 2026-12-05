@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/shared/page-header"
+import { AdoptionStatusCards } from "@/features/initiative-7/components/adoption-status-cards"
 import { AdoptionTrackingWorkspace } from "@/features/initiative-7/components/adoption-tracking-workspace"
 
 export function InventoryAdoptionPage() {
@@ -9,6 +10,7 @@ export function InventoryAdoptionPage() {
           title="Adoption Tracking"
           description="Whether the recommended values were actually changed in SAP"
         />
+        <AdoptionStatusCards />
         <AdoptionTrackingWorkspace />
       </div>
     </div>

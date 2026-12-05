@@ -135,6 +135,7 @@ export function AdoptionRateCard({
     { status: "Partially adopted", count: shown.partiallyAdoptedCount, color: "var(--chart-4)" },
     { status: "Not adopted", count: shown.notAdoptedCount, color: "var(--destructive)" },
     { status: "Pending", count: shown.unknownCount, color: "var(--muted-foreground)" },
+    { status: "Not reviewed", count: shown.notReviewedCount ?? 0, color: "var(--chart-1)" },
   ]
   // A real but zero count renders as a zero-width bar -- invisible, and
   // indistinguishable from the color simply being wrong. displayCount gives
@@ -196,7 +197,8 @@ export function AdoptionRateCard({
         ))}
       </div>
       <p className="text-center text-[11px] text-muted-foreground">
-        {emptyReason ?? `${shown.totalEvaluated} recommendation(s) tracked. Pending means SAP has recorded no change yet.`}
+        {emptyReason ??
+          `${shown.totalEvaluated} recommendation(s) tracked. Pending: approved by every role and waiting on SAP. Not reviewed: nobody has reviewed it yet.`}
       </p>
     </div>
   )

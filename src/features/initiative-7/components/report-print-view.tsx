@@ -379,22 +379,8 @@ export function ReportPrintView({
         </div>
       </Section>
 
-      {/* --- 7. Safety stock -------------------------------------------- */}
-      <Section number={7} title="Safety Stock">
-        <div className="print-rows">
-          <PopulationRow label="Current" pop={report.safety_stock.current} />
-          <PopulationRow label="Recommended" pop={report.safety_stock.recommended} />
-          <Row label="Both available" value={formatCount(report.safety_stock.both_available_count)} />
-          <Row label="Mean delta" value={decimal(report.safety_stock.mean_delta)} />
-          <Row
-            label="Service level policy"
-            value={<AvailabilityValue status={report.safety_stock.service_level_status} value={null} size="sm" />}
-          />
-        </div>
-      </Section>
-
-      {/* --- 8. Reorder point ------------------------------------------- */}
-      <Section number={8} title="Reorder Point" subtitle={report.reorder_point.current_sap_value_reused_note}>
+      {/* --- 7. Reorder point ------------------------------------------- */}
+      <Section number={7} title="Reorder Point" subtitle={report.reorder_point.current_sap_value_reused_note}>
         <div className="print-rows">
           <PopulationRow label="Current" pop={report.reorder_point.current} />
           <PopulationRow label="Recommended" pop={report.reorder_point.recommended} />
@@ -403,8 +389,8 @@ export function ReportPrintView({
         </div>
       </Section>
 
-      {/* --- 9. Max stock ----------------------------------------------- */}
-      <Section number={9} title="Max Stock" subtitle={report.max_stock.current_sap_value_reused_note}>
+      {/* --- 8. Max stock ----------------------------------------------- */}
+      <Section number={8} title="Max Stock" subtitle={report.max_stock.current_sap_value_reused_note}>
         <div className="print-rows">
           <PopulationRow label="Current" pop={report.max_stock.current} />
           <PopulationRow label="Recommended" pop={report.max_stock.recommended} />
@@ -426,9 +412,9 @@ export function ReportPrintView({
         </div>
       </Section>
 
-      {/* --- 10. Material criticality ----------------------------------- */}
+      {/* --- 9. Material criticality ----------------------------------- */}
       <Section
-        number={10}
+        number={9}
         title="Material Criticality"
         subtitle={
           report.material_criticality.populated_percentage !== null
@@ -448,8 +434,8 @@ export function ReportPrintView({
         </div>
       </Section>
 
-      {/* --- 11. OAR ---------------------------------------------------- */}
-      <Section number={11} title="OAR / Min-Max">
+      {/* --- 10. OAR ---------------------------------------------------- */}
+      <Section number={10} title="OAR / Min-Max">
         <div className="print-rows">
           <Row label="OAR" value={formatCount(report.oar.is_oar_true_count)} />
           <Row label="Not OAR" value={formatCount(report.oar.is_oar_false_count)} />
@@ -465,9 +451,9 @@ export function ReportPrintView({
         />
       </Section>
 
-      {/* --- 12. Recommendations ---------------------------------------- */}
+      {/* --- 11. Recommendations ---------------------------------------- */}
       <Section
-        number={12}
+        number={11}
         title="Recommendations"
         subtitle={`${formatCount(report.recommendations.total)} recommendations in this quarter's report.`}
       >
@@ -537,8 +523,8 @@ export function ReportPrintView({
         </section>
       )}
 
-      {/* --- 13. Approval ----------------------------------------------- */}
-      <Section number={13} title="Approval">
+      {/* --- 12. Approval ----------------------------------------------- */}
+      <Section number={12} title="Approval">
         <div className="print-rows">
           <Row label="Ledger entries" value={formatCount(report.approval.ledger_entry_count)} />
           <Row
@@ -551,9 +537,9 @@ export function ReportPrintView({
         </div>
       </Section>
 
-      {/* --- 14. Baseline comparison ------------------------------------ */}
+      {/* --- 13. Baseline comparison ------------------------------------ */}
       <Section
-        number={14}
+        number={13}
         title="Current / I11 Baseline vs I07 Recommendation"
         subtitle={`Baseline lead-time source: ${report.baseline_comparison.baseline_lead_time_source}. I07 lead-time source: ${
           report.baseline_comparison.i07_lead_time_source ?? NONE
@@ -561,7 +547,7 @@ export function ReportPrintView({
       >
         <Table
           headers={["Metric", "Baseline", "I07", "Delta", "Delta %", "Both available", "Availability"]}
-          rows={report.baseline_comparison.rows.map((r) => [
+          rows={report.baseline_comparison.rows.filter((r) => r.metric !== "Safety Stock").map((r) => [
             r.metric,
             decimal(r.baseline_value),
             decimal(r.recommendation_value),
@@ -573,9 +559,9 @@ export function ReportPrintView({
         />
       </Section>
 
-      {/* --- 15. SAP adoption ------------------------------------------- */}
+      {/* --- 14. SAP adoption ------------------------------------------- */}
       <Section
-        number={15}
+        number={14}
         title="SAP Adoption"
         subtitle="Whether approved recommendations were applied in SAP."
       >
@@ -592,8 +578,8 @@ export function ReportPrintView({
         </p>
       </Section>
 
-      {/* --- 16. Limitations -------------------------------------------- */}
-      <Section number={16} title="Limitations &amp; Dependencies">
+      {/* --- 15. Limitations -------------------------------------------- */}
+      <Section number={15} title="Limitations &amp; Dependencies">
         {report.limitations.items.length === 0 ? (
           <p className="print-empty">No limitations recorded.</p>
         ) : (
@@ -605,10 +591,10 @@ export function ReportPrintView({
         )}
       </Section>
 
-      {/* --- 17. Source activity (report version 1.1 and later) ----------- */}
+      {/* --- 16. Source activity (report version 1.1 and later) ----------- */}
       {report.source_activity && (
         <Section
-          number={17}
+          number={16}
           title="Source Activity"
           subtitle={`Consumption recorded in each month of ${meta.quarter}, from the staged SAP data. A dash means the month is not in the data; it is not zero.`}
         >

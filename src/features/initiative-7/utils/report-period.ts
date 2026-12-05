@@ -44,3 +44,32 @@ export function reportNoun(kind: ReportKind): { singular: "month" | "quarter"; e
     ? { singular: "month", endPosition: "Month-end position", total: "Month total" }
     : { singular: "quarter", endPosition: "Quarter-end position", total: "Quarter total" }
 }
+
+/**
+ * The report quarter a day falls in, on the I07 PIPELINE CYCLE (the backend's `reporting/period.py`), not the calendar:
+ * each quarter runs from one quarterly run date to the day before the next, starting in December.
+ *
+ *   Q1 <Y> = 1 Dec <Y-1> - end Feb <Y>, Q2 = 1 Mar - 31 May, Q3 = 1 Jun - 31 Aug, Q4 = 1 Sep - 30 Nov
+ *
+ * so 5 Dec 2026 is in Q1 2027 (the run of 1 December 2026).
+ */
+export function quarterOf(day: Date): { quarter: number; year: number } {
+  const month = day.getMonth() + 1
+  if (month === 12) return { quarter: 1, year: day.getFullYear() + 1 }
+  return { quarter: Math.floor(month / 3) + 1, year: day.getFullYear() }
+}
+
+/** The quarter `day` falls in and the ones before it, newest first: ["Q1 2027", "Q4 2026", ...]. */
+export function recentQuarters(day: Date, count: number): string[] {
+  let { quarter, year } = quarterOf(day)
+  const out: string[] = []
+  for (let i = 0; i < count; i++) {
+    out.push(`Q${quarter} ${year}`)
+    quarter -= 1
+    if (quarter < 1) {
+      quarter = 4
+      year -= 1
+    }
+  }
+  return out
+}

@@ -23,6 +23,7 @@ const NEUTRAL = {
 // Written out in full so Tailwind can see every class.
 const CHIP: Record<InfoTone, string> = {
   info: "bg-primary/15 text-primary",
+  action: "bg-action/15 text-action",
   success: "bg-success/15 text-success",
   warning: "bg-warning/15 text-warning",
   danger: "bg-destructive/15 text-destructive",

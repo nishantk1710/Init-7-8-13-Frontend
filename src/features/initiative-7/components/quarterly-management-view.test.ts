@@ -197,7 +197,8 @@ describe("a monthly report", () => {
     for (const subtitle of ["Materials at risk each month", "Stock above the recommended maximum", "Cash freed (+) or tied up (−)"]) {
       expect(html).not.toContain(subtitle)
     }
-    expect(render(management({ trends }))).toContain("Materials at risk each month") // a quarterly report still does
+    // Nor does a quarterly report: the pipeline runs once a quarter, so the quarter is one figure.
+    expect(render(management({ trends }))).not.toContain("Materials at risk each month")
   })
 })
 
@@ -241,11 +242,9 @@ describe("the period's recommendations table", () => {
       expect(viewSource).toContain(`rec.recommended.${field}`)
       expect(viewSource).not.toContain(`rec.current.${field}`)
     }
-    // Safety stock goes through stockFigure, so a recommendation with none is a dash, never a 0, and its column is left out
-    // when no listed row has one.
-    expect(viewSource).toContain('stockFigure(rec, "recommended", "safetyStock")')
-    expect(viewSource).not.toContain("rec.current.safetyStock")
-    expect(viewSource).toContain("anyRecommendedSafetyStock(")
+    // The report never shows a recommended safety stock: no column for it, whatever the rows carry.
+    expect(viewSource).not.toContain("safetyStock")
+    expect(viewSource).not.toContain("anyRecommendedSafetyStock(")
   })
 })
 
@@ -294,7 +293,7 @@ describe("the Overview's charts", () => {
 })
 
 describe("the stock level table and the coverage", () => {
-  it("lists a row per eligible OAR material: the suggested safety stock, reorder point and maximum stock, with what SAP holds", () => {
+  it("lists a row per eligible OAR material: the suggested reorder point and maximum stock (no safety stock), with what SAP holds", () => {
     const html = render(management())
     expect(html).toContain("Current vs recommended in")
     expect(html).toContain("Search a material")
@@ -302,7 +301,8 @@ describe("the stock level table and the coverage", () => {
     expect(html).not.toContain("Current (SAP), average")
     expect(html).not.toContain("Recommended, average")
     for (const heading of ["Material", "Plant"]) expect(viewSource).toContain(`>${heading}</TableHead>`)
-    for (const level of ["Safety stock", "Reorder point", "Maximum stock"]) expect(viewSource).toContain(`label: "${level}"`)
+    for (const level of ["Reorder point", "Maximum stock"]) expect(viewSource).toContain(`label: "${level}"`)
+    expect(viewSource).not.toContain('label: "Safety stock"')
     expect(viewSource).toContain("SAP now")
     expect(viewSource).toContain("See other recommendations") // the way to the other materials
     expect(viewSource).toContain("search: query || undefined") // the search goes to the backend, over every material
@@ -386,13 +386,13 @@ describe("trends and the quarter-end position in the page", () => {
     notes: [],
   }
 
-  it("draws the monthly trends and the quarter-end card when the report has them", () => {
+  it("draws no quarter-end card and no month-by-month trend: the quarter is one figure", () => {
     const html = render(management({ trends }))
-    for (const subtitle of ["Materials at risk each month", "Stock above the recommended maximum", "Cash freed (+) or tied up (−)"]) {
-      expect(html).toContain(subtitle) // the three monthly trend cards
+    for (const subtitle of ["Materials at risk each month", "Cash freed (+) or tied up (−)"]) {
+      expect(html).not.toContain(subtitle)
     }
-    expect(html).toContain("Quarter-end position")
-    expect(html).toContain("No snapshot was captured for Dec 2026.")
+    expect(html).not.toContain("Quarter-end position")
+    expect(html).toContain("Activity in the quarter")
   })
 
   it("leaves them out for a report made before snapshots, rather than showing empty cards", () => {

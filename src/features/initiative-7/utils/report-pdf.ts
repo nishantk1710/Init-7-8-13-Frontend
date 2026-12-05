@@ -11,20 +11,16 @@
 import type { jsPDF } from "jspdf"
 
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
-import { formatCount, formatIsoDateDMY } from "@/lib/utils"
+import { formatCount, formatIsoDateDMY, formatMoney } from "@/lib/utils"
 import type { ApiKpiCard, ApiQuarterlyReport, ApiQuarterManagement } from "@/features/initiative-7/types/api"
 import type { Recommendation, StockParameters } from "@/features/initiative-7/types/inventory"
 import {
   activityCell,
   adoptionSummaryOf,
-  hasPoints,
-  seriesGaps,
-  trendPoints,
   cardCaption,
   isWorkingCapitalKey,
   kpiValueText,
   moneyExact,
-  monthBasisLabel,
   num,
   orderedKpis,
   pageCardTitle,
@@ -33,7 +29,7 @@ import {
 } from "@/features/initiative-7/utils/quarterly-management"
 import { CARD_FORMULA, approvalStageRows, coverageItemsOf } from "@/features/initiative-7/utils/quarterly-sections"
 import { reportKindOf, reportNoun } from "@/features/initiative-7/utils/report-period"
-import { anyRecommendedSafetyStock } from "@/features/initiative-7/utils/safety-stock-display"
+import { valueChangeView } from "@/features/initiative-7/utils/value-change"
 import { stockFigure } from "@/features/initiative-7/utils/stock-figure"
 
 type RGB = [number, number, number]
@@ -293,43 +289,6 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
     right?.(margin + w + 4, y, w)
     y += height + 4
   }
-  /** Three charts side by side. */
-  const triple = (height: number, draw: ((x: number, top: number, w: number) => void)[]) => {
-    ensure(height + 3)
-    const w = (W - 8) / 3
-    draw.forEach((chart, i) => chart(margin + i * (w + 4), y, w))
-    y += height + 4
-  }
-  /** A line over the months: a point and its value for each month with a figure, the line broken (never joined across) where a month has
-   * none -- the way the page draws its monthly trends. */
-  const lineChart = (x: number, top: number, w: number, h: number, categories: string[], values: (number | null)[], color: RGB, format: (n: number) => string) => {
-    const present = values.filter((v): v is number => v !== null)
-    if (present.length === 0) {
-      unavailable(x, top, w, h, "No month has a measured value yet.")
-      return
-    }
-    const min = Math.min(...present, 0)
-    const max = Math.max(...present, 0)
-    const span = max - min || 1
-    const plotTop = top + 7
-    const plotBottom = top + h - 8
-    const px = (i: number) => x + 8 + ((w - 16) * (categories.length === 1 ? 0.5 : i / (categories.length - 1)))
-    const py = (v: number) => plotBottom - ((v - min) / span) * (plotBottom - plotTop)
-    pdf.setDrawColor(c.border[0], c.border[1], c.border[2]).setLineWidth(0.15)
-    for (let i = 0; i <= 3; i++) pdf.line(x + 2, plotBottom - ((plotBottom - plotTop) * i) / 3, x + w - 2, plotBottom - ((plotBottom - plotTop) * i) / 3)
-    pdf.setDrawColor(color[0], color[1], color[2]).setLineWidth(0.6)
-    values.forEach((value, i) => {
-      const next = values[i + 1]
-      if (value !== null && next !== null && next !== undefined) pdf.line(px(i), py(value), px(i + 1), py(next))
-    })
-    values.forEach((value, i) => {
-      if (value === null) return
-      pdf.setFillColor(color[0], color[1], color[2]).circle(px(i), py(value), 0.9, "F")
-      const label = format(value)
-      text(label, Math.min(Math.max(px(i) - pdf.getTextWidth(safe(label)) / 2, x + 2), x + w - 2 - pdf.getTextWidth(safe(label))), py(value) - 2, 6.5, c.ink)
-    })
-    categories.forEach((category, i) => text(category, px(i) - pdf.getTextWidth(safe(category)) / 2, plotBottom + 4, 6.5, c.muted))
-  }
 
   // --- Title ------------------------------------------------------------------------------------------------------
   text("Initiative 07 — Predictive Inventory & Safety Stock", margin, y + 3, 8, c.muted)
@@ -378,38 +337,48 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   })
 
   // --- The two material tables --------------------------------------------------------------------------------------
-  // The Safety stock pair of columns only for a list where some recommendation carries one: otherwise it is all dashes.
-  const levelsFor = (recs: Recommendation[]): { key: keyof StockParameters; label: string }[] => [
-    ...(anyRecommendedSafetyStock(recs) ? [{ key: "safetyStock" as const, label: "Safety stock" }] : []),
+  // The report never shows a recommended safety stock (business decision, Dec 2026): only reorder point and max stock.
+  const levelsFor = (): { key: keyof StockParameters; label: string }[] => [
     { key: "rop", label: "Reorder point" },
     { key: "maxStock", label: "Maximum stock" },
   ]
   const figure = (rec: Recommendation, side: "current" | "recommended", key: keyof StockParameters) => dash(stockFigure(rec, side, key))
+  /** The Recommendations page's Value change, in words (the PDF font has no arrows): released or tied up, never a bare 0. */
+  const valueChange = (rec: Recommendation) => {
+    const view = valueChangeView(rec)
+    if (view.kind === "not-computed") return "not yet computed"
+    if (view.kind === "not-available") return NOT_AVAILABLE
+    const amount = formatMoney(view.amount, rec.workingCapitalCurrency ?? rec.currency)
+    return view.kind === "released" ? `${amount} released` : view.kind === "tied-up" ? `${amount} tied up` : "no change"
+  }
   const materialRows = (recs: Recommendation[]) => {
-    const levels = levelsFor(recs)
+    const levels = levelsFor()
     return recs.map((rec) => [
       `${rec.material.description}\n${rec.material.materialCode}`,
       rec.plantId,
       ...levels.flatMap((level) => [figure(rec, "current", level.key), figure(rec, "recommended", level.key)]),
+      valueChange(rec),
     ])
   }
-  const materialHead = (recs: Recommendation[]) => [
+  const materialHead = () => [
     "Material",
     "Plant",
-    ...levelsFor(recs).flatMap((level) => [`${level.label}: SAP now`, `${level.label}: suggested`]),
+    ...levelsFor().flatMap((level) => [`${level.label}: SAP now`, `${level.label}: suggested`]),
+    "Value change",
   ]
-  const materialStylesFor = (recs: Recommendation[]) => {
-    const styles: Record<number, { cellWidth?: number; halign?: string; fontStyle?: string }> = { 0: { cellWidth: 52 } }
-    levelsFor(recs).forEach((_, i) => {
+  const materialStylesFor = () => {
+    const styles: Record<number, { cellWidth?: number; halign?: string; fontStyle?: string }> = { 0: { cellWidth: 44 } }
+    levelsFor().forEach((_, i) => {
       styles[2 + i * 2] = { halign: "right" }
       styles[3 + i * 2] = { halign: "right", fontStyle: "bold" }
     })
+    styles[2 + levelsFor().length * 2] = { halign: "right" }
     return styles
   }
 
   heading(`Current vs recommended in ${periodName}`, "These are the eligible OAR materials only (OAR materials that can move to Min-Max ordering), newest first.")
   if (input.eligibleOar.length > 0) {
-    table(materialHead(input.eligibleOar), materialRows(input.eligibleOar), { columnStyles: materialStylesFor(input.eligibleOar), fontSize: 7.5 })
+    table(materialHead(), materialRows(input.eligibleOar), { columnStyles: materialStylesFor(), fontSize: 7 })
     paragraph(
       `${formatCount(input.eligibleOar.length)} of ${formatCount(input.eligibleOarTotal)} eligible OAR materials. “SAP now” is the value SAP held when each recommendation was generated. ` +
         "Stock items and other materials are on the Recommendations page.",
@@ -420,7 +389,7 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
 
   heading(`Adopted recommendations in ${periodName}`, "Only adopted recommendations are listed: those SAP now holds. The numbers above cover all recommendations, not only these.")
   if (input.adopted.length > 0) {
-    table(materialHead(input.adopted), materialRows(input.adopted), { columnStyles: materialStylesFor(input.adopted), fontSize: 7.5 })
+    table(materialHead(), materialRows(input.adopted), { columnStyles: materialStylesFor(), fontSize: 7 })
     paragraph(`${formatCount(input.adopted.length)} of ${formatCount(input.adoptedTotal)} adopted recommendations, newest first.`)
   } else {
     paragraph("No recommendation generated in this period has been adopted in SAP yet.")
@@ -545,12 +514,15 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   )
 
   // --- Activity by month --------------------------------------------------------------------------------------------
-  heading("Activity by month", `What happened each month, counted in the month it happened. The months add up to the ${noun.singular} total.`)
+  // A quarterly report is one figure for the quarter: the pipeline runs once a quarter, so no month columns.
+  const byMonth = kind !== "quarterly"
+  if (byMonth) heading("Activity by month", `What happened each month, counted in the month it happened. The months add up to the ${noun.singular} total.`)
+  else heading("Activity in the quarter", "What happened in the quarter, as one total.")
   table(
-    ["Metric", ...management.monthly_activity.months.map((m) => m.label), noun.total],
+    ["Metric", ...(byMonth ? management.monthly_activity.months.map((m) => m.label) : []), noun.total],
     management.monthly_activity.rows.map((row) => [
       `${row.label} (${row.unit})`,
-      ...row.months.map((value) => (num(value) === null ? NOT_AVAILABLE : activityCell(value))),
+      ...(byMonth ? row.months : []).map((value) => (num(value) === null ? NOT_AVAILABLE : activityCell(value))),
       num(row.quarter_total) === null ? NOT_AVAILABLE : activityCell(row.quarter_total),
     ]),
     { columnStyles: { 0: { cellWidth: 56 } } },
@@ -558,72 +530,19 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   paragraph("Not available means the month has not started, the data does not cover it, or it is not tracked by month. It is not a count of zero.")
   for (const row of management.monthly_activity.rows.filter((r) => r.note)) paragraph(`${row.label}. ${row.note}`)
 
-  // --- Monthly trends and the quarter-end position (the quarterly report) --------------------------------------------------
-  const trends = management.trends
-  if (kind === "quarterly" && trends) {
-    heading("Monthly Trends", "What was measured at the time, from saved monthly snapshots. A month with no snapshot is not available, not zero.")
-    const points = trendPoints(trends)
-    const currency = trends.months.find((m) => m.currency)?.currency ?? null
-    const labels = points.map((p) => p.label)
-    const trendCharts: { key: "stockout" | "excessOpportunity" | "workingCapital"; title: string; subtitle: string; color: RGB; money: boolean }[] = [
-      { key: "stockout", title: "At stockout risk", subtitle: "Materials at risk each month", color: c.danger, money: false },
-      { key: "excessOpportunity", title: "Excess inventory opportunity", subtitle: "Stock above the recommended maximum", color: c.s1, money: true },
-      { key: "workingCapital", title: "Working capital impact", subtitle: "Cash freed (+) or tied up (-)", color: c.s3, money: true },
-    ]
-    triple(
-      52,
-      trendCharts.map((series) => (x, top, w) => {
-        frame(x, top, w, 52, series.title, series.subtitle)
-        const drawable = hasPoints(points, series.key)
-        const show = (value: number) => (series.money ? moneyExact(value, currency, series.key === "workingCapital") : formatCount(Math.round(value)))
-        if (!drawable) return unavailable(x, top + 8, w, 44, "No month has a measured value yet.")
-        lineChart(x, top + 11, w, 41, labels, points.map((p) => p[series.key]), series.color, show)
-        const gaps = seriesGaps(points, series.key)
-        if (gaps.length > 0) text(`No figure for ${gaps.join(", ")}.`, x + 3, top + 50.5, 6, c.muted, "italic")
-      }),
-    )
-    table(
-      ["Month", "Snapshot", "Measured", "At stockout risk", "Excess opportunity", "Working capital (estimate)", "Change from last month"],
-      trends.months.map((m) => [
-        m.label,
-        monthBasisLabel(m),
-        date(m.measured_on),
-        m.stockout_at_risk === null ? NOT_AVAILABLE : `${formatCount(m.stockout_at_risk)}${m.stockout_evaluated !== null ? ` of ${formatCount(m.stockout_evaluated)}` : ""}`,
-        m.state === "MISSING" ? NOT_AVAILABLE : moneyExact(num(m.excess_opportunity), m.currency),
-        m.state === "MISSING" ? NOT_AVAILABLE : moneyExact(num(m.net_rop_value_impact), m.currency, true),
-        num(m.net_rop_change_from_previous) === null ? NOT_AVAILABLE : moneyExact(num(m.net_rop_change_from_previous), m.currency, true),
-      ]),
-      { fontSize: 7.5 },
-    )
-    for (const note of [...trends.months.filter((m) => m.note).map((m) => `${m.label}: ${m.note}`), ...trends.notes]) paragraph(note)
-    paragraph("Counts are positions on a date: each month shows its own, and they are never added into a quarter total.")
-
-    const end = trends.quarter_end
-    heading("Quarter-end position", end.status === "AVAILABLE" && end.measured_on ? `The saved ${end.label} month-end snapshot, measured ${date(end.measured_on)}.` : "The last month's saved snapshot, shown only when it is valid for the end of the quarter.")
-    if (end.status === "AVAILABLE") {
-      table(
-        ["Stock level", "Current (SAP), mean", "Recommended, mean", "Records"],
-        end.stock_levels.map((level) => [
-          level.label,
-          num(level.current) === null ? NOT_AVAILABLE : (num(level.current) as number).toFixed(1),
-          num(level.recommended) === null ? NOT_AVAILABLE : (num(level.recommended) as number).toFixed(1),
-          formatCount(level.records),
-        ]),
-        { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } } },
-      )
-      paragraph("Means over the recommendations in force on the last day of the month, counting only those with both a current and a recommended value, so Records says how many each is over.")
-    } else {
-      paragraph(`${NOT_AVAILABLE}. ${end.reason ?? ""}`, false)
-      if (end.latest_available_label && end.latest_available_measured_on) {
-        paragraph(`The latest snapshot available is ${end.latest_available_label}, measured ${date(end.latest_available_measured_on)}. It is not shown as the quarter-end.`)
-      }
-    }
-  }
+  // No trend or quarter-end position section: the report shows the quarter as one figure.
 
   // --- Forecast ------------------------------------------------------------------------------------------------------
   const forecast = management.forecast_actual
   heading("Forecast vs actual demand", "The champion model's one-month-ahead forecast against what was actually used in the same month.")
-  if (forecast.status === "AVAILABLE" && forecast.months.length > 0) {
+  if (forecast.status === "AVAILABLE" && forecast.months.length > 0 && !byMonth) {
+    // The quarter as one total, not month by month.
+    table(
+      ["Period", "Forecast", "Actual"],
+      [[meta.quarter, num(forecast.forecast_total) === null ? NOT_AVAILABLE : formatCount(Math.round(num(forecast.forecast_total) as number)), num(forecast.actual_total) === null ? NOT_AVAILABLE : formatCount(Math.round(num(forecast.actual_total) as number))]],
+      { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } } },
+    )
+  } else if (forecast.status === "AVAILABLE" && forecast.months.length > 0) {
     table(
       ["Month", "Forecast", "Actual", "Materials"],
       forecast.months.map((m) => [m.month, num(m.forecast) === null ? NOT_AVAILABLE : formatCount(num(m.forecast) as number), num(m.actual) === null ? NOT_AVAILABLE : formatCount(num(m.actual) as number), formatCount(m.material_count)]),

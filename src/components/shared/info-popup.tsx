@@ -14,7 +14,7 @@ import {
 import { cn } from "@/lib/utils"
 
 /** The accent a popup is drawn in. The same four tones the KPI cards use, so a popup matches its card. */
-export type InfoTone = "info" | "success" | "warning" | "danger"
+export type InfoTone = "info" | "action" | "success" | "warning" | "danger"
 
 // Written out in full so Tailwind can see every class.
 export const INFO_TONE: Record<
@@ -27,6 +27,13 @@ export const INFO_TONE: Record<
     callout: "border-primary bg-primary/10",
     tick: "bg-primary",
     icon: "hover:bg-primary/15 hover:text-primary",
+  },
+  action: {
+    band: "border-action/60 bg-action/10",
+    heading: "text-action",
+    callout: "border-action bg-action/10",
+    tick: "bg-action",
+    icon: "hover:bg-action/15 hover:text-action",
   },
   success: {
     band: "border-success/60 bg-success/10",

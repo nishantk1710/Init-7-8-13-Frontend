@@ -270,8 +270,9 @@ describe("a monthly PDF", () => {
     const out = html(management())
     expect(out).toContain("1 of 7 recommendations with a recommended value")
     expect(out).toContain("Material A")
-    expect(out).toContain("— → 3") // SAP has no safety stock; 3 is recommended
-    expect(out).toContain("2 → 12 (+10)")
+    expect(out).toContain("2 → 12")
+    expect(out).not.toContain("(+10)") // no change column in the current vs recommended table
+    expect(out).not.toContain("Safety stock") // the report never shows a recommended safety stock
     expect(out).toContain("not a stock level of zero")
   })
 

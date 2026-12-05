@@ -1,31 +1,31 @@
-// Adoption Tracking (FR-9) -- was implemented end-to-end on the backend
-// (app/initiatives/i7/recommendations/adoption.py, exposed via
-// app/api/i7/adoption.py) but never surfaced in the UI: the frontend's own
-// mapStatus() collapsed ADOPTED/PARTIALLY_ADOPTED/NOT_ADOPTED into a single
-// "Implemented" label before any component could see the distinction. This
-// page shows the real, unreduced reconciliation result per recommendation.
+// Adoption Tracking (FR-9): one row per material-plant handed (or to be handed) to SAP, with the backend's
+// reconciliation result unreduced -- Adopted, Partially adopted, Not adopted, Pending (window still open) or Unknown.
 //
-// The backend's UNKNOWN (no SAP evidence) is the honest, expected result on the
-// current SAP extract: the staged raw_cdpos table has zero MATERIAL/MARC
-// change-document rows (see app/initiatives/i7/recommendations/
-// sap_change_documents.py's module docstring), so there is no SAP evidence to
-// reconcile against for any material-plant today. It is shown as "Pending"
-// while the tracking window (7 days from the SAP handover, set by the backend) is
-// open. After it, "Not adopted" is shown only when SAP's change history was complete
-// for the whole window and held no matching change; otherwise it stays "Unknown" --
-// absence of evidence is not evidence of non-adoption.
+// Adoption is decided by the backend from SAP's current values (the nightly copy of MARC) against the approved ones.
+// Partial adoption is DIRECTIONAL: SAP moved a value the way the recommendation asked (up for an increase, down for a
+// decrease) without reaching the approved value. There is no tolerance band, so no percentage is shown anywhere.
 //
-// Check type names the SAP fields checked (reorder point, safety stock, max
-// stock, MRP type); Detail has one line per field with the old and new value,
-// when it changed in SAP and how many days after the SAP handover. Both are written by
-// the backend so the page and the API can never word the same result twice.
+// Value change is the backend's unit price x (SAP before - value), the same rule and sign as the Recommendations
+// page: a down arrow releases working capital, an up arrow ties more up. The column shows it for what SAP holds now.
+// An expanded row sets the system recommendation (values and Value change) beside what SAP holds now, as two visibly
+// separate cards, so the proposed impact is never mistaken for the impact actually made in SAP.
 
 "use client"
 
-import { useMemo, useState } from "react"
-import { AlertTriangle, RefreshCw, RotateCcw, Search } from "lucide-react"
+import { Fragment, useMemo, useState, type ReactNode } from "react"
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Minus,
+  RefreshCw,
+  RotateCcw,
+} from "lucide-react"
 
 import { EmptyState } from "@/components/shared/empty-state"
+import { MaterialIdentity } from "@/components/shared/material-identity"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -47,10 +47,19 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useLiveAdoption } from "@/features/initiative-7/hooks/use-live-adoption"
-import type { AdoptionPageStatus } from "@/features/initiative-7/services/i7-api"
+import type {
+  AdoptionFieldLine,
+  AdoptionListRow,
+  AdoptionPageStatus,
+  AdoptionValueSet,
+} from "@/features/initiative-7/services/i7-api"
+import { fieldResult, valueChangeKind, type FieldResultTone } from "@/features/initiative-7/utils/adoption-values"
+import { sapPlantName } from "@/lib/shared-data/sap-plants"
+import { cn, formatIsoDateDMY, formatMoney, formatQuantity } from "@/lib/utils"
 
 const ALL = "all"
 const PAGE_SIZE = 25
+const COLUMN_COUNT = 6
 
 const STATUS_OPTIONS: AdoptionPageStatus[] = [
   "Adopted",
@@ -68,10 +77,232 @@ const STATUS_TONE: Record<AdoptionPageStatus, "default" | "success" | "warning" 
   Unknown: "default",
 }
 
+const RESULT_TONE: Record<FieldResultTone, string> = {
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-destructive",
+  default: "text-muted-foreground",
+}
+
+function quantity(value: number | null): string {
+  return value === null ? "—" : formatQuantity(value)
+}
+
+/** One Value change figure: an arrow for the direction and the absolute amount -- green when working capital is
+ * released, amber when more is tied up (the Recommendations page's colours). */
+export function ValueChangeFigure({ figure, currency }: { figure: number | null; currency: string | null }) {
+  const view = valueChangeKind(figure)
+  if (view.kind === "none") return <span className="text-muted-foreground">not available</span>
+  const Icon = view.kind === "released" ? ArrowDown : view.kind === "tied-up" ? ArrowUp : Minus
+  const tone =
+    view.kind === "released" ? "text-success" : view.kind === "tied-up" ? "text-warning" : "text-muted-foreground"
+  return (
+    <span className={cn("inline-flex items-center gap-1 font-medium whitespace-nowrap tabular-nums", tone)}>
+      <Icon className="size-3 shrink-0" aria-hidden />
+      {formatMoney(view.amount, currency)}
+      {view.kind !== "unchanged" && (
+        <span className="sr-only">{view.kind === "released" ? "released" : "tied up"}</span>
+      )}
+    </span>
+  )
+}
+
+/** The Value change column: what SAP holds now, ROP and Max separately. Before the hand-over SAP is not read. */
+function SapValueChangeCell({ row }: { row: AdoptionListRow }) {
+  const values = row.values
+  if (!values?.sapNow) return <span className="text-xs text-muted-foreground">Not in SAP yet</span>
+  return (
+    <div className="flex flex-col gap-0.5 text-xs">
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-muted-foreground">ROP</span>
+        <ValueChangeFigure figure={values.sapNow.ropValueChange} currency={values.currency} />
+      </span>
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-muted-foreground">Max</span>
+        <ValueChangeFigure figure={values.sapNow.maxStockValueChange} currency={values.currency} />
+      </span>
+    </div>
+  )
+}
+
+/** One side of the comparison: which values these are, then ROP and Max with their Value change. */
+function ValuesCard({
+  title,
+  subtitle,
+  badge,
+  tone,
+  before,
+  values,
+  valueHeading,
+  currency,
+  results,
+  note,
+}: {
+  title: string
+  subtitle: string
+  badge: string
+  tone: "recommended" | "sap"
+  before: AdoptionValueSet
+  values: AdoptionValueSet | null
+  valueHeading: string
+  currency: string | null
+  results?: Record<string, AdoptionFieldLine>
+  note?: ReactNode
+}) {
+  const lines = [
+    {
+      key: "reorder_point",
+      label: "Reorder point",
+      before: before.rop,
+      value: values?.rop ?? null,
+      change: values?.ropValueChange ?? null,
+    },
+    {
+      key: "maximum_stock",
+      label: "Max stock",
+      before: before.maxStock,
+      value: values?.maxStock ?? null,
+      change: values?.maxStockValueChange ?? null,
+    },
+  ]
+  return (
+    <section
+      className={cn(
+        "flex flex-col gap-2 rounded-lg border bg-card p-3",
+        tone === "recommended" ? "border-border" : "border-action/50",
+      )}
+    >
+      <header className="flex items-start justify-between gap-2">
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
+        </div>
+        <StatusBadge tone={tone === "recommended" ? "default" : "success"}>{badge}</StatusBadge>
+      </header>
+      {values === null ? (
+        note && <p className="text-sm text-muted-foreground">{note}</p>
+      ) : (
+        <>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted-foreground">
+                <th className="py-1 font-medium">Field</th>
+                <th className="py-1 text-right font-medium">SAP before</th>
+                <th className="py-1 text-right font-medium">{valueHeading}</th>
+                <th className="py-1 text-right font-medium">Value change</th>
+                {results && <th className="py-1 pl-3 font-medium">Result</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => {
+                const field = results?.[line.key]
+                const verdict = field ? fieldResult(field) : null
+                return (
+                  <tr key={line.key} className="border-t border-border/60">
+                    <td className="py-1.5 text-foreground">{line.label}</td>
+                    <td className="py-1.5 text-right text-muted-foreground tabular-nums">{quantity(line.before)}</td>
+                    <td className="py-1.5 text-right font-semibold text-foreground tabular-nums">
+                      {quantity(line.value)}
+                    </td>
+                    <td className="py-1.5 text-right">
+                      <ValueChangeFigure figure={line.change} currency={currency} />
+                    </td>
+                    {results && (
+                      <td
+                        className={cn(
+                          "py-1.5 pl-3 text-xs font-medium",
+                          verdict ? RESULT_TONE[verdict.tone] : "text-muted-foreground",
+                        )}
+                      >
+                        {verdict?.label ?? "—"}
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {note && <div className="text-xs text-muted-foreground">{note}</div>}
+        </>
+      )}
+    </section>
+  )
+}
+
+function Dated({ label, iso }: { label: string; iso: string | null }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-sm font-medium text-foreground">{iso ? formatIsoDateDMY(iso) : "Not yet"}</div>
+    </div>
+  )
+}
+
+/** The expanded row: the system recommendation and SAP's current values side by side, each with its Value change. */
+export function AdoptionRowDetail({ row }: { row: AdoptionListRow }) {
+  const values = row.values
+  const results = Object.fromEntries(row.fields.map((field) => [field.key, field]))
+  const mrp = results["mrp_type"]
+  return (
+    <div className="flex flex-col gap-3 bg-muted/20 p-4">
+      {values ? (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <ValuesCard
+            title="System recommendation"
+            subtitle="What the pipeline proposed, and its Value change if SAP took it."
+            badge="Recommended"
+            tone="recommended"
+            before={values.before}
+            values={values.systemRecommended}
+            valueHeading="Recommended"
+            currency={values.currency}
+            note={
+              values.adjusted ? (
+                <>
+                  An approver adjusted it before the hand-over to ROP {quantity(values.approved.rop)} · Max{" "}
+                  {quantity(values.approved.maxStock)}. Adoption is checked against those approved values.
+                </>
+              ) : undefined
+            }
+          />
+          <ValuesCard
+            title="Adopted in SAP now"
+            subtitle="What SAP holds now (nightly copy of MARC), and the Value change actually made."
+            badge="SAP actual"
+            tone="sap"
+            before={values.before}
+            values={values.sapNow}
+            valueHeading="SAP now"
+            currency={values.currency}
+            results={results}
+            note={
+              values.sapNow === null
+                ? "SAP is read once the final approval hands the recommendation over."
+                : mrp
+                  ? `MRP type: ${mrp.now ?? "not set"} in SAP (${mrp.expected ?? "—"} needed).`
+                  : undefined
+            }
+          />
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">No values to compare for this check.</p>
+      )}
+      <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-4">
+        <Dated label="Handed over to SAP" iso={row.approvedOn} />
+        <Dated label="Window closes" iso={row.windowEndsOn} />
+        <Dated label="Partial first detected" iso={row.firstPartialOn} />
+        <Dated label="Full adoption detected" iso={row.adoptedOn} />
+      </div>
+      {row.detail && <p className="text-xs whitespace-pre-line text-muted-foreground">{row.detail}</p>}
+    </div>
+  )
+}
+
 export function AdoptionTrackingWorkspace() {
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState<string>(ALL)
   const [query, setQuery] = useState("")
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const { items, total, loading, error, refetch } = useLiveAdoption({ page, pageSize: PAGE_SIZE })
 
@@ -80,7 +311,7 @@ export function AdoptionTrackingWorkspace() {
     return (items ?? []).filter((row) => {
       if (statusFilter !== ALL && row.pageStatus !== statusFilter) return false
       if (search) {
-        const haystack = `${row.materialId} ${row.plantId}`.toLowerCase()
+        const haystack = `${row.materialId} ${row.plantId} ${row.description ?? ""}`.toLowerCase()
         if (!haystack.includes(search)) return false
       }
       return true
@@ -114,12 +345,11 @@ export function AdoptionTrackingWorkspace() {
       {/* The same bold bordered, shadowed track as the other pages' filters. */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
         <div className="relative w-full sm:w-56">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Track a material..."
-            className="h-8 pl-7 text-sm"
+            className="h-8 text-sm"
           />
         </div>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? ALL)}>
@@ -159,31 +389,74 @@ export function AdoptionTrackingWorkspace() {
         key={statusFilter}
         className="rounded-xl border border-border bg-card animate-in fade-in slide-in-from-bottom-2 duration-300 [animation-fill-mode:backwards] motion-reduce:animate-none"
       >
-        <StickyScrollTable widths={[16, 10, 16, 18, 40]} minWidth={600} wrapCells>
+        <StickyScrollTable widths={[4, 24, 9, 18, 15, 18]} minWidth={760} wrapCells>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead>
+                <span className="sr-only">Expand</span>
+              </TableHead>
               <TableHead>Material</TableHead>
               <TableHead>Plant</TableHead>
-              <TableHead>Check type</TableHead>
+              <TableHead>Recommendation type</TableHead>
               <TableHead>Adoption status</TableHead>
-              <TableHead>Detail</TableHead>
+              <TableHead>
+                Value change
+                <span className="block text-[11px] font-normal text-muted-foreground">in SAP now</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((row) => (
-              <TableRow key={row.recommendationId}>
-                <TableCell className="font-medium text-foreground">{row.materialId}</TableCell>
-                <TableCell className="text-muted-foreground">{row.plantId}</TableCell>
-                <TableCell className="text-accent-foreground">{row.checkType}</TableCell>
-                <TableCell>
-                  <StatusBadge tone={STATUS_TONE[row.pageStatus]}>{row.pageStatus}</StatusBadge>
-                </TableCell>
-                <TableCell className="text-muted-foreground whitespace-pre-line">{row.detail}</TableCell>
-              </TableRow>
-            ))}
+            {visible.map((row) => {
+              const isExpanded = expandedId === row.recommendationId
+              return (
+                <Fragment key={row.recommendationId}>
+                  <TableRow
+                    className="cursor-pointer"
+                    onClick={() => setExpandedId(isExpanded ? null : row.recommendationId)}
+                    aria-expanded={isExpanded}
+                  >
+                    <TableCell>
+                      {isExpanded ? (
+                        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+                      ) : (
+                        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <MaterialIdentity
+                        material={{
+                          materialId: row.materialId,
+                          materialCode: row.materialId,
+                          description: row.description ?? row.materialId,
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{sapPlantName(row.plantId)}</TableCell>
+                    <TableCell>
+                      <StatusBadge tone="default" className="h-auto min-h-5 max-w-full py-0.5 leading-tight whitespace-normal">
+                        {row.recommendationType}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge tone={STATUS_TONE[row.pageStatus]}>{row.pageStatus}</StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      <SapValueChangeCell row={row} />
+                    </TableCell>
+                  </TableRow>
+                  {isExpanded && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={COLUMN_COUNT} className="p-0">
+                        <AdoptionRowDetail row={row} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              )
+            })}
             {visible.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={COLUMN_COUNT} className="py-8 text-center text-sm text-muted-foreground">
                   {total === 0
                     ? "No recommended values to track yet. A material appears here once a recommendation with values has been generated."
                     : "No adoption checks match this filter."}

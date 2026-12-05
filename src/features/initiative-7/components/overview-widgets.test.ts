@@ -60,6 +60,15 @@ describe("AdoptionRateCard", () => {
     expect(html).toContain("Pending")
     expect(html).not.toContain("Loading SAP adoption")
   })
+
+  it("shows Not reviewed as its own block, apart from Pending (approved and waiting on SAP)", () => {
+    const html = renderToStaticMarkup(
+      createElement(AdoptionRateCard, { ...base, summary: { ...summary, unknownCount: 3, notReviewedCount: 42 } }),
+    )
+    expect(html).toContain("Not reviewed")
+    expect(html).toContain("42")
+    expect(html).toContain("approved by every role and waiting on SAP")
+  })
 })
 
 describe("the Overview passes what is loading", () => {
