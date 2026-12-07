@@ -248,7 +248,7 @@ export function GenerateRecommendations() {
       <Button
         size="sm"
         // A solid action-blue button: the page's main action, set apart from the "Last rebuilt" badge beside it.
-        className="rounded-full bg-action px-4 text-sm font-semibold text-white shadow-md hover:bg-action/90 hover:text-white disabled:opacity-60"
+        className="rounded-md bg-action px-4 text-sm font-semibold text-white shadow-md hover:bg-action/90 hover:text-white disabled:opacity-60"
         onClick={() => setOpen(true)}
         disabled={loading || !allowed || running}
         title={
