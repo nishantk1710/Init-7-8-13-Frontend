@@ -28,7 +28,7 @@ export type ApiCriticalityMaterial = {
   stock?: string | null
   /** The material's base unit (MARA), e.g. "EA", "KG". */
   unit?: string | null
-  /** OAR / Non-OAR by I07's OAR rule (MARC DISMM in I07's MRP-type list); `null` if it cannot decide. */
+  /** OAR / Non-OAR by I07's OAR rule (the MRP type SAP holds at the plant); `null` if it cannot decide. */
   classification?: CriticalityClassification | null
 }
 
