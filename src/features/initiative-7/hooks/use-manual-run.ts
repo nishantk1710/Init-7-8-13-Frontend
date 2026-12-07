@@ -18,10 +18,12 @@ import {
 export const POLL_MS = 10_000
 const SHOW_FINISHED_FOR_MS = 24 * 60 * 60 * 1000
 
-/** Whether a finished request is recent enough to show. Active ones always show. */
+/** Whether to show the status pill. Active requests always show; a failed one shows for a day. A succeeded one never
+ * does -- "Last rebuilt" beside the button already says when the recommendations were last generated. */
 export function worthShowing(status: ManualRunStatus | null, now: number = Date.now()): boolean {
   if (!status) return false
   if (isActive(status)) return true
+  if (status.state === "succeeded") return false
   if (!status.finishedAt) return false
   return now - new Date(status.finishedAt).getTime() < SHOW_FINISHED_FOR_MS
 }
