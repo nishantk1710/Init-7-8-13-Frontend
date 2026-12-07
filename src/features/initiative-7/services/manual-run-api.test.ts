@@ -133,12 +133,14 @@ describe("mapStatus", () => {
 })
 
 describe("worthShowing", () => {
-  it("shows a running request, and a finished one only for a day", () => {
-    const finished = { ...mapStatus(chain({ state: "succeeded" }))!, finishedAt: "2026-12-16T12:00:00Z" }
+  it("shows a running request, a failed one only for a day, and never a succeeded one", () => {
+    const failed = { ...mapStatus(chain({ state: "failed" }))!, finishedAt: "2026-12-16T12:00:00Z" }
+    const succeeded = { ...mapStatus(chain({ state: "succeeded" }))!, finishedAt: "2026-12-16T12:00:00Z" }
     const at = new Date("2026-12-16T12:00:00Z").getTime()
     expect(worthShowing(mapStatus(chain()))).toBe(true)
-    expect(worthShowing(finished, at + 60 * 60 * 1000)).toBe(true)
-    expect(worthShowing(finished, at + 25 * 60 * 60 * 1000)).toBe(false)
+    expect(worthShowing(failed, at + 60 * 60 * 1000)).toBe(true)
+    expect(worthShowing(failed, at + 25 * 60 * 60 * 1000)).toBe(false)
+    expect(worthShowing(succeeded, at + 60 * 1000)).toBe(false) // "Last rebuilt" already says it
     expect(worthShowing(null)).toBe(false)
   })
 })
