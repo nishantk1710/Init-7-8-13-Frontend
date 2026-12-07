@@ -783,6 +783,8 @@ export interface ReservationLedgerRow {
   requesterName: string | null
   /** RKPF-USNAM: the SAP user who created the reservation -- the requester of a Non-AI one. Null until SAP's extract carries it. */
   createdBy?: string | null
+  /** The name SAP gives that user (RESB NAME_TEXT), from any reservation the same user created. Null when SAP sends none. */
+  createdByName?: string | null
   sgtxt: string | null
   uatSimulated: boolean
   /**

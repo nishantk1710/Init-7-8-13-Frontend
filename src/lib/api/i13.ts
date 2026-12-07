@@ -1313,6 +1313,7 @@ function toReservationLedgerRow(raw: RawRecord): ReservationLedgerRow {
     plant: String(raw.plant ?? ""),
     mrpType: str(raw.mrp_type),
     createdBy: str(raw.created_by),
+    createdByName: str(raw.created_by_name),
     reservationQuantity: toNumber(raw.reservation_quantity as string) ?? null,
     requirementDate: str(raw.requirement_date),
     prNumber: str(raw.pr_number),

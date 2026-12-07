@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { EmptyValue } from "@/features/initiative-13/components/empty-value"
 import { DataTable, FITTED_TABLE } from "@/features/initiative-13/components/ui/data-table"
 import { requiredBy } from "@/features/initiative-13/utils/required-by"
+import { sapRequester } from "@/features/initiative-13/utils/sap-requester"
 import { DocNo } from "@/features/initiative-13/components/ui/doc-no"
 import { StatusPill } from "@/features/initiative-13/components/ui/status-pill"
 import type { DisplayTone } from "@/features/initiative-13/utils/oar-display"
@@ -200,9 +201,10 @@ function RequiredByCell({ row }: { row: ReservationLedgerRow }) {
 /**
  * The requester: the name typed in the assistant for a reservation made through
  * it. A reservation raised directly in SAP (Non-AI) shows the SAP user who
- * created it (RKPF-USNAM, Dec 2026) -- an ID, since nothing turns it into a
- * name. Until SAP's extract carries USNAM it reads as a placeholder: RESB-WEMPF
- * is the goods recipient (often a system user or a role), not who asked.
+ * created it (RKPF-USNAM): by the name SAP gives that user (RESB NAME_TEXT)
+ * with the ID underneath, or the ID alone when SAP sends no name. Until SAP's
+ * extract carries USNAM it reads as a placeholder: RESB-WEMPF is the goods
+ * recipient (often a system user or a role), not who asked.
  */
 function RequesterCell({ row }: { row: ReservationLedgerRow }) {
   if (row.requesterName) {
@@ -215,14 +217,17 @@ function RequesterCell({ row }: { row: ReservationLedgerRow }) {
       </span>
     )
   }
-  if (row.createdBy) {
+  const sapUser = sapRequester(row)
+  if (sapUser) {
     return (
       <span
         className="flex flex-col gap-0.5"
-        title="Raised directly in SAP, without the assistant (Non-AI). The SAP user who created the reservation (RKPF-USNAM)."
+        title="Raised directly in SAP, without the assistant (Non-AI). The SAP user who created the reservation (RKPF-USNAM), named as SAP names that user (RESB NAME_TEXT)."
       >
-        <span className="text-[11px] text-foreground [overflow-wrap:anywhere]">{row.createdBy}</span>
-        <span className="text-[10px] text-muted-foreground">Non-AI · SAP user</span>
+        <span className="text-[11px] text-foreground [overflow-wrap:anywhere]">{sapUser.name}</span>
+        <span className="text-[10px] text-muted-foreground [overflow-wrap:anywhere]">
+          {sapUser.sapId ? `${sapUser.sapId} · ` : ""}Non-AI · SAP user
+        </span>
       </span>
     )
   }
