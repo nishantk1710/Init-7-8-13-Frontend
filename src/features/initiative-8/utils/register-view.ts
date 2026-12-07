@@ -8,6 +8,7 @@ import {
 } from "@/features/initiative-8/utils/status"
 import { NO_PO_YET, REPAIR_REQUESTED, requesterText } from "@/features/initiative-8/utils/repair-request"
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
+import { sapUser } from "@/features/initiative-8/utils/sap-user"
 import type { SAPDocumentReference } from "@/lib/domain/contracts"
 
 /**
@@ -63,6 +64,19 @@ export const REGISTER_CSV_HEADERS = [
   "Plant",
   "Vendor",
   "Requisitioner",
+  // The people, each as a name and as SAP's own ID (7-Dec-2026). Both, not
+  // one: the export is read away from the register and checked against SAP,
+  // where only the ID is searchable, and a name alone cannot be looked up.
+  // "NA" in Requested by means a new purchase, which no reservation raised;
+  // an empty cell means SAP sent no user.
+  "Requested by",
+  "Requested by (SAP ID)",
+  "PR raised by",
+  "PR raised by (SAP ID)",
+  // The two dates the detail page carries. They stay off the screen -- the
+  // table is already wide, and Days open covers the PR date -- but a
+  // spreadsheet has no width to run out of.
+  "Reservation created",
   "Qty under repair",
   "Repair status",
   "Days in current stage",
@@ -100,6 +114,31 @@ export const REGISTER_CSV_HEADERS = [
  * as on screen: "Unknown vendor" would say a PO exists whose vendor is
  * missing, and nothing has been ordered from anybody.
  */
+/**
+ * The five people-and-reservation cells, in header order: Requested by, its
+ * SAP ID, PR raised by, its SAP ID, and when the reservation was created.
+ *
+ * "NA" where a new purchase can have no requester, exactly as the screen says
+ * it. An empty cell means SAP sent nothing -- the same distinction the screen
+ * draws between "NA" and "Not recorded", kept here because a spreadsheet is
+ * read without the column's caveats beside it.
+ */
+function personColumns(c: RepairChain): string[] {
+  const purchase = c.lineType === "NEW_PURCHASE"
+  const requested = sapUser(c.reservedBy, c.reservedByName)
+  const raised = sapUser(c.raisedBy, c.raisedByName)
+  return [
+    requested?.name ?? (purchase ? "NA" : ""),
+    // The ID on its own, so a column of them can be pasted into SAP. Where
+    // SAP gave no name, `name` IS the ID, and the ID column repeats it rather
+    // than leaving a hole in the column somebody is about to filter on.
+    c.reservedBy ?? (purchase ? "NA" : ""),
+    raised?.name ?? "",
+    c.raisedBy ?? "",
+    (purchase ? "NA" : c.reservationDate) ?? "",
+  ]
+}
+
 export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] {
   return chains.map((c) => {
     const requested = isPrOnly(c)
@@ -118,6 +157,7 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       // The department code with its name when the list knows it; empty
       // when SAP carries none.
       requesterText(c) ?? "",
+      ...personColumns(c),
       c.qtyUnderRepair,
       requested ? REPAIR_REQUESTED : c.repairStatus,
       c.daysInCurrentStage ?? "",

@@ -147,9 +147,14 @@ export type ApiRepairChain = {
   flagged?: boolean | null
   /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */
   raisedBy?: string | null
-  /** RKPF.USNAM — who raised the reservation. Null until SAP sends RKPF. */
+  /** That user's name, where SAP knows it. Null is routine, not a fault. */
+  raisedByName?: string | null
+  /** RESB.USNAM — who raised the reservation, so on a repair the person who
+   *  wanted the unit. Null for ever on a new purchase (7-Dec-2026). */
   reservedBy?: string | null
-  /** RKPF.RSDAT — the reservation's base date. Null until SAP sends RKPF. */
+  /** That user's name, where SAP knows it. */
+  reservedByName?: string | null
+  /** RESB.CRDAT — when the reservation was created. Null on a new purchase. */
   reservationDate?: string | null
   /** RESB.RSNUM of the repair order behind this line's PR; null is normal. */
   reservation?: string | null

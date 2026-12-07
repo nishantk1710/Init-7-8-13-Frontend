@@ -30,6 +30,10 @@ export const I08_COLUMN_SOURCES = {
   reservation:
     "SAP: RESB-RSNUM — the repair order whose 543 line raised this line's PR · empty on a new purchase, which no reservation raises",
   vendor: "SAP: EKKO-LIFNR (supplier) · name from LFA1-NAME1",
+  requestedBy:
+    "SAP: RESB-USNAM — who raised the repair order's reservation, so the person who wanted the unit off the machine · NA on a new purchase, which no reservation raises · the name beside the ID is SAP's own (RESB NAME_TEXT)",
+  prRaisedBy:
+    "SAP: EBAN-ERNAM — who keyed the requisition in, which is not necessarily who wanted the part · a desk (REP, GINCO, OAR) on most new purchases · a name appears only where SAP knows that user from a reservation, otherwise the ID stands alone",
   department:
     "SAP: EBAN-AFNAM (requisitioner) on the line's PR · a 5-digit department code on a repair, a desk (REP, BINCO, GINCO, OAR, POD, BMW) on a new purchase · the name beside a code is Spares AI's department list",
   stage:
