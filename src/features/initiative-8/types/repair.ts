@@ -208,19 +208,23 @@ export interface RepairChain {
    * which is the department code.
    */
   raisedBy?: string
-  /** The name SAP gives `raisedBy`, where it knows it. Undefined is routine:
-   *  the name map is built from the reservation extract, so a user who has
-   *  only ever raised requisitions — and every desk account — is not in it,
-   *  and the ID is shown alone rather than invented. */
-  raisedByName?: string
-  /** RESB.USNAM — who raised the reservation, so on a repair the person who
-   *  wanted the unit. Sent since SAP's December 2026 transport. Never set on
+  /** RESB.USNAM — who created the reservation: Created by on a line raised
+   *  directly in SAP. Sent since SAP's December 2026 transport. Never set on
    *  a new purchase, which has no reservation: that is a fact about the line,
    *  not a gap, and the screens say the two differently. */
   reservedBy?: string
-  /** The name SAP gives `reservedBy`. Much better covered than
-   *  `raisedByName` — the map is built from exactly this ID's table. */
+  /** The name SAP gives `reservedBy`, where it knows it. */
   reservedByName?: string
+  /** RESB.WEMPF of the same reservation, as typed: Requester on a line raised
+   *  directly in SAP (7-Dec-2026). Free text — a name, an ID, a role or a place. */
+  goodsRecipient?: string
+  /** The name typed in the assistant session's Requester box: Requester on a
+   *  line raised through the assistant (7-Dec-2026). */
+  requestedFor?: string
+  /** Who was signed in when that session ran, and their e-mail: Created by on a
+   *  line raised through the assistant. Only for a real sign-in. */
+  createdByUser?: string
+  createdByUserEmail?: string
   /** RESB.CRDAT — when the reservation was created. Never set on a new
    *  purchase, same reason as `reservedBy`. */
   reservationDate?: string

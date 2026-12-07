@@ -34,7 +34,13 @@ import {
   requestedAgoShort,
 } from "@/features/initiative-8/utils/repair-request"
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
-import { sapUser, type SapUser } from "@/features/initiative-8/utils/sap-user"
+import {
+  closedLineText,
+  prRaisedBy,
+  registerCreatedBy,
+  registerRequester,
+  type Person,
+} from "@/features/initiative-8/utils/sap-user"
 import {
   OVERDUE_STATUS_LABEL,
   isPrOnly,
@@ -106,11 +112,12 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // 71px and now has to fit a two-line header plus a sort arrow.
 // Ten columns and the "+". Declaration left the register on 3-Dec-2026 and
 // its 10% went back to the rest; the row still totals 100.
-// Material, Type, Repair PR, Reservation, Requested by, PR raised by, Plant,
-// Vendor, Stage, Expected back, Days open, "+". The two people joined on
+// Material, Type, Repair PR, Reservation, Requester, Created by, PR raised by,
+// Plant, Vendor, Stage, Expected back, Days open, "+". The two people joined on
 // 7-Dec-2026 and the rest gave up a little each: a name needs more room than
-// a code, and Material still leads by a distance.
-const DEFAULT_WIDTHS = [14, 9, 12, 9, 10, 10, 6, 11, 9.5, 10, 9, 3]
+// a code, and Material still leads by a distance. Requester joined later the
+// same day, with the table's floor raised to make room rather than squeezing.
+const DEFAULT_WIDTHS = [14, 9, 12, 9, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -126,7 +133,7 @@ const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 1
 // 1180 until 7-Dec-2026, when Requested by and PR raised by joined: two name
 // columns at the same floor would have squeezed the rest rather than widened
 // the table, and the sticky scrollbar is there precisely so it may widen.
-const BASE_MIN_WIDTH_PX = 1440
+const BASE_MIN_WIDTH_PX = 1560
 const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
@@ -493,11 +500,13 @@ export function RepairRegisterTable({
                   <Head source="lineType">Type</Head>
                   <Head source="repairPr">Repair PR</Head>
                   <Head source="reservation">Reservation</Head>
-                  {/* The two people, each beside the document it comes from:
-                      the requester off the reservation, the typist off the
-                      PR. Both before the "how it is going" columns, as Type
-                      and Repair PR are -- they say what the row IS. */}
-                  <Head wrap source="requestedBy">Requested by</Head>
+                  {/* The people, as Initiative 13 shows them (7-Dec-2026):
+                      Requester (who the unit is for) and Created by (who
+                      raised the reservation), then the PR's typist. All before
+                      the "how it is going" columns, as Type and Repair PR are
+                      -- they say what the row IS. */}
+                  <Head wrap source="requester">Requester</Head>
+                  <Head wrap source="createdBy">Created by</Head>
                   <Head wrap source="prRaisedBy">PR raised by</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
@@ -599,11 +608,32 @@ export function RepairRegisterTable({
                       </Cell>
                       <Cell wrap>
                         <PersonCell
-                          user={sapUser(c.reservedBy, c.reservedByName)}
+                          person={registerRequester(c)}
                           purchase={c.lineType === "NEW_PURCHASE"}
-                          naTitle="A new purchase is not raised from a reservation, so SAP records nobody as having asked for it. Not a missing value."
+                          naTitle="A new purchase is not raised from a reservation, so nobody is recorded as having asked for it. Not a missing value."
+                          emptyTitle={
+                            c.declarationSessionId
+                              ? "Raised through the assistant, but no name was typed in its Requester box."
+                              : "SAP's goods recipient (RESB.WEMPF) is blank on this line's reservation."
+                          }
+                          knownTitle={
+                            c.declarationSessionId
+                              ? "As typed in the assistant's Requester box."
+                              : "SAP's goods recipient (RESB.WEMPF) on the reservation, as typed in SAP."
+                          }
+                        />
+                      </Cell>
+                      <Cell wrap>
+                        <PersonCell
+                          person={registerCreatedBy(c)}
+                          purchase={c.lineType === "NEW_PURCHASE"}
+                          naTitle="A new purchase is not raised from a reservation, so SAP records nobody as having created one. Not a missing value."
                           emptyTitle="SAP sent no user on this line's reservation (RESB.USNAM)."
-                          knownTitle="Who raised the reservation (RESB.USNAM) — the person who wanted the unit off the machine."
+                          knownTitle={
+                            c.declarationSessionId && c.createdByUser
+                              ? "Signed in to Spares AI when the assistant was used for this line."
+                              : "Who created the reservation in SAP (RESB.USNAM)."
+                          }
                         />
                       </Cell>
                       <Cell wrap>
@@ -613,10 +643,10 @@ export function RepairRegisterTable({
                             person, and that desk is the only name the line
                             has. */}
                         <PersonCell
-                          user={sapUser(c.raisedBy, c.raisedByName)}
+                          person={prRaisedBy(c.raisedBy)}
                           purchase={false}
                           emptyTitle="SAP sent no user on this requisition (EBAN.ERNAM)."
-                          knownTitle="Who keyed the requisition in (EBAN.ERNAM). Not necessarily who wanted the part."
+                          knownTitle="Who keyed the requisition in (EBAN.ERNAM), as SAP holds it. Not necessarily who wanted the part."
                         />
                       </Cell>
                       <Cell wrap>
@@ -693,7 +723,25 @@ export function RepairRegisterTable({
                           </div>
                         )}
                       </Cell>
-                      <Cell right>{formatCount(c.daysOpen)}</Cell>
+                      <Cell right>
+                        {/* A closed line is not open for any number of days
+                            (7-Dec-2026): it says what became of it instead,
+                            the words Expected back uses. */}
+                        {closed ? (
+                          <span
+                            className="text-muted-foreground"
+                            title={
+                              received
+                                ? "SAP closed the line and the units were received"
+                                : "SAP closed the line (Delivery completed) with no goods receipt against it"
+                            }
+                          >
+                            {closedLineText(c)}
+                          </span>
+                        ) : (
+                          formatCount(c.daysOpen)
+                        )}
+                      </Cell>
                       {columns.includes("qty") && <Cell right>{formatCount(c.qtyUnderRepair)}</Cell>}
                       {columns.includes("crit") && (
                         <Cell>
@@ -820,26 +868,26 @@ function SortButton({
  * raises a ticket for data that was never going to come.
  */
 function PersonCell({
-  user,
+  person,
   purchase,
   naTitle,
   emptyTitle,
   knownTitle,
 }: {
-  user: SapUser | null
+  person: Person | null
   purchase: boolean
   naTitle?: string
   emptyTitle: string
   knownTitle: string
 }) {
-  if (purchase && !user) {
+  if (purchase && !person) {
     return (
       <span className="text-muted-foreground" title={naTitle}>
         NA
       </span>
     )
   }
-  if (!user) {
+  if (!person) {
     return (
       <span className="text-muted-foreground" title={emptyTitle}>
         Not recorded
@@ -848,9 +896,11 @@ function PersonCell({
   }
   return (
     <span className="flex flex-col gap-0.5" title={knownTitle}>
-      <span className="text-[13px] leading-tight [overflow-wrap:anywhere]">{user.name}</span>
-      {user.sapId && (
-        <span className="font-mono text-[11px] leading-tight text-muted-foreground">{user.sapId}</span>
+      <span className="text-[13px] leading-tight [overflow-wrap:anywhere]">{person.name}</span>
+      {person.detail && (
+        <span className="font-mono text-[11px] leading-tight text-muted-foreground [overflow-wrap:anywhere]">
+          {person.detail}
+        </span>
       )}
     </span>
   )

@@ -147,13 +147,21 @@ export type ApiRepairChain = {
   flagged?: boolean | null
   /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */
   raisedBy?: string | null
-  /** That user's name, where SAP knows it. Null is routine, not a fault. */
-  raisedByName?: string | null
-  /** RESB.USNAM — who raised the reservation, so on a repair the person who
-   *  wanted the unit. Null for ever on a new purchase (7-Dec-2026). */
+  /** RESB.USNAM — who created the reservation: Created by on a line raised
+   *  directly in SAP. Null for ever on a new purchase (7-Dec-2026). */
   reservedBy?: string | null
   /** That user's name, where SAP knows it. */
   reservedByName?: string | null
+  /** RESB.WEMPF, the goods recipient, as typed: Requester on a line raised
+   *  directly in SAP (7-Dec-2026). */
+  goodsRecipient?: string | null
+  /** The name typed in the assistant session's Requester box: Requester on a
+   *  line raised through the assistant (7-Dec-2026). */
+  requestedFor?: string | null
+  /** Who was signed in when that session ran (real sign-in only): Created by
+   *  on a line raised through the assistant. */
+  createdByUser?: string | null
+  createdByUserEmail?: string | null
   /** RESB.CRDAT — when the reservation was created. Null on a new purchase. */
   reservationDate?: string | null
   /** RESB.RSNUM of the repair order behind this line's PR; null is normal. */

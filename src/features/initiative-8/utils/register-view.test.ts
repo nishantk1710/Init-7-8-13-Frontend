@@ -2,14 +2,21 @@ import { describe, expect, it } from "vitest"
 
 import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
-import { sapUser } from "@/features/initiative-8/utils/sap-user"
+import {
+  closedLineText,
+  prRaisedBy,
+  registerCreatedBy,
+  registerRequester,
+  sapUser,
+} from "@/features/initiative-8/utils/sap-user"
 
 /**
- * The register's export, and the two people on it (7-Dec-2026).
+ * The register's export, and the people on it (7-Dec-2026).
  *
  * The distinction these tests exist to protect: "NA" means this line can
- * never have a requester, an empty cell means SAP sent none. Collapsing them
- * turns 5,392 new-purchase rows into what looks like a hole in the feed.
+ * never have a requester, an empty cell means nothing was recorded.
+ * Collapsing them turns 5,392 new-purchase rows into what looks like a hole
+ * in the feed.
  */
 
 const base = {
@@ -25,8 +32,8 @@ const base = {
   reservationDate: "10 Apr 2025",
   reservedBy: "KKUNDERU",
   reservedByName: "Kagiso Kunderu",
+  goodsRecipient: "PLANT FITTER",
   raisedBy: "6038084",
-  raisedByName: "Thabo Mokoena",
   vendor: "500750",
   vendorName: "Osborn Engineered Products SA",
   repairStatus: "PO Issued",
@@ -53,22 +60,35 @@ describe("the register export", () => {
     expect(row()).toHaveLength(REGISTER_CSV_HEADERS.length)
   })
 
-  it("exports both people as a name and as the SAP ID beside it", () => {
-    // Both, because the export is checked against SAP, where only the ID is
-    // searchable, and a name alone cannot be looked up.
-    expect(cell("Requested by")).toBe("Kagiso Kunderu")
-    expect(cell("Requested by (SAP ID)")).toBe("KKUNDERU")
-    expect(cell("PR raised by")).toBe("Thabo Mokoena")
-    expect(cell("PR raised by (SAP ID)")).toBe("6038084")
+  it("exports Requester (WEMPF), Created by with its SAP ID, and the PR's ERNAM code", () => {
+    expect(cell("Requester")).toBe("PLANT FITTER")
+    expect(cell("Created by")).toBe("Kagiso Kunderu")
+    expect(cell("Created by (SAP ID)")).toBe("KKUNDERU")
+    // ERNAM as SAP holds it: a code, no name (7-Dec-2026).
+    expect(cell("PR raised by")).toBe("6038084")
+    expect(REGISTER_CSV_HEADERS).not.toContain("PR raised by (SAP ID)")
+    expect(REGISTER_CSV_HEADERS).not.toContain("Requested by")
   })
 
   it("falls back to the ID where SAP knows no name for the user", () => {
-    const where = { reservedByName: undefined, raisedByName: undefined }
-    expect(cell("Requested by", where)).toBe("KKUNDERU")
-    expect(cell("PR raised by", where)).toBe("6038084")
+    const where = { reservedByName: undefined }
+    expect(cell("Created by", where)).toBe("KKUNDERU")
     // The ID column repeats it rather than leaving a hole in a column
     // somebody is about to filter on.
-    expect(cell("Requested by (SAP ID)", where)).toBe("KKUNDERU")
+    expect(cell("Created by (SAP ID)", where)).toBe("KKUNDERU")
+  })
+
+  it("on a line raised through the assistant: the typed requester and the signed-in user", () => {
+    const assistant = {
+      declarationSessionId: "S1",
+      requestedFor: "Leon Boyce",
+      createdByUser: "Mike Smith",
+      createdByUserEmail: "mike@example.com",
+    } as Partial<RepairChain>
+    expect(cell("Requester", assistant)).toBe("Leon Boyce")
+    expect(cell("Created by", assistant)).toBe("Mike Smith")
+    // The SAP user who keyed the reservation in stays in its own column.
+    expect(cell("Created by (SAP ID)", assistant)).toBe("KKUNDERU")
   })
 
   it("says NA on a new purchase, which no reservation raised", () => {
@@ -77,22 +97,63 @@ describe("the register export", () => {
       reservation: undefined,
       reservedBy: undefined,
       reservedByName: undefined,
+      goodsRecipient: undefined,
       reservationDate: undefined,
     } as Partial<RepairChain>
-    expect(cell("Requested by", purchase)).toBe("NA")
-    expect(cell("Requested by (SAP ID)", purchase)).toBe("NA")
+    expect(cell("Requester", purchase)).toBe("NA")
+    expect(cell("Created by", purchase)).toBe("NA")
+    expect(cell("Created by (SAP ID)", purchase)).toBe("NA")
     expect(cell("Reservation created", purchase)).toBe("NA")
     // ERNAM survives: every line is raised from a requisition, and on a new
     // purchase that desk is the only name the line has.
-    expect(cell("PR raised by", purchase)).toBe("Thabo Mokoena")
+    expect(cell("PR raised by", purchase)).toBe("6038084")
   })
 
   it("leaves a repair with no reservation user empty, never NA", () => {
     // It could have had one and SAP sent none -- a different statement from
     // the new purchase above, and the reason these are two tests.
-    const quiet = { reservedBy: undefined, reservedByName: undefined } as Partial<RepairChain>
-    expect(cell("Requested by", quiet)).toBe("")
-    expect(cell("Requested by (SAP ID)", quiet)).toBe("")
+    const quiet = { reservedBy: undefined, reservedByName: undefined, goodsRecipient: undefined } as Partial<RepairChain>
+    expect(cell("Requester", quiet)).toBe("")
+    expect(cell("Created by", quiet)).toBe("")
+    expect(cell("Created by (SAP ID)", quiet)).toBe("")
+  })
+
+  it("writes Received or Closed in Days open on a closed line, as the register shows it", () => {
+    expect(cell("Days open")).toBe(574)
+    expect(cell("Days open", { lineStatus: "CLOSED", qtyUnderRepair: 0 })).toBe("Received")
+    expect(cell("Days open", { lineStatus: "CLOSED", qtyUnderRepair: 1 })).toBe("Closed")
+  })
+})
+
+describe("Requester and Created by", () => {
+  it("directly in SAP: WEMPF as typed, and the reservation's SAP user", () => {
+    expect(registerRequester({ goodsRecipient: " S21 " })).toEqual({ name: "S21", detail: null })
+    expect(registerCreatedBy({ reservedBy: "KKUNDERU", reservedByName: "Kagiso Kunderu" })).toEqual({
+      name: "Kagiso Kunderu",
+      detail: "KKUNDERU",
+    })
+  })
+
+  it("through the assistant: the typed name, never WEMPF; the signed-in user, else the SAP user", () => {
+    const line = { declarationSessionId: "S1", goodsRecipient: "Test", reservedBy: "KKUNDERU" }
+    expect(registerRequester({ ...line, requestedFor: "mike" })).toEqual({ name: "mike", detail: null })
+    expect(registerRequester(line)).toBeNull()
+    expect(
+      registerCreatedBy({ ...line, createdByUser: "Mike Smith", createdByUserEmail: "mike@example.com" })
+    ).toEqual({ name: "Mike Smith", detail: "mike@example.com" })
+    // Sign-in off: no signed-in user is sent, so the SAP user stands in.
+    expect(registerCreatedBy(line)).toEqual({ name: "KKUNDERU", detail: null })
+  })
+
+  it("PR raised by is the ERNAM code alone", () => {
+    expect(prRaisedBy(" 6038084 ")).toEqual({ name: "6038084", detail: null })
+    expect(prRaisedBy(undefined)).toBeNull()
+  })
+
+  it("a closed line reads Received where the units came back, Closed where nothing did", () => {
+    expect(closedLineText({ lineStatus: "OPEN", qtyUnderRepair: 0 })).toBeNull()
+    expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 0 })).toBe("Received")
+    expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 2 })).toBe("Closed")
   })
 })
 

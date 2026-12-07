@@ -27,7 +27,13 @@ import { REGISTER_PATH } from "@/features/initiative-8/data/live-register"
 import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-detail"
 import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
-import { sapUser, type SapUser } from "@/features/initiative-8/utils/sap-user"
+import {
+  closedLineText,
+  prRaisedBy,
+  registerCreatedBy,
+  registerRequester,
+  type Person,
+} from "@/features/initiative-8/utils/sap-user"
 import { NO_PO_YET, repairRequestBanner, requesterText } from "@/features/initiative-8/utils/repair-request"
 import { declarationDisplay, declarationLinkLabel } from "@/features/initiative-8/utils/declaration"
 import {
@@ -226,7 +232,8 @@ export function RepairDetailPage({
           Stage <b className="font-medium text-foreground">{stageLabel(chain.repairStatus)}</b>
           {chain.daysInCurrentStage !== undefined ? `, for ${plural(chain.daysInCurrentStage, "day")}` : ""}
         </span>
-        <span>Open {plural(chain.daysOpen, "day")}</span>
+        {/* A closed line is not open (7-Dec-2026): it says what became of it. */}
+        <span>{closed ? closedLineText(chain) : `Open ${plural(chain.daysOpen, "day")}`}</span>
         <span className="inline-flex items-center gap-1.5">
           Declaration
           <StatusDot tone={declarationDisplay(chain.declarationStatus).tone}>
@@ -334,13 +341,13 @@ export function RepairDetailPage({
                 )}
               </Fact>
               {/* "PR raised by", not "Raised by", since 7-Dec-2026: the
-                  register now shows this beside Requested by, and two
-                  columns a glance apart both reading "...by" told nobody
-                  which was which. Naming the document it comes from does. */}
+                  register shows it beside Requester and Created by, and
+                  naming the document it comes from says which is which.
+                  The ERNAM code as SAP holds it, no name (7-Dec-2026). */}
               <Fact label="PR raised by">
                 <PersonFact
-                  user={sapUser(chain.raisedBy, chain.raisedByName)}
-                  title="SAP user who keyed the requisition in (EBAN-ERNAM). Not necessarily who wanted the part."
+                  person={prRaisedBy(chain.raisedBy)}
+                  title="SAP user who keyed the requisition in (EBAN-ERNAM), as SAP holds it. Not necessarily who wanted the part."
                   emptyTitle="SAP sent no user on this requisition (EBAN-ERNAM)."
                 />
               </Fact>
@@ -351,11 +358,31 @@ export function RepairDetailPage({
                       question, where a row reading NA invites one. The
                       register has no choice -- a fixed table cannot drop a
                       cell -- and this page does. */}
-                  <Fact label="Requested by">
+                  {/* As the register shows them (7-Dec-2026). */}
+                  <Fact label="Requester">
                     <PersonFact
-                      user={sapUser(chain.reservedBy, chain.reservedByName)}
-                      title="Who raised the reservation (RESB-USNAM) — the person who wanted the unit off the machine."
-                      emptyTitle="Who raised the reservation (RESB-USNAM). SAP sent none on this one."
+                      person={registerRequester(chain)}
+                      title={
+                        chain.declarationSessionId
+                          ? "As typed in the assistant's Requester box."
+                          : "SAP's goods recipient (RESB-WEMPF) on the reservation, as typed in SAP."
+                      }
+                      emptyTitle={
+                        chain.declarationSessionId
+                          ? "Raised through the assistant, but no name was typed in its Requester box."
+                          : "SAP's goods recipient (RESB-WEMPF) is blank on this reservation."
+                      }
+                    />
+                  </Fact>
+                  <Fact label="Created by">
+                    <PersonFact
+                      person={registerCreatedBy(chain)}
+                      title={
+                        chain.declarationSessionId && chain.createdByUser
+                          ? "Signed in to Spares AI when the assistant was used for this line."
+                          : "Who created the reservation in SAP (RESB-USNAM)."
+                      }
+                      emptyTitle="Who created the reservation (RESB-USNAM). SAP sent none on this one."
                     />
                   </Fact>
                   {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
@@ -547,21 +574,21 @@ function Faint({ children, title }: { children: ReactNode; title?: string }) {
  * person up by in SAP, and it is all there is when SAP knows no name.
  */
 function PersonFact({
-  user,
+  person,
   title,
   emptyTitle,
 }: {
-  user: SapUser | null
+  person: Person | null
   title: string
   emptyTitle: string
 }) {
-  if (!user) return <Faint title={emptyTitle}>Not recorded</Faint>
+  if (!person) return <Faint title={emptyTitle}>Not recorded</Faint>
   return (
     <span className="flex flex-col gap-0.5" title={title}>
-      <span className="text-[14.5px] leading-tight break-words">{user.name}</span>
-      {user.sapId && (
-        <span className="font-mono text-[12px] leading-tight font-normal text-muted-foreground">
-          {user.sapId}
+      <span className="text-[14.5px] leading-tight break-words">{person.name}</span>
+      {person.detail && (
+        <span className="font-mono text-[12px] leading-tight font-normal break-words text-muted-foreground">
+          {person.detail}
         </span>
       )}
     </span>
