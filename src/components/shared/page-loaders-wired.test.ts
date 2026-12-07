@@ -43,8 +43,8 @@ describe("every Inventory Planning page opens with a skeleton in its own shape",
     expect(src).not.toContain("PageLoader")
   })
 
-  it("the Criticality Reports upload history uses the chart ring, like the charts", () => {
-    const src = read(`${F}/components/criticality-history-card.tsx`)
+  it("the Criticality table uses the chart ring while it loads, like the charts", () => {
+    const src = read(`${F}/components/criticality-browser.tsx`)
     expect(src).toContain('from "@/components/shared/chart-loader"')
     expect(src).toContain("<ChartLoader")
     expect(src).not.toContain("<LoadingSpinner")

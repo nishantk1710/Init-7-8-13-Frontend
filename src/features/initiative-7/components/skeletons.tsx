@@ -226,39 +226,29 @@ const CALCULATION = "Loading the calculation"
 export const CalculationSkeleton = () => page(CALCULATION, <CalculationShape />, {}, "blue-scope p-6")
 export const CalculationSkeletonBody = () => body(CALCULATION, <CalculationShape />)
 
-// --- Criticality Reports ------------------------------------------------------------------------------------------
+// --- Criticality --------------------------------------------------------------------------------------------------
 
-/** criticality-reports-page.tsx: the upload card, then the history card with its table. */
+/** criticality-reports-page.tsx: the filter bar, the tier chips, then the table. */
 function CriticalityReportsShape() {
   return (
     <>
-      <div className="flex flex-col gap-3 rounded-lg border-2 border-action/40 bg-card p-4 shadow-lg">
-        <Bone className="h-4 w-40" />
-        <Bone className="h-3 w-96 max-w-full" />
-        <div className="mt-1 flex flex-wrap gap-2">
-          <Bone className="h-9 w-56" />
-          <Bone className="h-9 w-44" />
-          <Bone className="h-9 min-w-48 flex-1" />
-          <Bone className="h-9 w-24 rounded-lg" />
-        </div>
-        <Bone className="h-2.5 w-72 max-w-full" />
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
+        <Bone className="h-8 w-72 max-w-full" />
+        <Bone className="h-8 w-48" />
+        <Bone className="h-8 w-44" />
+        <Bone className="h-8 w-28 rounded-lg" />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {Array.from({ length: 7 }, (_, i) => (
+          <Bone key={i} className="h-6 w-24 rounded-full" />
+        ))}
       </div>
       <SkeletonCard className="flex flex-col gap-3 p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            <Bone className="h-4 w-24" />
-            <Bone className="h-3 w-72 max-w-full" />
-          </div>
-          <div className="flex gap-2">
-            <Bone className="h-7 w-16 rounded-full" />
-            <Bone className="h-7 w-16 rounded-full" />
-          </div>
-        </div>
-        <SkeletonTable rows={5} columns={7} pagination={false} />
+        <SkeletonTable rows={8} columns={5} pagination={false} />
       </SkeletonCard>
     </>
   )
 }
 
 export const CriticalityReportsSkeleton = () =>
-  page("Loading Criticality Reports", <CriticalityReportsShape />, {}, "blue-scope p-6")
+  page("Loading Criticality", <CriticalityReportsShape />, {}, "blue-scope p-6")

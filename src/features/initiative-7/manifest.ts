@@ -33,8 +33,8 @@ export const initiative7Manifest: InitiativeManifest = {
         href: "/inventory-planning/reports",
       },
       {
-        label: "Criticality Reports",
-        icon: "upload",
+        label: "Criticality",
+        icon: "layers",
         href: "/inventory-planning/criticality-reports",
       },
       // Calculation page is hidden from the nav for now (route and page still exist).
