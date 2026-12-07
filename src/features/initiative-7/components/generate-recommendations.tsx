@@ -247,6 +247,9 @@ export function GenerateRecommendations() {
       {status && worthShowing(status) && <ManualRunStatusPill status={status} />}
       <Button
         size="sm"
+        variant="outline"
+        // The same blue pill as the "Last rebuilt" badge beside it.
+        className="rounded-full border-action bg-action/10 px-3 text-xs font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
         onClick={() => setOpen(true)}
         disabled={loading || !allowed || running}
         title={
