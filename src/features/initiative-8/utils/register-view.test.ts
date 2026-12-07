@@ -121,7 +121,7 @@ describe("the register export", () => {
   it("writes Received or Closed in Days open on a closed line, as the register shows it", () => {
     expect(cell("Days open")).toBe(574)
     expect(cell("Days open", { lineStatus: "CLOSED", qtyUnderRepair: 0 })).toBe("Received")
-    expect(cell("Days open", { lineStatus: "CLOSED", qtyUnderRepair: 1 })).toBe("Closed")
+    expect(cell("Days open", { lineStatus: "CLOSED", qtyUnderRepair: 1 })).toBe("Closed, not received")
   })
 })
 
@@ -150,10 +150,10 @@ describe("Requester and Created by", () => {
     expect(prRaisedBy(undefined)).toBeNull()
   })
 
-  it("a closed line reads Received where the units came back, Closed where nothing did", () => {
+  it("a closed line reads Received where the units came back, Closed, not received where nothing did", () => {
     expect(closedLineText({ lineStatus: "OPEN", qtyUnderRepair: 0 })).toBeNull()
     expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 0 })).toBe("Received")
-    expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 2 })).toBe("Closed")
+    expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 2 })).toBe("Closed, not received")
   })
 })
 

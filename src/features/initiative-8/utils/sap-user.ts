@@ -90,10 +90,12 @@ export function prRaisedBy(raisedBy?: string | null): Person | null {
 
 /**
  * What Days open says on a closed line (7-Dec-2026): not a count, since the
- * line is not open. "Received" where the units came back, "Closed" where SAP
- * closed it with nothing received -- as Expected back says it.
+ * line is not open. "Received" where the units came back, "Closed, not
+ * received" where SAP closed it with nothing received -- a received line is
+ * closed too, so "Closed" alone would not say which (user, 7-Dec-2026). As
+ * Expected back says it.
  */
 export function closedLineText(c: { lineStatus?: string | null; qtyUnderRepair?: number | null }): string | null {
   if (c.lineStatus !== "CLOSED") return null
-  return c.qtyUnderRepair === 0 ? "Received" : "Closed"
+  return c.qtyUnderRepair === 0 ? "Received" : "Closed, not received"
 }

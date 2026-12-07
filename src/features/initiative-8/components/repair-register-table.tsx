@@ -670,7 +670,7 @@ export function RepairRegisterTable({
                           stageLabel(c.repairStatus)
                         )}
                       </Cell>
-                      <Cell>
+                      <Cell wrap>
                         {requested ? (
                           <div className="flex flex-col gap-0.5 leading-snug" title={`PR ${requestedAgo(c.daysOpen)}`}>
                             <span className="text-muted-foreground">{NO_PO_YET}</span>
@@ -690,10 +690,10 @@ export function RepairRegisterTable({
                            * expected, which a buyer can also tick by hand on a
                            * line nothing returned on. Measured on the production
                            * copy: 574 of 5,112 closed repair lines, 11.2%, have
-                           * no goods receipt at all. Those read "Closed", which
+                           * no goods receipt at all. Those read "Closed, not received", which
                            * is all the flag actually says.
                            */
-                          <StatusDot tone="muted" small>
+                          <StatusDot tone="muted" small wrap>
                             <span
                               title={
                                 received
@@ -701,7 +701,7 @@ export function RepairRegisterTable({
                                   : "SAP closed the line (Delivery completed) with no goods receipt against it"
                               }
                             >
-                              {received ? "Received" : "Closed"}
+                              {closedLineText(c)}
                             </span>
                           </StatusDot>
                         ) : (
@@ -723,7 +723,7 @@ export function RepairRegisterTable({
                           </div>
                         )}
                       </Cell>
-                      <Cell right>
+                      <Cell right wrap>
                         {/* A closed line is not open for any number of days
                             (7-Dec-2026): it says what became of it instead,
                             the words Expected back uses. */}
