@@ -18,6 +18,7 @@ import type {
 import { PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
 import { requiredByText } from "@/features/initiative-13/utils/required-by"
 import { lifecycleView, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
+import { sapRequester } from "@/features/initiative-13/utils/sap-requester"
 import {
   AGING_BAND_LABEL,
   EXCEPTION_STATUS_LABEL,
@@ -194,6 +195,7 @@ export async function exportReservationLedgerSheet(
       "Session",
       "Item text",
       "Requester",
+      "Created by (SAP user)",
     ],
     rows: rows.map((r) => [
       r.material,
@@ -209,8 +211,10 @@ export async function exportReservationLedgerSheet(
       lifecycleView(r.lifecycleStatus).label,
       r.sessionReference,
       r.sgtxt,
-      // Non-AI: the SAP user who created it (RKPF-USNAM), once SAP sends it.
-      r.requesterName ?? (r.sessionId ? "Not given" : (r.createdBy ?? "Non-AI")),
+      // Non-AI: the SAP user who created it (RKPF-USNAM), by SAP's name for them where it sends one.
+      r.requesterName ?? (r.sessionId ? "Not given" : (sapRequester(r)?.name ?? "Non-AI")),
+      // RKPF-USNAM as SAP holds it, on every row (an assistant reservation is keyed in by someone too).
+      r.createdBy ?? null,
     ]),
   }
 }
