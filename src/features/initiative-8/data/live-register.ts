@@ -177,7 +177,9 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     sapDocType: row.sapDocType ?? undefined,
     flagged: row.flagged === true,
     raisedBy: row.raisedBy ?? undefined,
+    raisedByName: row.raisedByName ?? undefined,
     reservedBy: row.reservedBy ?? undefined,
+    reservedByName: row.reservedByName ?? undefined,
     reservationDate: row.reservationDate ?? undefined,
     reservation: orUndefined(row.reservation),
 
@@ -492,8 +494,7 @@ export async function loadLiveRegister(): Promise<LiveRegister> {
 
 export const REGISTER_PATH = "/repairable-spares/repair-register"
 
-/** `?vendor=none` finds the lines with no vendor; `?criticality=none` the
- *  unrated ones. */
+/** `?vendor=none` finds the lines with no vendor. */
 export const NONE = "none"
 
 /** A ceiling on export requests, so a backend that ignored `page` and kept
@@ -510,8 +511,10 @@ export type RegisterFilters = {
   repairStatus?: string
   /** An `OverdueStatus`. */
   overdue?: string
-  /** A rating, or `none` for the unrated lines. */
-  criticality?: string
+  // No `criticality` since 7-Dec-2026, when the filter was taken off the
+  // screen. Dropped from the type as well as the control on purpose: left
+  // here it would have gone on narrowing the register from an old bookmark
+  // or an Overview link, with no chip saying so and no way to clear it.
   declarationStatus?: string
   aging?: string
   /** The aging band of the days in the current stage: what one cell of the
@@ -608,8 +611,9 @@ export type RegisterFacets = {
   vendors: { value: string; label: string }[]
   /** In lifecycle order. */
   repairStatuses: string[]
-  /** Most severe first; `none` ("Not recorded") last when any line is unrated. */
-  criticalities: { value: string; label: string }[]
+  // No `criticalities` since 7-Dec-2026: the filter it fed is gone. The
+  // backend still sends the facet -- nothing there changed -- it is simply
+  // not read any more.
   /** The departments that raised the listed repairs, by code, named when the
    *  department list knows the code (3-Nov-2026). */
   departments: { value: string; label: string }[]
@@ -640,7 +644,6 @@ const TEXT_FILTERS = [
   "vendor",
   "repairStatus",
   "overdue",
-  "criticality",
   "declarationStatus",
   "aging",
   "stageAging",
@@ -695,7 +698,6 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     vendor: filters.vendor,
     status: filters.repairStatus,
     overdueStatus: filters.overdue,
-    criticality: filters.criticality,
     declarationStatus: filters.declarationStatus,
     agingBucket: filters.aging,
     stageAgingBucket: filters.stageAging,
@@ -739,12 +741,6 @@ function facetsOf(body: ApiRegisterPage, chains: RepairChain[]): RegisterFacets 
       ...(facets.hasUnknownVendor ? [{ value: NONE, label: UNKNOWN_VENDOR }] : []),
     ],
     repairStatuses: [...facets.repairStatuses].sort(byKnownOrder(REPAIR_STATUS_ORDER)),
-    criticalities: [
-      ...[...facets.criticalities]
-        .sort(byKnownOrder(CRITICALITY_ORDER))
-        .map((rating) => ({ value: rating, label: rating })),
-      ...(facets.hasUnrated ? [{ value: NONE, label: NO_CRITICALITY }] : []),
-    ],
     departments: (body.facets?.departments ?? departmentsOf(chains)).map((department) => ({
       value: department.value,
       label: department.name ? `${department.value} · ${department.name}` : department.value,

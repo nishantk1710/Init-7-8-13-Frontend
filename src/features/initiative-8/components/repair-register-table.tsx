@@ -34,6 +34,7 @@ import {
   requestedAgoShort,
 } from "@/features/initiative-8/utils/repair-request"
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
+import { sapUser, type SapUser } from "@/features/initiative-8/utils/sap-user"
 import {
   OVERDUE_STATUS_LABEL,
   isPrOnly,
@@ -105,7 +106,11 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // 71px and now has to fit a two-line header plus a sort arrow.
 // Ten columns and the "+". Declaration left the register on 3-Dec-2026 and
 // its 10% went back to the rest; the row still totals 100.
-const DEFAULT_WIDTHS = [16, 11.5, 12, 9, 6, 12.5, 9.5, 11.5, 9, 3]
+// Material, Type, Repair PR, Reservation, Requested by, PR raised by, Plant,
+// Vendor, Stage, Expected back, Days open, "+". The two people joined on
+// 7-Dec-2026 and the rest gave up a little each: a name needs more room than
+// a code, and Material still leads by a distance.
+const DEFAULT_WIDTHS = [14, 9, 12, 9, 10, 10, 6, 11, 9.5, 10, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -118,7 +123,10 @@ const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 1
  * columns instead of widening the table, and the frozen Material column had
  * nothing to scroll.
  */
-const BASE_MIN_WIDTH_PX = 1180
+// 1180 until 7-Dec-2026, when Requested by and PR raised by joined: two name
+// columns at the same floor would have squeezed the rest rather than widened
+// the table, and the sticky scrollbar is there precisely so it may widen.
+const BASE_MIN_WIDTH_PX = 1440
 const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
@@ -142,7 +150,9 @@ const DECLARATION: Record<string, { tone: "warn" | "good" | "crit" | "muted"; la
  * overdue repairs say so under their expected date.
  *
  * Quick views (Overdue, Not declared, At vendor, No PO yet) sit above the
- * search and four filters -- plant, vendor, stage and criticality. "More
+ * search and three filters -- plant, vendor and stage. Criticality was the
+ * fourth until 7-Dec-2026, when the client asked for it to go; the rating is
+ * still on the line, in the optional column and on the detail page. "More
  * filters" (declaration, due date, days open) went on 4-Nov-2026: the quick
  * views cover the first two. Every filter that is set shows as a removable
  * chip -- including the ones the Overview's links and older links set
@@ -254,10 +264,6 @@ export function RepairRegisterTable({
       label: `${filters.stageAging.replace("-", "–")} days in stage${viewsWork ? "" : " (not applied)"}`,
     },
     !viewsWork && filters.view && { key: "view", label: `${filters.view} (not applied)` },
-    filters.criticality && {
-      key: "criticality",
-      label: `Criticality: ${filters.criticality === "none" ? "Not rated" : filters.criticality}`,
-    },
     filters.declarationStatus && {
       key: "declarationStatus",
       label: `Declaration: ${DECLARATION[filters.declarationStatus]?.label ?? filters.declarationStatus}`,
@@ -292,7 +298,6 @@ export function RepairRegisterTable({
       vendor: undefined,
       repairStatus: undefined,
       overdue: undefined,
-      criticality: undefined,
       declarationStatus: undefined,
       aging: undefined,
       stageAging: undefined,
@@ -453,14 +458,14 @@ export function RepairRegisterTable({
           )}
           className="sm:w-40"
         />
-        {/* FR-10 asks for the register to be filterable by criticality. */}
-        <UrlSelect
-          value={filters.criticality ?? ""}
-          onChange={(value) => push({ criticality: value })}
-          allLabel="All criticalities"
-          options={choices(facets.criticalities, filters.criticality)}
-          className="sm:w-44"
-        />
+        {/* No criticality filter since 7-Dec-2026. FR-10 asks for one and the
+            register carried it from the start; it was taken out at the
+            client's request. The rating is still on the line -- the optional
+            Criticality column and the detail page both show it -- so nothing
+            was lost but the narrowing. Put it back by restoring this control,
+            its chip, its clearAll key and `criticality` in RegisterFilters:
+            the backend still accepts the parameter and still sends the
+            facet. */}
       </div>
 
       <FilterChips chips={chips} onRemove={(key) => push({ [key]: undefined })} onClear={clearAll} />
@@ -488,6 +493,12 @@ export function RepairRegisterTable({
                   <Head source="lineType">Type</Head>
                   <Head source="repairPr">Repair PR</Head>
                   <Head source="reservation">Reservation</Head>
+                  {/* The two people, each beside the document it comes from:
+                      the requester off the reservation, the typist off the
+                      PR. Both before the "how it is going" columns, as Type
+                      and Repair PR are -- they say what the row IS. */}
+                  <Head wrap source="requestedBy">Requested by</Head>
+                  <Head wrap source="prRaisedBy">PR raised by</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
                   <Head source="stage">Stage</Head>
@@ -585,6 +596,28 @@ export function RepairRegisterTable({
                             —
                           </span>
                         )}
+                      </Cell>
+                      <Cell wrap>
+                        <PersonCell
+                          user={sapUser(c.reservedBy, c.reservedByName)}
+                          purchase={c.lineType === "NEW_PURCHASE"}
+                          naTitle="A new purchase is not raised from a reservation, so SAP records nobody as having asked for it. Not a missing value."
+                          emptyTitle="SAP sent no user on this line's reservation (RESB.USNAM)."
+                          knownTitle="Who raised the reservation (RESB.USNAM) — the person who wanted the unit off the machine."
+                        />
+                      </Cell>
+                      <Cell wrap>
+                        {/* Never NA: every line is raised from a requisition,
+                            so ERNAM always has a value. On a new purchase it
+                            is usually a desk (REP, GINCO, OAR) rather than a
+                            person, and that desk is the only name the line
+                            has. */}
+                        <PersonCell
+                          user={sapUser(c.raisedBy, c.raisedByName)}
+                          purchase={false}
+                          emptyTitle="SAP sent no user on this requisition (EBAN.ERNAM)."
+                          knownTitle="Who keyed the requisition in (EBAN.ERNAM). Not necessarily who wanted the part."
+                        />
                       </Cell>
                       <Cell wrap>
                         <span title={c.plant.name}>{plantShort(c.plant.name)}</span>
@@ -769,6 +802,60 @@ function SortButton({
  * purchases (5,392 of 7,889 on the 24-Nov-2026 export), and tinting the
  * majority would make the table louder without saying anything.
  */
+/**
+ * A SAP user in a register cell: the name on top, the ID underneath where SAP
+ * gives both, the ID alone where it does not.
+ *
+ * Three states, and the whole point is that they read differently:
+ *
+ * - a user — the name, with the SAP ID under it;
+ * - **"NA"** — this line cannot have one. A new purchase is not raised from a
+ *   reservation, so nobody is recorded as having asked for it. Ruled 7-Dec-2026;
+ *   the detail page answers the same case by hiding the row, which a fixed
+ *   table cannot do;
+ * - **"Not recorded"** — this line could have one and SAP did not send it.
+ *
+ * Collapsing the last two is the mistake to avoid. "Not recorded" on a line
+ * where the value can never arrive reads as a gap in the feed, and someone
+ * raises a ticket for data that was never going to come.
+ */
+function PersonCell({
+  user,
+  purchase,
+  naTitle,
+  emptyTitle,
+  knownTitle,
+}: {
+  user: SapUser | null
+  purchase: boolean
+  naTitle?: string
+  emptyTitle: string
+  knownTitle: string
+}) {
+  if (purchase && !user) {
+    return (
+      <span className="text-muted-foreground" title={naTitle}>
+        NA
+      </span>
+    )
+  }
+  if (!user) {
+    return (
+      <span className="text-muted-foreground" title={emptyTitle}>
+        Not recorded
+      </span>
+    )
+  }
+  return (
+    <span className="flex flex-col gap-0.5" title={knownTitle}>
+      <span className="text-[13px] leading-tight [overflow-wrap:anywhere]">{user.name}</span>
+      {user.sapId && (
+        <span className="font-mono text-[11px] leading-tight text-muted-foreground">{user.sapId}</span>
+      )}
+    </span>
+  )
+}
+
 function LineTypeTag({ lineType }: { lineType?: RegisterLineType }) {
   const purchase = lineType === "NEW_PURCHASE"
   return (

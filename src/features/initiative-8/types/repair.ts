@@ -208,11 +208,21 @@ export interface RepairChain {
    * which is the department code.
    */
   raisedBy?: string
-  /** RKPF.USNAM — who raised the reservation, so on a repair the person who
-   *  wanted the unit. Undefined until SAP sends RKPF; never set on a new
-   *  purchase, which has no reservation. */
+  /** The name SAP gives `raisedBy`, where it knows it. Undefined is routine:
+   *  the name map is built from the reservation extract, so a user who has
+   *  only ever raised requisitions — and every desk account — is not in it,
+   *  and the ID is shown alone rather than invented. */
+  raisedByName?: string
+  /** RESB.USNAM — who raised the reservation, so on a repair the person who
+   *  wanted the unit. Sent since SAP's December 2026 transport. Never set on
+   *  a new purchase, which has no reservation: that is a fact about the line,
+   *  not a gap, and the screens say the two differently. */
   reservedBy?: string
-  /** RKPF.RSDAT — the reservation's base date. Same story as `reservedBy`. */
+  /** The name SAP gives `reservedBy`. Much better covered than
+   *  `raisedByName` — the map is built from exactly this ID's table. */
+  reservedByName?: string
+  /** RESB.CRDAT — when the reservation was created. Never set on a new
+   *  purchase, same reason as `reservedBy`. */
   reservationDate?: string
 
   /**

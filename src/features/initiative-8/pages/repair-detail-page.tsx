@@ -27,6 +27,7 @@ import { REGISTER_PATH } from "@/features/initiative-8/data/live-register"
 import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-detail"
 import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import { sapUser, type SapUser } from "@/features/initiative-8/utils/sap-user"
 import { NO_PO_YET, repairRequestBanner, requesterText } from "@/features/initiative-8/utils/repair-request"
 import { declarationDisplay, declarationLinkLabel } from "@/features/initiative-8/utils/declaration"
 import {
@@ -332,25 +333,30 @@ export function RepairDetailPage({
                   <Faint>Not recorded</Faint>
                 )}
               </Fact>
-              <Fact label="Raised by">
-                {chain.raisedBy ? (
-                  <span className="font-mono text-[13.5px]" title="SAP user who keyed the requisition in (EBAN-ERNAM)">
-                    {chain.raisedBy}
-                  </span>
-                ) : (
-                  <Faint>Not recorded</Faint>
-                )}
+              {/* "PR raised by", not "Raised by", since 7-Dec-2026: the
+                  register now shows this beside Requested by, and two
+                  columns a glance apart both reading "...by" told nobody
+                  which was which. Naming the document it comes from does. */}
+              <Fact label="PR raised by">
+                <PersonFact
+                  user={sapUser(chain.raisedBy, chain.raisedByName)}
+                  title="SAP user who keyed the requisition in (EBAN-ERNAM). Not necessarily who wanted the part."
+                  emptyTitle="SAP sent no user on this requisition (EBAN-ERNAM)."
+                />
               </Fact>
               {!isPurchase && (
                 <>
+                  {/* Hidden on a new purchase rather than showing the
+                      register's "NA": a fact that is not there asks no
+                      question, where a row reading NA invites one. The
+                      register has no choice -- a fixed table cannot drop a
+                      cell -- and this page does. */}
                   <Fact label="Requested by">
-                    {chain.reservedBy ? (
-                      <span className="font-mono text-[13.5px]">{chain.reservedBy}</span>
-                    ) : (
-                      <Faint title="Who raised the reservation (RKPF-USNAM). SAP does not send this yet.">
-                        Not recorded
-                      </Faint>
-                    )}
+                    <PersonFact
+                      user={sapUser(chain.reservedBy, chain.reservedByName)}
+                      title="Who raised the reservation (RESB-USNAM) — the person who wanted the unit off the machine."
+                      emptyTitle="Who raised the reservation (RESB-USNAM). SAP sent none on this one."
+                    />
                   </Fact>
                   {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
                       only for a manual reservation; for an order component --
@@ -531,6 +537,33 @@ function Faint({ children, title }: { children: ReactNode; title?: string }) {
   return (
     <span className="font-normal text-muted-foreground" title={title}>
       {children}
+    </span>
+  )
+}
+
+/**
+ * A SAP user as a fact: the name, with SAP's own ID under it where there is
+ * one to show. The ID stays visible because it is what someone looks the
+ * person up by in SAP, and it is all there is when SAP knows no name.
+ */
+function PersonFact({
+  user,
+  title,
+  emptyTitle,
+}: {
+  user: SapUser | null
+  title: string
+  emptyTitle: string
+}) {
+  if (!user) return <Faint title={emptyTitle}>Not recorded</Faint>
+  return (
+    <span className="flex flex-col gap-0.5" title={title}>
+      <span className="text-[14.5px] leading-tight break-words">{user.name}</span>
+      {user.sapId && (
+        <span className="font-mono text-[12px] leading-tight font-normal text-muted-foreground">
+          {user.sapId}
+        </span>
+      )}
     </span>
   )
 }

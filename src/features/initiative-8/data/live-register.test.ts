@@ -332,6 +332,9 @@ describe("parseRegisterParams and registerHref", () => {
         vendor: "none",
         repairStatus: "PO Issued",
         overdue: "OVERDUE",
+        // Still in the URL, and deliberately not read back since
+        // 7-Dec-2026: an old bookmark must not keep narrowing the register
+        // from a filter the screen no longer shows or can clear.
         criticality: "CRITICAL",
         declarationStatus: "Required",
         aging: "60+",
@@ -346,7 +349,6 @@ describe("parseRegisterParams and registerHref", () => {
         vendor: "none",
         repairStatus: "PO Issued",
         overdue: "OVERDUE",
-        criticality: "CRITICAL",
         declarationStatus: "Required",
         aging: "60+",
         lateAging: "16-30",
@@ -380,7 +382,6 @@ describe("parseRegisterParams and registerHref", () => {
       vendor: "none",
       repairStatus: "At Vendor",
       overdue: "NO_DUE_DATE",
-      criticality: "none",
       declarationStatus: "Flagged",
       aging: "0-15",
       lateAging: "60+",
@@ -490,11 +491,9 @@ describe("loadRegisterPage", () => {
       { value: "none", label: "Unknown vendor" },
     ])
     expect(facets.repairStatuses).toEqual(["PO Issued", "At Vendor"])
-    expect(facets.criticalities).toEqual([
-      { value: "CRITICAL", label: "CRITICAL" },
-      { value: "NORMAL", label: "NORMAL" },
-      { value: "none", label: "Not recorded" },
-    ])
+    // The criticality facet is still sent and no longer read: the filter it
+    // fed came off the screen on 7-Dec-2026.
+    expect(facets).not.toHaveProperty("criticalities")
   })
 
   it("falls back to the page's rows when the backend sends no facets", async () => {
@@ -511,7 +510,6 @@ describe("loadRegisterPage", () => {
       { value: "0001000123", label: "0001000123" },
       { value: "none", label: "Unknown vendor" },
     ])
-    expect(facets.criticalities.map((c) => c.value)).toEqual(["CRITICAL", "none"])
   })
 
   it("lists the departments the backend sends, named when it knows the name", async () => {
