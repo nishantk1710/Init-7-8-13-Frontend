@@ -30,10 +30,12 @@ export const I08_COLUMN_SOURCES = {
   reservation:
     "SAP: RESB-RSNUM — the repair order whose 543 line raised this line's PR · empty on a new purchase, which no reservation raises",
   vendor: "SAP: EKKO-LIFNR (supplier) · name from LFA1-NAME1",
-  requestedBy:
-    "SAP: RESB-USNAM — who raised the repair order's reservation, so the person who wanted the unit off the machine · NA on a new purchase, which no reservation raises · the name beside the ID is SAP's own (RESB NAME_TEXT)",
+  requester:
+    "Spares AI: the Requester box of the assistant session behind the line · otherwise SAP: RESB-WEMPF (goods recipient) on the repair order's reservation, as typed · NA on a new purchase, which no reservation raises",
+  createdBy:
+    "Spares AI: the user signed in when the assistant ran (sign-in name and e-mail) · otherwise, or before real sign-in, SAP: RESB-USNAM — who created the repair order's reservation, named from RESB NAME_TEXT · NA on a new purchase",
   prRaisedBy:
-    "SAP: EBAN-ERNAM — who keyed the requisition in, which is not necessarily who wanted the part · a desk (REP, GINCO, OAR) on most new purchases · a name appears only where SAP knows that user from a reservation, otherwise the ID stands alone",
+    "SAP: EBAN-ERNAM — who keyed the requisition in, as SAP holds it (a user ID) · a desk (REP, GINCO, OAR) on most new purchases",
   department:
     "SAP: EBAN-AFNAM (requisitioner) on the line's PR · a 5-digit department code on a repair, a desk (REP, BINCO, GINCO, OAR, POD, BMW) on a new purchase · the name beside a code is Spares AI's department list",
   stage:
@@ -41,7 +43,7 @@ export const I08_COLUMN_SOURCES = {
   expectedBack:
     "SAP: the earliest EKET-EINDT over the line's schedule lines · a line with no EKET row has no date agreed, which is not the same as on time",
   daysOpen:
-    "Calculated from SAP: data date − the date the line was raised (EKKO-AEDAT; EKPO's own creation date is not delivered)",
+    "Calculated from SAP: data date − the date the line was raised (EKKO-AEDAT; EKPO's own creation date is not delivered) · a closed line (EKPO-ELIKZ) reads Received, or Closed, not received where nothing came back",
   declaration: "Spares AI: the condition declared in the reservation assistant, by whoever took the faulty unit out",
   qtyUnderRepair:
     "Calculated from SAP: EKPO-MENGE less what has been received against the line (MSEG 101 less 102, less 122 plus 123)",

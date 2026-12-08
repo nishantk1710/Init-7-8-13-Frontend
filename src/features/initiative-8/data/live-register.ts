@@ -177,9 +177,12 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     sapDocType: row.sapDocType ?? undefined,
     flagged: row.flagged === true,
     raisedBy: row.raisedBy ?? undefined,
-    raisedByName: row.raisedByName ?? undefined,
     reservedBy: row.reservedBy ?? undefined,
     reservedByName: row.reservedByName ?? undefined,
+    goodsRecipient: orUndefined(row.goodsRecipient),
+    requestedFor: orUndefined(row.requestedFor),
+    createdByUser: orUndefined(row.createdByUser),
+    createdByUserEmail: orUndefined(row.createdByUserEmail),
     reservationDate: row.reservationDate ?? undefined,
     reservation: orUndefined(row.reservation),
 

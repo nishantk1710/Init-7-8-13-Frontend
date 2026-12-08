@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { EmptyValue } from "@/features/initiative-13/components/empty-value"
 import { DataTable, FITTED_TABLE } from "@/features/initiative-13/components/ui/data-table"
 import { requiredBy } from "@/features/initiative-13/utils/required-by"
-import { sapRequester } from "@/features/initiative-13/utils/sap-requester"
+import { reservationCreatedBy, reservationRequester } from "@/features/initiative-13/utils/sap-requester"
 import { DocNo } from "@/features/initiative-13/components/ui/doc-no"
 import { StatusPill } from "@/features/initiative-13/components/ui/status-pill"
 import type { DisplayTone } from "@/features/initiative-13/utils/oar-display"
@@ -70,33 +70,39 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
   }
 
   return (
-    <DataTable className={FITTED_TABLE} widths={[19, 10, 12, 8, 11, 14, 14, 12]} minWidth={1000}>
+    <DataTable className={FITTED_TABLE} widths={[17, 9, 11, 7, 10, 12, 12, 11, 11]} minWidth={1100}>
       <TableHeader>
         <TableRow>
-          <ColumnHead source="material" className="w-[19%]">Material</ColumnHead>
-          <ColumnHead source="reservation" className="w-[10%]">Reservation</ColumnHead>
+          <ColumnHead source="material" className="w-[17%]">Material</ColumnHead>
+          <ColumnHead source="reservation" className="w-[9%]">Reservation</ColumnHead>
           <ColumnHead
             source="requiredBy"
             note="When the part is needed: the requirement date typed in SAP if somebody typed one; otherwise the planned consumption window given in the assistant; otherwise Not recorded (raised directly in SAP, with SAP's pre-filled date left as it was)."
-            className="w-[12%]"
+            className="w-[11%]"
           >
             Required by
           </ColumnHead>
-          <ColumnHead source="reservedQty" className="w-[8%] text-right">Qty</ColumnHead>
+          <ColumnHead source="reservedQty" className="w-[7%] text-right">Qty</ColumnHead>
           <ColumnHead
             source="issuedOnReservation"
-            className="w-[11%] text-right"
+            className="w-[10%] text-right"
             note="Quantity issued against this reservation (MSEG 201/261, less 202/262 reversals), with the latest issue date (MKPF-BUDAT)"
           >
             Issued
           </ColumnHead>
-          <ColumnHead source="stage" note="How far the reservation has got: Reserved → PR raised → PO raised → Received → Issued" className="w-[14%] !pl-5">Stage</ColumnHead>
+          <ColumnHead source="stage" note="How far the reservation has got: Reserved → PR raised → PO raised → Received → Issued" className="w-[12%] !pl-5">Stage</ColumnHead>
           <ColumnHead source="sessionItemText">Session (item text)</ColumnHead>
           <ColumnHead
             source="requester"
-            note="Who the part was for, as typed in the assistant's Requester box. For a Non-AI reservation, the SAP user who created it (RKPF-USNAM)."
+            note="Who the part is for. Assistant: the name typed in its Requester box. Non-AI: SAP's goods recipient (RESB-WEMPF), exactly as typed in SAP; free text, so it can be a name, a user ID, a role or a place."
           >
             Requester
+          </ColumnHead>
+          <ColumnHead
+            source="createdBy"
+            note="Assistant: who was signed in when the assistant was used, with their e-mail underneath (until real sign-in is on, the SAP user instead). Non-AI: the SAP user who created the reservation (RKPF-USNAM), by the name SAP gives that user (RESB NAME_TEXT), with the user ID underneath."
+          >
+            Created by
           </ColumnHead>
         </TableRow>
       </TableHeader>
@@ -153,6 +159,9 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
             <TableCell className="whitespace-normal">
               <RequesterCell row={row} />
             </TableCell>
+            <TableCell className="whitespace-normal">
+              <CreatedByCell row={row} />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -199,44 +208,65 @@ function RequiredByCell({ row }: { row: ReservationLedgerRow }) {
 }
 
 /**
- * The requester: the name typed in the assistant for a reservation made through
- * it. A reservation raised directly in SAP (Non-AI) shows the SAP user who
- * created it (RKPF-USNAM): by the name SAP gives that user (RESB NAME_TEXT)
- * with the ID underneath, or the ID alone when SAP sends no name. Until SAP's
- * extract carries USNAM it reads as a placeholder: RESB-WEMPF is the goods
- * recipient (often a system user or a role), not who asked.
+ * Requester (user, 7 Dec 2026): the name typed in the assistant for a
+ * reservation made through it; otherwise SAP's goods recipient (RESB-WEMPF),
+ * shown exactly as typed. See `reservationRequester`.
  */
 function RequesterCell({ row }: { row: ReservationLedgerRow }) {
-  if (row.requesterName) {
-    return <span className="text-[11px] text-foreground [overflow-wrap:anywhere]">{row.requesterName}</span>
-  }
-  if (row.sessionId) {
+  const requester = reservationRequester(row)
+  if (requester.kind === "none") {
     return (
-      <span className="text-[11px] text-muted-foreground" title="Made through the assistant, but no name was typed in its Requester box.">
-        Not given
-      </span>
-    )
-  }
-  const sapUser = sapRequester(row)
-  if (sapUser) {
-    return (
-      <span
-        className="flex flex-col gap-0.5"
-        title="Raised directly in SAP, without the assistant (Non-AI). The SAP user who created the reservation (RKPF-USNAM), named as SAP names that user (RESB NAME_TEXT)."
-      >
-        <span className="text-[11px] text-foreground [overflow-wrap:anywhere]">{sapUser.name}</span>
-        <span className="text-[10px] text-muted-foreground [overflow-wrap:anywhere]">
-          {sapUser.sapId ? `${sapUser.sapId} · ` : ""}Non-AI · SAP user
-        </span>
+      <span className="text-[11px] text-muted-foreground" title={requester.hint}>
+        {requester.text}
       </span>
     )
   }
   return (
     <span
-      className="text-[11px] text-muted-foreground"
-      title="Raised directly in SAP, without the assistant (Non-AI). SAP's extract has not sent the user who created it (RKPF-USNAM). RESB-WEMPF is the goods recipient, not who asked."
+      className="text-[11px] text-foreground [overflow-wrap:anywhere]"
+      title={
+        requester.kind === "assistant"
+          ? "As typed in the assistant's Requester box."
+          : "SAP's goods recipient (RESB-WEMPF), as typed in SAP."
+      }
     >
-      Non-AI: not recorded
+      {requester.text}
+    </span>
+  )
+}
+
+/**
+ * Created by (user, 7 Dec 2026). See `reservationCreatedBy`: for an assistant
+ * reservation, whoever was signed in (e-mail underneath); otherwise the SAP user
+ * who created it (RKPF-USNAM), by SAP's name for them with the ID underneath.
+ * Not recorded on reservations made through the MII interface or generated by
+ * SAP itself.
+ */
+function CreatedByCell({ row }: { row: ReservationLedgerRow }) {
+  const createdBy = reservationCreatedBy(row)
+  if (!createdBy) {
+    return (
+      <span
+        className="text-[11px] text-muted-foreground"
+        title="SAP sent no user for this reservation (RKPF-USNAM): made through an interface (MII) or generated by SAP itself."
+      >
+        Not recorded
+      </span>
+    )
+  }
+  return (
+    <span
+      className="flex flex-col gap-0.5"
+      title={
+        createdBy.kind === "signedIn"
+          ? "Signed in to Spares AI when the assistant was used for this reservation."
+          : "The SAP user who created the reservation (RKPF-USNAM), named as SAP names that user (RESB NAME_TEXT)."
+      }
+    >
+      <span className="text-[11px] text-foreground [overflow-wrap:anywhere]">{createdBy.name}</span>
+      {createdBy.detail ? (
+        <span className="text-[10px] text-muted-foreground [overflow-wrap:anywhere]">{createdBy.detail}</span>
+      ) : null}
     </span>
   )
 }

@@ -789,10 +789,15 @@ export interface ReservationLedgerRow {
   sessionReference: string | null
   /** The name in the assistant's Requester box. Null for a reservation raised directly in SAP (Non-AI). */
   requesterName: string | null
-  /** RKPF-USNAM: the SAP user who created the reservation -- the requester of a Non-AI one. Null until SAP's extract carries it. */
+  /** RKPF-USNAM: the SAP user who created the reservation (Created by). Null where SAP sends none (MII interface, SAP-generated). */
   createdBy?: string | null
   /** The name SAP gives that user (RESB NAME_TEXT), from any reservation the same user created. Null when SAP sends none. */
   createdByName?: string | null
+  /** RESB-WEMPF, the goods recipient: free text typed in SAP (a name, ID, role or place). The Requester column, as typed. */
+  goodsRecipient?: string | null
+  /** Assistant reservations: who was signed in when the assistant ran (real sign-in only). Null otherwise. */
+  createdByUser?: string | null
+  createdByUserEmail?: string | null
   sgtxt: string | null
   uatSimulated: boolean
   /**

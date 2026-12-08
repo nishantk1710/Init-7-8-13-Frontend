@@ -25,7 +25,9 @@ export const COLUMN_SOURCES = {
     "Calculated from SAP: RESB-BANFN → EBAN (PR) → EKPO (PO) → EKBE (receipts) → MSEG 201/261 (issues), deletion flags RESB-XLOEK / EBAN-LOEKZ",
   sessionItemText: "SAP: RESB-SGTXT (item text), read for the request (R…) or session (S…) ID",
   requester:
-    "Spares AI: the Requester box of the assistant session the reservation's item text names. Non-AI: SAP RKPF-USNAM (the user who created the reservation), named from RESB NAME_TEXT",
+    "Spares AI: the Requester box of the assistant session the reservation's item text names · Non-AI: SAP RESB-WEMPF (goods recipient), as typed",
+  createdBy:
+    "Spares AI: the user signed in when the assistant ran (sign-in name and e-mail) · Non-AI, or before real sign-in: SAP RKPF-USNAM (the user who created the reservation), named from RESB NAME_TEXT",
 
   // --- procurement lines
   poPr: "SAP: EKPO-EBELN / EBELP (PO / item) · EBAN-BANFN / BNFPO (PR / item)",
