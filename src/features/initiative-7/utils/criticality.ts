@@ -2,6 +2,20 @@
 
 import type { CriticalityTier } from "@/features/initiative-7/types/criticality"
 
+/**
+ * The tiers the page offers as tiles and as a filter. DORMANT and CAPITAL are left out: at the platform's plants
+ * (1300, 1500) MARC holds no active material with either -- Capital (K) occurs only at 2000 / 3000, and every
+ * Dormant (D) row at 1300 / 1500 is flagged for deletion (checked against n_marc, 8 Dec 2026). The wire type keeps
+ * all seven, so a row SAP does mark D or K still gets its badge in the table.
+ */
+export const SHOWN_TIERS = [
+  "CRITICAL",
+  "IMPACT",
+  "INSURANCE",
+  "NORMAL",
+  "OBSOLETE",
+] as const satisfies readonly CriticalityTier[]
+
 export const TIER_LABEL: Record<CriticalityTier, string> = {
   CRITICAL: "Critical",
   IMPACT: "Impact",
