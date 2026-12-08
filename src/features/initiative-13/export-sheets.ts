@@ -186,6 +186,9 @@ export async function exportReservationLedgerSheet(
       "Plant",
       "MRP type",
       "Reservation",
+      // The screen's column since 8 Dec 2026 (RESB-CRDAT); Required by stays
+      // here, where a spreadsheet has the width for both.
+      "Created",
       "Required by",
       "SAP requirement date",
       "Qty",
@@ -204,13 +207,15 @@ export async function exportReservationLedgerSheet(
       r.plant,
       r.mrpType ?? null,
       reservation(r.reservationNumber, r.reservationItem),
+      r.createdDate,
       requiredByText(r),
       r.requirementDate,
       r.reservationQuantity,
       r.issuedQuantity,
       r.lastIssueDate,
       lifecycleView(r.lifecycleStatus).label,
-      r.sessionReference,
+      // As the screen says it: Non-AI when no assistant session is behind it.
+      r.sessionReference ?? r.sessionId ?? "Non-AI",
       r.sgtxt,
       // Assistant: its Requester box. Non-AI: RESB-WEMPF as typed in SAP (as the table shows it).
       reservationRequester(r).text,

@@ -166,6 +166,10 @@ export type ApiRepairChain = {
   reservationDate?: string | null
   /** RESB.RSNUM of the repair order behind this line's PR; null is normal. */
   reservation?: string | null
+  /** RESB.RSPOS: the item of that reservation naming the PR (8-Dec-2026). */
+  reservationItem?: string | null
+  /** EKKO.ERNAM: who created the PO, as the code SAP holds (8-Dec-2026). */
+  poCreatedBy?: string | null
 
   /** Null on the 455 lines whose purchase-order header is not in the extract. */
   vendor: string | null

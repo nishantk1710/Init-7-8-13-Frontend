@@ -2,8 +2,16 @@ import { Check } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-/** `date`: when the step's document was created, shown under its detail (8 Dec 2026). */
-export type Step = { key: string; label: string; reached: boolean; detail?: string; date?: string | null }
+/** `date`: when the step's document was created, shown under its detail;
+ *  `by`: who created it, as SAP holds the user (8 Dec 2026). */
+export type Step = {
+  key: string
+  label: string
+  reached: boolean
+  detail?: string
+  date?: string | null
+  by?: string | null
+}
 
 function readOut(steps: Step[]): string {
   return steps.map((s) => `${s.label}: ${s.reached ? "reached" : "not reached"}`).join(", ")
@@ -80,6 +88,11 @@ export function Stepper({ steps, className }: { steps: Step[]; className?: strin
               <span className={cn("text-xs", step.reached ? "text-foreground" : "text-muted-foreground")}>{step.detail}</span>
             )}
             {step.date && <span className="text-xs text-muted-foreground">{step.date}</span>}
+            {step.by && (
+              <span className="text-xs text-muted-foreground" title="The SAP user who created it (ERNAM), as SAP holds it">
+                by <span className="font-mono">{step.by}</span>
+              </span>
+            )}
           </li>
         ))}
       </ol>

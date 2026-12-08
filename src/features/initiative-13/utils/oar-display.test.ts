@@ -127,6 +127,15 @@ describe("journeySteps", () => {
     expect(journeySteps(entry).every((s) => s.date === null)).toBe(true)
   })
 
+  it("dates the PO step (EKKO-AEDAT) and names who created the PR and PO (ERNAM)", () => {
+    const dated = { ...entry, prCreatedBy: "6038084", poCreatedOn: "2026-09-10", poCreatedBy: "BINCO " }
+    const steps = journeySteps(dated)
+    expect(steps[2].date).toContain("2026")
+    expect(steps.map((s) => s.by)).toEqual([null, "6038084", "BINCO", null])
+    // An older backend sends neither: no "by" line.
+    expect(journeySteps(entry).every((s) => s.by === null)).toBe(true)
+  })
+
   it("starts a stock refill at its PR, and never shows a goods issue", () => {
     const refill = { ...entry, reservationNumber: null, firstGiDate: "2026-10-09" }
     expect(journeySteps(refill).map((s) => s.key)).toEqual(["pr", "po", "gr"])

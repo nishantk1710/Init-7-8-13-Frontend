@@ -1,8 +1,9 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Plus } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, MessagesSquare, Plus } from "lucide-react"
 
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TablePagination } from "@/components/shared/table-pagination"
@@ -41,10 +42,13 @@ import {
 } from "@/features/initiative-8/utils/repair-request"
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
 import {
+  NO_RESERVATION_TITLE,
   closedLineText,
+  hasNoReservation,
   prRaisedBy,
   registerCreatedBy,
   registerRequester,
+  reservationLabel,
   type Person,
 } from "@/features/initiative-8/utils/sap-user"
 import {
@@ -123,7 +127,9 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // 7-Dec-2026 and the rest gave up a little each: a name needs more room than
 // a code, and Material still leads by a distance. Requester joined later the
 // same day, with the table's floor raised to make room rather than squeezing.
-const DEFAULT_WIDTHS = [14, 9, 12, 9, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
+// Session joined after Reservation on 8-Dec-2026 (the assistant session behind
+// an AI reservation), and Reservation widened for RSNUM/RSPOS.
+const DEFAULT_WIDTHS = [14, 9, 12, 10, 8, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -139,7 +145,7 @@ const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 1
 // 1180 until 7-Dec-2026, when Requested by and PR raised by joined: two name
 // columns at the same floor would have squeezed the rest rather than widened
 // the table, and the sticky scrollbar is there precisely so it may widen.
-const BASE_MIN_WIDTH_PX = 1560
+const BASE_MIN_WIDTH_PX = 1700
 const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
@@ -514,13 +520,14 @@ export function RepairRegisterTable({
                   <Head source="lineType">Type</Head>
                   <Head source="repairPr">Repair PR</Head>
                   <Head source="reservation">Reservation</Head>
+                  <Head source="session">Session</Head>
                   {/* The people, as Initiative 13 shows them (7-Dec-2026):
                       Requester (who the unit is for) and Created by (who
                       raised the reservation), then the PR's typist. All before
                       the "how it is going" columns, as Type and Repair PR are
                       -- they say what the row IS. */}
                   <Head wrap source="requester">Requester</Head>
-                  <Head wrap source="createdBy">Created by</Head>
+                  <Head wrap source="createdBy">Reservation created by</Head>
                   <Head wrap source="prRaisedBy">PR raised by</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
@@ -607,24 +614,48 @@ export function RepairRegisterTable({
                         </span>
                       </Cell>
                       <Cell>
+                        {/* RSNUM/RSPOS (8-Dec-2026); NA on a line raised
+                            directly as a PR, where none can exist. */}
                         {c.reservation ? (
-                          <span className="font-mono text-[12.5px] whitespace-nowrap" title="The repair order's reservation (RESB.RSNUM)">
-                            {c.reservation}
+                          <span
+                            className="font-mono text-[12.5px] whitespace-nowrap"
+                            title="The repair order's reservation and item (RESB.RSNUM / RSPOS)"
+                          >
+                            {reservationLabel(c)}
                           </span>
                         ) : (
-                          <span
-                            className="text-muted-foreground"
-                            title="No repair order names this PR — normal for a line raised outside the reservation flow"
+                          <span className="text-muted-foreground" title={NO_RESERVATION_TITLE}>
+                            NA
+                          </span>
+                        )}
+                      </Cell>
+                      <Cell>
+                        {/* The assistant session behind the line, as Initiative
+                            13's Reservations tab shows it (8-Dec-2026): how an
+                            AI reservation is told from one raised in SAP. */}
+                        {c.declarationSessionId ? (
+                          <Link
+                            href={`/assistant/sessions/${encodeURIComponent(c.declarationSessionId)}`}
+                            className="inline-flex items-center gap-1 font-mono text-[11.5px] text-i08-link underline-offset-4 hover:underline"
+                            title="Open the assistant session"
                           >
-                            —
+                            <MessagesSquare className="size-3 shrink-0" aria-hidden="true" />
+                            {c.declarationSessionReference ?? c.declarationSessionId}
+                          </Link>
+                        ) : (
+                          <span
+                            className="text-[12.5px] text-muted-foreground"
+                            title="Raised directly in SAP, not through the assistant"
+                          >
+                            Non-AI
                           </span>
                         )}
                       </Cell>
                       <Cell wrap>
                         <PersonCell
                           person={registerRequester(c)}
-                          purchase={c.lineType === "NEW_PURCHASE"}
-                          naTitle="A new purchase is not raised from a reservation, so nobody is recorded as having asked for it. Not a missing value."
+                          purchase={hasNoReservation(c)}
+                          naTitle={NO_RESERVATION_TITLE}
                           emptyTitle={
                             c.declarationSessionId
                               ? "Raised through the assistant, but no name was typed in its Requester box."
@@ -640,8 +671,8 @@ export function RepairRegisterTable({
                       <Cell wrap>
                         <PersonCell
                           person={registerCreatedBy(c)}
-                          purchase={c.lineType === "NEW_PURCHASE"}
-                          naTitle="A new purchase is not raised from a reservation, so SAP records nobody as having created one. Not a missing value."
+                          purchase={hasNoReservation(c)}
+                          naTitle={NO_RESERVATION_TITLE}
                           emptyTitle="SAP sent no user on this line's reservation (RESB.USNAM)."
                           knownTitle={
                             c.declarationSessionId && c.createdByUser

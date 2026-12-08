@@ -111,6 +111,9 @@ export type JourneyStep = {
   /** When the step's document was created, formatted; null where SAP has no
    *  date or the step is not a document (8 Dec 2026). */
   date: string | null
+  /** Who created the step's document, as SAP holds the user (ERNAM): the PR
+   *  and the PO only (8 Dec 2026). Null where SAP sent none. */
+  by: string | null
 }
 
 function docRef(prefix: string, number: string | null, item: string | null): string | null {
@@ -129,9 +132,10 @@ function dateRange(first: string | null, latest: string | null): string | null {
  * the PR (RESB-BANFN); a stock refill starts at its PR.
  */
 export function journeySteps(entry: UtilisationLedgerEntry): JourneyStep[] {
-  // The last entry: the document's creation date -- RESB-CRDAT for the
-  // reservation, EBAN-BADAT for the PR (8 Dec 2026).
-  type Row = [JourneyStep["key"], string, string | null, string, string | null | undefined]
+  // The last two entries: the document's creation date -- RESB-CRDAT for
+  // the reservation, EBAN-BADAT for the PR, EKKO-AEDAT for the PO -- and who
+  // created it, EBAN-ERNAM / EKKO-ERNAM (8 Dec 2026).
+  type Row = [JourneyStep["key"], string, string | null, string, string | null | undefined, string | null | undefined]
   const raisedBy: Row[] = entry.reservationNumber
     ? [
         [
@@ -140,21 +144,37 @@ export function journeySteps(entry: UtilisationLedgerEntry): JourneyStep[] {
           docRef("Rsnum", entry.reservationNumber, entry.reservationItem),
           "Not linked",
           entry.reservationCreatedOn,
+          null,
         ],
       ]
     : []
   const rows: Row[] = [
     ...raisedBy,
-    ["pr", "PR", docRef("PR", entry.prNumber, entry.prItem), "Not linked", entry.prNumber ? entry.prCreatedOn : null],
-    ["po", "PO", docRef("PO", entry.poNumber, entry.poItem), "Not linked", null],
-    ["gr", "Goods receipt", dateRange(entry.firstGrDate, entry.latestGrDate), "No goods receipt yet", null],
+    [
+      "pr",
+      "PR",
+      docRef("PR", entry.prNumber, entry.prItem),
+      "Not linked",
+      entry.prNumber ? entry.prCreatedOn : null,
+      entry.prNumber ? entry.prCreatedBy : null,
+    ],
+    [
+      "po",
+      "PO",
+      docRef("PO", entry.poNumber, entry.poItem),
+      "Not linked",
+      entry.poNumber ? entry.poCreatedOn : null,
+      entry.poNumber ? entry.poCreatedBy : null,
+    ],
+    ["gr", "Goods receipt", dateRange(entry.firstGrDate, entry.latestGrDate), "No goods receipt yet", null, null],
   ]
-  return rows.map(([key, label, detail, missing, created]) => ({
+  return rows.map(([key, label, detail, missing, created, by]) => ({
     key,
     label,
     reached: detail !== null,
     detail: detail ?? missing,
     date: created ? formatApiDate(created) : null,
+    by: by?.trim() || null,
   }))
 }
 

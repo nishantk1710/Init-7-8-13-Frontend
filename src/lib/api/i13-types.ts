@@ -231,6 +231,11 @@ export interface UtilisationLedgerEntry {
 
   poNumber: string | null
   poItem: string | null
+  /** EKKO-AEDAT: when the PO was created. Null with no PO, a header older
+   *  than the EKKO extract, or until the next I13 build (8 Dec 2026). */
+  poCreatedOn?: string | null
+  /** EKKO-ERNAM: who created the PO, as the code SAP holds (8 Dec 2026). */
+  poCreatedBy?: string | null
 
   receivedQuantity: number | null
   issuedQuantity: number | null

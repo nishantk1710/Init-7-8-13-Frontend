@@ -28,10 +28,14 @@ import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-deta
 import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import {
+  NO_RESERVATION_TITLE,
   closedLineText,
+  hasNoReservation,
+  poCreatedBy,
   prRaisedBy,
   registerCreatedBy,
   registerRequester,
+  reservationLabel,
   type Person,
 } from "@/features/initiative-8/utils/sap-user"
 import { NO_PO_YET, repairRequestBanner, requesterText } from "@/features/initiative-8/utils/repair-request"
@@ -266,6 +270,116 @@ export function RepairDetailPage({
           <Card className="px-5 pt-4.5 pb-5">
             <h2 className="text-[15.5px] font-semibold text-foreground">Facts</h2>
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3.5">
+              {/* The documents first, each beside who created it (user,
+                  8-Dec-2026): reservation, PR, PO -- the order a repair
+                  happens in -- then everything else. The people are the ERNAM
+                  / USNAM codes as SAP holds them, except on an assistant line,
+                  which shows who used the assistant.
+
+                  A line with no reservation behind it (a repair raised
+                  straight as a PR) reads NA, as the register does: nothing
+                  can be there. A new purchase hides the reservation facts
+                  altogether -- a fact that is not there asks no question,
+                  where a row reading NA invites one. */}
+              {!isPurchase && (
+                <>
+                  <Fact label="Reservation">
+                    {chain.reservation ? (
+                      <span className="font-mono text-[13.5px]" title="SAP: RESB-RSNUM / RSPOS">
+                        {reservationLabel(chain)}
+                      </span>
+                    ) : (
+                      <Faint title={NO_RESERVATION_TITLE}>NA</Faint>
+                    )}
+                  </Fact>
+                  <Fact label="Reservation created by">
+                    <PersonFact
+                      na={hasNoReservation(chain)}
+                      person={registerCreatedBy(chain)}
+                      title={
+                        chain.declarationSessionId && chain.createdByUser
+                          ? "Signed in to Spares AI when the assistant was used for this line."
+                          : "Who created the reservation in SAP (RESB-USNAM)."
+                      }
+                      emptyTitle="Who created the reservation (RESB-USNAM). SAP sent none on this one."
+                    />
+                  </Fact>
+                </>
+              )}
+              <Fact label="Repair PR">
+                <span className="font-mono text-[13.5px]">{docRef(chain.repairPR)}</span>
+              </Fact>
+              <Fact label="PR raised by">
+                <PersonFact
+                  person={prRaisedBy(chain.raisedBy)}
+                  title="SAP user who keyed the requisition in (EBAN-ERNAM), as SAP holds it. Not necessarily who wanted the part."
+                  emptyTitle="SAP sent no user on this requisition (EBAN-ERNAM)."
+                />
+              </Fact>
+              <Fact label="Repair PO">
+                {chain.repairPO ? <span className="font-mono text-[13.5px]">{docRef(chain.repairPO)}</span> : <Faint>Not yet raised</Faint>}
+              </Fact>
+              <Fact label="PO created by">
+                {chain.repairPO ? (
+                  <PersonFact
+                    person={poCreatedBy(chain.poCreatedBy)}
+                    title="SAP user who created the purchase order (EKKO-ERNAM), as SAP holds it."
+                    emptyTitle="SAP sent no user on this purchase order (EKKO-ERNAM), or its header is older than the extract."
+                  />
+                ) : (
+                  <Faint title="No purchase order yet, so nobody has created one.">No PO yet</Faint>
+                )}
+              </Fact>
+              {!isPurchase && (
+                <>
+                  {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
+                      only for a manual reservation; for an order component --
+                      which most repair reservations are -- it is the
+                      maintenance order's creation date. */}
+                  <Fact label="Reservation created">
+                    {!chain.reservation ? (
+                      <Faint title={NO_RESERVATION_TITLE}>NA</Faint>
+                    ) : chain.reservationDate ? (
+                      <span title="RESB-CRDAT. The maintenance order's creation date where the reservation is an order component.">
+                        {i08Date(chain.reservationDate)}
+                      </span>
+                    ) : (
+                      <Faint title="RESB-CRDAT. SAP sent no creation date on this reservation.">Not recorded</Faint>
+                    )}
+                  </Fact>
+                  <Fact label="Requester">
+                    <PersonFact
+                      na={hasNoReservation(chain)}
+                      person={registerRequester(chain)}
+                      title={
+                        chain.declarationSessionId
+                          ? "As typed in the assistant's Requester box."
+                          : "SAP's goods recipient (RESB-WEMPF) on the reservation, as typed in SAP."
+                      }
+                      emptyTitle={
+                        chain.declarationSessionId
+                          ? "Raised through the assistant, but no name was typed in its Requester box."
+                          : "SAP's goods recipient (RESB-WEMPF) is blank on this reservation."
+                      }
+                    />
+                  </Fact>
+                </>
+              )}
+              {/* AFNAM is the department code on a repair PR and a desk tag
+                  (REP, GINCO, OAR) on a new-buy one, so the label changes with
+                  the row rather than calling a desk a department. */}
+              <Fact label={isPurchase ? "Raised for" : "Department"} wide>
+                {chain.requester ? (
+                  <span title={requesterText(chain)}>
+                    <span className="font-mono text-[13.5px]">{chain.requester}</span>
+                    {chain.requesterName && ` · ${chain.requesterName}`}
+                  </span>
+                ) : (
+                  <Faint>Not recorded</Faint>
+                )}
+              </Fact>
+              <Fact label={requested ? "PR raised on" : "Open since"}>{chain.poIssuedAt ?? chain.raisedAt}</Fact>
+              <Fact label="Under repair">{i08Quantity(chain.qtyUnderRepair)}</Fact>
               {stockSplit ? (
                 // Usable and damaged, as the assistant shows them, when the
                 // backend knows the split; the total alone when it does not.
@@ -285,7 +399,6 @@ export function RepairDetailPage({
               <Fact label="Reorder point">
                 {chain.reorderPoint !== undefined ? i08Quantity(chain.reorderPoint) : <Faint>Not recorded</Faint>}
               </Fact>
-              <Fact label="Under repair">{i08Quantity(chain.qtyUnderRepair)}</Fact>
               {/* Unknown when the PO line has no net price: R 0.00 would read as a free repair.
                   In the PO's own currency, and a placeholder price is named as one. */}
               <Fact label="Repair cost">
@@ -311,110 +424,6 @@ export function RepairDetailPage({
                 )}
               </Fact>
               <Fact label="Criticality">{chain.criticality ? humanize(chain.criticality) : <Faint>Not rated</Faint>}</Fact>
-              {/* The reservation the line was raised from, and when (8 Dec 2026):
-                  first of the documents, as the repair begins there --
-                  reservation, then PR, then PO. Not shown on a line no
-                  reservation is behind (a new purchase, or a repair raised
-                  straight as a PR): there is nothing to wait for. */}
-              {chain.reservation && (
-                <>
-                  <Fact label="Reservation">
-                    <span className="font-mono text-[13.5px]" title="SAP: RESB-RSNUM">
-                      {chain.reservation}
-                    </span>
-                  </Fact>
-                  {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
-                      only for a manual reservation; for an order component --
-                      which most repair reservations are -- it is the
-                      maintenance order's creation date. Useful, but not the
-                      thing a "reservation date" label would promise. */}
-                  <Fact label="Reservation created">
-                    {chain.reservationDate ? (
-                      <span title="RESB-CRDAT. The maintenance order's creation date where the reservation is an order component.">
-                        {i08Date(chain.reservationDate)}
-                      </span>
-                    ) : (
-                      <Faint title="RESB-CRDAT. SAP sent no creation date on this reservation.">Not recorded</Faint>
-                    )}
-                  </Fact>
-                </>
-              )}
-              <Fact label="Repair PR">
-                <span className="font-mono text-[13.5px]">{docRef(chain.repairPR)}</span>
-              </Fact>
-              <Fact label="Repair PO">
-                {chain.repairPO ? <span className="font-mono text-[13.5px]">{docRef(chain.repairPO)}</span> : <Faint>Not yet raised</Faint>}
-              </Fact>
-              <Fact label={requested ? "PR raised on" : "Open since"}>{chain.poIssuedAt ?? chain.raisedAt}</Fact>
-              {/* Who asked for it. Four rows on a repair, two on a new
-                  purchase, and the difference is not tidiness: a new purchase
-                  has no reservation, so the reservation's user and date can
-                  never exist on one. "Not recorded" has to keep meaning "we
-                  expect this and do not have it yet" -- printed on a line
-                  where it can never arrive, it would be a lie that looks like
-                  a gap. Same rule as the vendor stages on the timeline.
-
-                  AFNAM is the department code on a repair PR and a desk tag
-                  (REP, GINCO, OAR) on a new-buy one, so the label changes with
-                  the row rather than calling a desk a department. This column
-                  left the register on 2-Dec-2026 and lives here now. */}
-              <Fact label={isPurchase ? "Raised for" : "Department"} wide>
-                {chain.requester ? (
-                  <span title={requesterText(chain)}>
-                    <span className="font-mono text-[13.5px]">{chain.requester}</span>
-                    {chain.requesterName && ` · ${chain.requesterName}`}
-                  </span>
-                ) : (
-                  <Faint>Not recorded</Faint>
-                )}
-              </Fact>
-              {/* "PR raised by", not "Raised by", since 7-Dec-2026: the
-                  register shows it beside Requester and Created by, and
-                  naming the document it comes from says which is which.
-                  The ERNAM code as SAP holds it, no name (7-Dec-2026). */}
-              <Fact label="PR raised by">
-                <PersonFact
-                  person={prRaisedBy(chain.raisedBy)}
-                  title="SAP user who keyed the requisition in (EBAN-ERNAM), as SAP holds it. Not necessarily who wanted the part."
-                  emptyTitle="SAP sent no user on this requisition (EBAN-ERNAM)."
-                />
-              </Fact>
-              {!isPurchase && (
-                <>
-                  {/* Hidden on a new purchase rather than showing the
-                      register's "NA": a fact that is not there asks no
-                      question, where a row reading NA invites one. The
-                      register has no choice -- a fixed table cannot drop a
-                      cell -- and this page does. */}
-                  {/* As the register shows them (7-Dec-2026). */}
-                  <Fact label="Requester">
-                    <PersonFact
-                      person={registerRequester(chain)}
-                      title={
-                        chain.declarationSessionId
-                          ? "As typed in the assistant's Requester box."
-                          : "SAP's goods recipient (RESB-WEMPF) on the reservation, as typed in SAP."
-                      }
-                      emptyTitle={
-                        chain.declarationSessionId
-                          ? "Raised through the assistant, but no name was typed in its Requester box."
-                          : "SAP's goods recipient (RESB-WEMPF) is blank on this reservation."
-                      }
-                    />
-                  </Fact>
-                  <Fact label="Created by">
-                    <PersonFact
-                      person={registerCreatedBy(chain)}
-                      title={
-                        chain.declarationSessionId && chain.createdByUser
-                          ? "Signed in to Spares AI when the assistant was used for this line."
-                          : "Who created the reservation in SAP (RESB-USNAM)."
-                      }
-                      emptyTitle="Who created the reservation (RESB-USNAM). SAP sent none on this one."
-                    />
-                  </Fact>
-                </>
-              )}
             </dl>
           </Card>
         </div>
@@ -589,11 +598,16 @@ function PersonFact({
   person,
   title,
   emptyTitle,
+  na = false,
 }: {
   person: Person | null
   title: string
   emptyTitle: string
+  /** Nothing CAN be here -- a line raised directly as a PR, with no
+   *  reservation (8-Dec-2026): NA rather than Not recorded. */
+  na?: boolean
 }) {
+  if (!person && na) return <Faint title={NO_RESERVATION_TITLE}>NA</Faint>
   if (!person) return <Faint title={emptyTitle}>Not recorded</Faint>
   return (
     <span className="flex flex-col gap-0.5" title={title}>
@@ -784,7 +798,7 @@ function RepairTimeline({ chain, stages }: { chain: RepairChain; stages: Timelin
         "SAP: the reservation (RESB-RSNUM) whose PR this is, created on RESB-CRDAT by RESB-USNAM. For an order component, CRDAT is the maintenance order's creation date.",
       note: (
         <>
-          Reservation <span className="font-mono">{chain.reservation}</span>
+          Reservation <span className="font-mono">{reservationLabel(chain)}</span>
           {creator && (
             <>
               {" "}

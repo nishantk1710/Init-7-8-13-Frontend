@@ -4,9 +4,11 @@ import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
 import {
   closedLineText,
+  hasNoReservation,
   prRaisedBy,
   registerCreatedBy,
   registerRequester,
+  reservationLabel,
   sapUser,
 } from "@/features/initiative-8/utils/sap-user"
 
@@ -62,8 +64,8 @@ describe("the register export", () => {
 
   it("exports Requester (WEMPF), Created by with its SAP ID, and the PR's ERNAM code", () => {
     expect(cell("Requester")).toBe("PLANT FITTER")
-    expect(cell("Created by")).toBe("Kagiso Kunderu")
-    expect(cell("Created by (SAP ID)")).toBe("KKUNDERU")
+    expect(cell("Reservation created by")).toBe("Kagiso Kunderu")
+    expect(cell("Reservation created by (SAP ID)")).toBe("KKUNDERU")
     // ERNAM as SAP holds it: a code, no name (7-Dec-2026).
     expect(cell("PR raised by")).toBe("6038084")
     expect(REGISTER_CSV_HEADERS).not.toContain("PR raised by (SAP ID)")
@@ -72,10 +74,10 @@ describe("the register export", () => {
 
   it("falls back to the ID where SAP knows no name for the user", () => {
     const where = { reservedByName: undefined }
-    expect(cell("Created by", where)).toBe("KKUNDERU")
+    expect(cell("Reservation created by", where)).toBe("KKUNDERU")
     // The ID column repeats it rather than leaving a hole in a column
     // somebody is about to filter on.
-    expect(cell("Created by (SAP ID)", where)).toBe("KKUNDERU")
+    expect(cell("Reservation created by (SAP ID)", where)).toBe("KKUNDERU")
   })
 
   it("on a line raised through the assistant: the typed requester and the signed-in user", () => {
@@ -86,9 +88,9 @@ describe("the register export", () => {
       createdByUserEmail: "mike@example.com",
     } as Partial<RepairChain>
     expect(cell("Requester", assistant)).toBe("Leon Boyce")
-    expect(cell("Created by", assistant)).toBe("Mike Smith")
+    expect(cell("Reservation created by", assistant)).toBe("Mike Smith")
     // The SAP user who keyed the reservation in stays in its own column.
-    expect(cell("Created by (SAP ID)", assistant)).toBe("KKUNDERU")
+    expect(cell("Reservation created by (SAP ID)", assistant)).toBe("KKUNDERU")
   })
 
   it("says NA on a new purchase, which no reservation raised", () => {
@@ -101,12 +103,49 @@ describe("the register export", () => {
       reservationDate: undefined,
     } as Partial<RepairChain>
     expect(cell("Requester", purchase)).toBe("NA")
-    expect(cell("Created by", purchase)).toBe("NA")
-    expect(cell("Created by (SAP ID)", purchase)).toBe("NA")
+    expect(cell("Reservation created by", purchase)).toBe("NA")
+    expect(cell("Reservation created by (SAP ID)", purchase)).toBe("NA")
     expect(cell("Reservation created", purchase)).toBe("NA")
     // ERNAM survives: every line is raised from a requisition, and on a new
     // purchase that desk is the only name the line has.
     expect(cell("PR raised by", purchase)).toBe("6038084")
+  })
+
+  it("says NA on a repair raised directly as a PR, with no reservation (8-Dec-2026)", () => {
+    const direct = {
+      reservation: undefined,
+      reservedBy: undefined,
+      reservedByName: undefined,
+      goodsRecipient: undefined,
+      reservationDate: undefined,
+    } as Partial<RepairChain>
+    expect(cell("Reservation", direct)).toBe("NA")
+    expect(cell("Requester", direct)).toBe("NA")
+    expect(cell("Reservation created by", direct)).toBe("NA")
+    expect(cell("Reservation created", direct)).toBe("NA")
+  })
+
+  it("keeps the typed requester on an AI line even with no reservation", () => {
+    const assistant = {
+      reservation: undefined,
+      goodsRecipient: undefined,
+      declarationSessionId: "S1",
+      requestedFor: "Leon Boyce",
+      createdByUser: "Mike Smith",
+    } as Partial<RepairChain>
+    expect(cell("Requester", assistant)).toBe("Leon Boyce")
+    expect(cell("Reservation created by", assistant)).toBe("Mike Smith")
+  })
+
+  it("exports the reservation as RSNUM/RSPOS", () => {
+    expect(cell("Reservation")).toBe("1877413")
+    expect(cell("Reservation", { reservationItem: "0001" })).toBe("1877413/0001")
+  })
+
+  it("names the assistant session behind the line, else Non-AI", () => {
+    expect(cell("Session")).toBe("Non-AI")
+    expect(cell("Session", { declarationSessionId: "S7K2", declarationSessionReference: "R12/1" })).toBe("R12/1")
+    expect(cell("Session", { declarationSessionId: "S7K2" })).toBe("S7K2")
   })
 
   it("leaves a repair with no reservation user empty, never NA", () => {
@@ -114,8 +153,8 @@ describe("the register export", () => {
     // the new purchase above, and the reason these are two tests.
     const quiet = { reservedBy: undefined, reservedByName: undefined, goodsRecipient: undefined } as Partial<RepairChain>
     expect(cell("Requester", quiet)).toBe("")
-    expect(cell("Created by", quiet)).toBe("")
-    expect(cell("Created by (SAP ID)", quiet)).toBe("")
+    expect(cell("Reservation created by", quiet)).toBe("")
+    expect(cell("Reservation created by (SAP ID)", quiet)).toBe("")
   })
 
   it("writes Received or Closed in Days open on a closed line, as the register shows it", () => {
@@ -154,6 +193,21 @@ describe("Requester and Created by", () => {
     expect(closedLineText({ lineStatus: "OPEN", qtyUnderRepair: 0 })).toBeNull()
     expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 0 })).toBe("Received")
     expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 2 })).toBe("Closed, not received")
+  })
+})
+
+describe("reservationLabel and hasNoReservation", () => {
+  it("shows RSNUM/RSPOS, the number alone without an item, and null with none", () => {
+    expect(reservationLabel({ reservation: "1977039", reservationItem: "0001" })).toBe("1977039/0001")
+    expect(reservationLabel({ reservation: "1977039" })).toBe("1977039")
+    expect(reservationLabel({ reservation: " " })).toBeNull()
+    expect(reservationLabel({})).toBeNull()
+  })
+
+  it("calls a line with no reservation one raised directly as a PR", () => {
+    expect(hasNoReservation({})).toBe(true)
+    expect(hasNoReservation({ reservation: "" })).toBe(true)
+    expect(hasNoReservation({ reservation: "1977039" })).toBe(false)
   })
 })
 

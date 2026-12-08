@@ -185,6 +185,8 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     createdByUserEmail: orUndefined(row.createdByUserEmail),
     reservationDate: row.reservationDate ?? undefined,
     reservation: orUndefined(row.reservation),
+    reservationItem: orUndefined(row.reservationItem),
+    poCreatedBy: orUndefined(row.poCreatedBy),
 
     vendor: orUndefined(row.vendor),
     vendorName: orUndefined(row.vendorName),

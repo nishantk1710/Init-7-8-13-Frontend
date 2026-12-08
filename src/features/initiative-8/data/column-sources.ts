@@ -28,12 +28,14 @@ export const I08_COLUMN_SOURCES = {
   lineType:
     "SAP: EBAN-BSART on the line's PR — ZMNP is sent for repair, any other type on an 80-series part is a new purchase · EKPO-PSTYP says the same at PO stage (3 / 0)",
   reservation:
-    "SAP: RESB-RSNUM — the repair order whose 543 line raised this line's PR · empty on a new purchase, which no reservation raises",
+    "SAP: RESB-RSNUM / RSPOS — the repair order's reservation and the item that raised this line's PR · NA on a line raised directly as a PR, which no reservation raises",
+  session:
+    "Spares AI: the assistant session behind the line (R…/n for a line of a request) · Non-AI when it was raised directly in SAP",
   vendor: "SAP: EKKO-LIFNR (supplier) · name from LFA1-NAME1",
   requester:
-    "Spares AI: the Requester box of the assistant session behind the line · otherwise SAP: RESB-WEMPF (goods recipient) on the repair order's reservation, as typed · NA on a new purchase, which no reservation raises",
+    "Spares AI: the Requester box of the assistant session behind the line · otherwise SAP: RESB-WEMPF (goods recipient) on the repair order's reservation, as typed · NA on a line raised directly as a PR, which no reservation raises",
   createdBy:
-    "Spares AI: the user signed in when the assistant ran (sign-in name and e-mail) · otherwise, or before real sign-in, SAP: RESB-USNAM — who created the repair order's reservation, named from RESB NAME_TEXT · NA on a new purchase",
+    "Spares AI: the user signed in when the assistant ran (sign-in name and e-mail) · otherwise, or before real sign-in, SAP: RESB-USNAM — who created the repair order's reservation, named from RESB NAME_TEXT · NA on a line raised directly as a PR",
   prRaisedBy:
     "SAP: EBAN-ERNAM — who keyed the requisition in, as SAP holds it (a user ID) · a desk (REP, GINCO, OAR) on most new purchases",
   department:
