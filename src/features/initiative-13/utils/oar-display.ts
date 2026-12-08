@@ -111,8 +111,9 @@ export type JourneyStep = {
   /** When the step's document was created, formatted; null where SAP has no
    *  date or the step is not a document (8 Dec 2026). */
   date: string | null
-  /** Who created the step's document, as SAP holds the user (ERNAM): the PR
-   *  and the PO only (8 Dec 2026). Null where SAP sent none. */
+  /** Who created the step's document (ERNAM): "Name (ID)" from SAP's user
+   *  master, else the ID. The PR and the PO only (8 Dec 2026). Null where
+   *  SAP sent no user. */
   by: string | null
 }
 
@@ -123,6 +124,14 @@ function docRef(prefix: string, number: string | null, item: string | null): str
 function dateRange(first: string | null, latest: string | null): string | null {
   if (!first) return null
   return `First ${first}${latest && latest !== first ? `, latest ${latest}` : ""}`
+}
+
+/** A SAP user on one line: "Name (ID)" where SAP names them, else the ID. */
+function userText(id?: string | null, name?: string | null): string | null {
+  const userId = id?.trim() || null
+  const userName = name?.trim() || null
+  if (userName) return userId && userId !== userName ? `${userName} (${userId})` : userName
+  return userId
 }
 
 /**
@@ -156,7 +165,7 @@ export function journeySteps(entry: UtilisationLedgerEntry): JourneyStep[] {
       docRef("PR", entry.prNumber, entry.prItem),
       "Not linked",
       entry.prNumber ? entry.prCreatedOn : null,
-      entry.prNumber ? entry.prCreatedBy : null,
+      entry.prNumber ? userText(entry.prCreatedBy, entry.prCreatedByName) : null,
     ],
     [
       "po",
@@ -164,7 +173,7 @@ export function journeySteps(entry: UtilisationLedgerEntry): JourneyStep[] {
       docRef("PO", entry.poNumber, entry.poItem),
       "Not linked",
       entry.poNumber ? entry.poCreatedOn : null,
-      entry.poNumber ? entry.poCreatedBy : null,
+      entry.poNumber ? userText(entry.poCreatedBy, entry.poCreatedByName) : null,
     ],
     ["gr", "Goods receipt", dateRange(entry.firstGrDate, entry.latestGrDate), "No goods receipt yet", null, null],
   ]

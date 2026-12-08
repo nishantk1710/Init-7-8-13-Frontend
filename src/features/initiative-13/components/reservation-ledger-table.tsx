@@ -234,7 +234,7 @@ function CreatedByCell({ row }: { row: ReservationLedgerRow }) {
       title={
         createdBy.kind === "signedIn"
           ? "Signed in to Spares AI when the assistant was used for this reservation."
-          : "The SAP user who created the reservation (RKPF-USNAM), named as SAP names that user (RESB NAME_TEXT)."
+          : "The SAP user who created the reservation (RKPF-USNAM), named from SAP's user master (UserDetailsSet)."
       }
     >
       <span className="text-[11px] text-foreground [overflow-wrap:anywhere]">{createdBy.name}</span>

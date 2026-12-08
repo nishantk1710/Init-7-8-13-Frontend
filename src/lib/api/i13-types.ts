@@ -228,6 +228,9 @@ export interface UtilisationLedgerEntry {
    * next build after it started reading the field.
    */
   prCreatedBy?: string | null
+  /** That user's name from SAP's user master (UserDetailsSet); null where
+   *  SAP names no such user (8 Dec 2026). */
+  prCreatedByName?: string | null
 
   poNumber: string | null
   poItem: string | null
@@ -236,6 +239,8 @@ export interface UtilisationLedgerEntry {
   poCreatedOn?: string | null
   /** EKKO-ERNAM: who created the PO, as the code SAP holds (8 Dec 2026). */
   poCreatedBy?: string | null
+  /** That user's name, by the same rule as `prCreatedByName`. */
+  poCreatedByName?: string | null
 
   receivedQuantity: number | null
   issuedQuantity: number | null

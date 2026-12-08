@@ -208,6 +208,9 @@ export interface RepairChain {
    * which is the department code.
    */
   raisedBy?: string
+  /** That user's name from SAP's user master (UserDetailsSet, 8-Dec-2026).
+   *  Undefined where SAP names no such user: the ID is shown alone. */
+  raisedByName?: string
   /** RESB.USNAM — who created the reservation: Created by on a line raised
    *  directly in SAP. Sent since SAP's December 2026 transport. Never set on
    *  a new purchase, which has no reservation: that is a fact about the line,
@@ -243,6 +246,8 @@ export interface RepairChain {
   /** `EKKO.ERNAM`: the SAP user who created the purchase order, as the code
    *  SAP holds (8-Dec-2026). Undefined with no PO or no EKKO header. */
   poCreatedBy?: string
+  /** That user's name, by the same rule as `raisedByName`. */
+  poCreatedByName?: string
 
   /**
    * Optional: the vendor comes from the purchase-order header, and 455 of the

@@ -35,9 +35,9 @@ export const I08_COLUMN_SOURCES = {
   requester:
     "Spares AI: the Requester box of the assistant session behind the line · otherwise SAP: RESB-WEMPF (goods recipient) on the repair order's reservation, as typed · NA on a line raised directly as a PR, which no reservation raises",
   createdBy:
-    "Spares AI: the user signed in when the assistant ran (sign-in name and e-mail) · otherwise, or before real sign-in, SAP: RESB-USNAM — who created the repair order's reservation, named from RESB NAME_TEXT · NA on a line raised directly as a PR",
+    "Spares AI: the user signed in when the assistant ran (sign-in name and e-mail) · otherwise, or before real sign-in, SAP: RESB-USNAM — who created the repair order's reservation, named from SAP's user master (UserDetailsSet) · NA on a line raised directly as a PR",
   prRaisedBy:
-    "SAP: EBAN-ERNAM — who keyed the requisition in, as SAP holds it (a user ID) · a desk (REP, GINCO, OAR) on most new purchases",
+    "SAP: EBAN-ERNAM — who keyed the requisition in, name from SAP's user master (UserDetailsSet), the user ID beneath · a desk (REP, GINCO, OAR) on most new purchases, shown as the ID",
   department:
     "SAP: EBAN-AFNAM (requisitioner) on the line's PR · a 5-digit department code on a repair, a desk (REP, BINCO, GINCO, OAR, POD, BMW) on a new purchase · the name beside a code is Spares AI's department list",
   stage:

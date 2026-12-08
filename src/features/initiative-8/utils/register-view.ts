@@ -77,13 +77,17 @@ export const REGISTER_CSV_HEADERS = [
   // assistant's typed name, else RESB.WEMPF as typed), Created by (the
   // signed-in user, else RESB.USNAM by name) with the reservation's SAP user
   // ID beside it -- the export is checked against SAP, where only the ID is
-  // searchable -- and PR raised by, the EBAN.ERNAM code as SAP holds it.
+  // searchable -- and PR raised by and PO created by (EBAN / EKKO ERNAM),
+  // each by name with its SAP ID beside it (8-Dec-2026).
   // "NA" means a line raised directly as a PR, which no reservation raised;
   // an empty cell means nothing was recorded (8-Dec-2026).
   "Requester",
   "Reservation created by",
   "Reservation created by (SAP ID)",
   "PR raised by",
+  "PR raised by (SAP ID)",
+  "PO created by",
+  "PO created by (SAP ID)",
   // The two dates the detail page carries. They stay off the screen -- the
   // table is already wide, and Days open covers the PR date -- but a
   // spreadsheet has no width to run out of.
@@ -126,9 +130,9 @@ export const REGISTER_CSV_HEADERS = [
  * missing, and nothing has been ordered from anybody.
  */
 /**
- * The five people-and-reservation cells, in header order: Requester, Created
- * by, the reservation's SAP user ID, PR raised by, and when the reservation
- * was created.
+ * The people-and-reservation cells, in header order: Requester, Reservation
+ * created by and its SAP user ID, PR raised by and its ID, PO created by and
+ * its ID, and when the reservation was created.
  *
  * "NA" where a line raised directly as a PR can have no requester, exactly
  * as the screen says it (8-Dec-2026: any line with no reservation, not only
@@ -145,7 +149,11 @@ function personColumns(c: RepairChain): string[] {
     // SAP gave no name, Created by IS the ID, and this column repeats it
     // rather than leaving a hole in the column somebody is about to filter on.
     c.reservedBy ?? (purchase ? "NA" : ""),
+    // The name where SAP knows the user, else the ID; the ID on its own next.
+    c.raisedByName ?? c.raisedBy ?? "",
     c.raisedBy ?? "",
+    c.poCreatedByName ?? c.poCreatedBy ?? "",
+    c.poCreatedBy ?? "",
     (purchase ? "NA" : c.reservationDate) ?? "",
   ]
 }

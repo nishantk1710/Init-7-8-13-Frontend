@@ -3,7 +3,7 @@ import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 /** `date`: when the step's document was created, shown under its detail;
- *  `by`: who created it, as SAP holds the user (8 Dec 2026). */
+ *  `by`: who created it, "Name (ID)" or the ID alone (8 Dec 2026). */
 export type Step = {
   key: string
   label: string
@@ -89,8 +89,8 @@ export function Stepper({ steps, className }: { steps: Step[]; className?: strin
             )}
             {step.date && <span className="text-xs text-muted-foreground">{step.date}</span>}
             {step.by && (
-              <span className="text-xs text-muted-foreground" title="The SAP user who created it (ERNAM), as SAP holds it">
-                by <span className="font-mono">{step.by}</span>
+              <span className="text-xs text-muted-foreground" title="The SAP user who created it (ERNAM), named from SAP's user master">
+                by {step.by}
               </span>
             )}
           </li>

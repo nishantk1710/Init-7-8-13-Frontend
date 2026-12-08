@@ -134,6 +134,9 @@ describe("journeySteps", () => {
     expect(steps.map((s) => s.by)).toEqual([null, "6038084", "BINCO", null])
     // An older backend sends neither: no "by" line.
     expect(journeySteps(entry).every((s) => s.by === null)).toBe(true)
+    // Named from SAP's user master: "Name (ID)".
+    const named = { ...dated, prCreatedByName: "Chardon Links", poCreatedByName: "Bin Co" }
+    expect(journeySteps(named).map((s) => s.by)).toEqual([null, "Chardon Links (6038084)", "Bin Co (BINCO)", null])
   })
 
   it("starts a stock refill at its PR, and never shows a goods issue", () => {
