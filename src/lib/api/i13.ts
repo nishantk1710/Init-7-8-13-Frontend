@@ -118,6 +118,8 @@ function toLedgerEntry(raw: RawRecord): UtilisationLedgerEntry {
     prCreatedBy: str(raw.pr_created_by),
     poNumber: str(raw.po_number),
     poItem: str(raw.po_item),
+    poCreatedOn: str(raw.po_created_on),
+    poCreatedBy: str(raw.po_created_by),
     // Quantities, not counts: a null received quantity means no receipt was
     // recorded, which is not the same statement as "zero units arrived".
     receivedQuantity: toNumber(raw.received_quantity as string) ?? null,

@@ -8,7 +8,13 @@ import {
 } from "@/features/initiative-8/utils/status"
 import { NO_PO_YET, REPAIR_REQUESTED, requesterText } from "@/features/initiative-8/utils/repair-request"
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
-import { closedLineText, registerCreatedBy, registerRequester } from "@/features/initiative-8/utils/sap-user"
+import {
+  closedLineText,
+  hasNoReservation,
+  registerCreatedBy,
+  registerRequester,
+  reservationLabel,
+} from "@/features/initiative-8/utils/sap-user"
 import type { SAPDocumentReference } from "@/lib/domain/contracts"
 
 /**
@@ -50,7 +56,10 @@ function documentLabel(doc: SAPDocumentReference | undefined): string {
 export const REGISTER_CSV_HEADERS = [
   "Line",
   "Repair PR",
+  // RSNUM/RSPOS, NA on a line raised directly as a PR (8-Dec-2026).
   "Reservation",
+  // The assistant session behind the line, or Non-AI (8-Dec-2026).
+  "Session",
   // Beside Line status: both say what the row IS, where everything after them
   // says how it is going. A spreadsheet filtered on the repair columns is
   // reading nonsense on a new-buy row without this one.
@@ -69,8 +78,8 @@ export const REGISTER_CSV_HEADERS = [
   // signed-in user, else RESB.USNAM by name) with the reservation's SAP user
   // ID beside it -- the export is checked against SAP, where only the ID is
   // searchable -- and PR raised by, the EBAN.ERNAM code as SAP holds it.
-  // "NA" means a new purchase, which no reservation raised; an empty cell
-  // means nothing was recorded.
+  // "NA" means a line raised directly as a PR, which no reservation raised;
+  // an empty cell means nothing was recorded (8-Dec-2026).
   "Requester",
   "Created by",
   "Created by (SAP ID)",
@@ -121,13 +130,14 @@ export const REGISTER_CSV_HEADERS = [
  * by, the reservation's SAP user ID, PR raised by, and when the reservation
  * was created.
  *
- * "NA" where a new purchase can have no requester, exactly as the screen says
- * it. An empty cell means SAP sent nothing -- the same distinction the screen
+ * "NA" where a line raised directly as a PR can have no requester, exactly
+ * as the screen says it (8-Dec-2026: any line with no reservation, not only
+ * a new purchase). An empty cell means SAP sent nothing -- the same distinction the screen
  * draws between "NA" and "Not recorded", kept here because a spreadsheet is
  * read without the column's caveats beside it.
  */
 function personColumns(c: RepairChain): string[] {
-  const purchase = c.lineType === "NEW_PURCHASE"
+  const purchase = hasNoReservation(c)
   return [
     registerRequester(c)?.name ?? (purchase ? "NA" : ""),
     registerCreatedBy(c)?.name ?? (purchase ? "NA" : ""),
@@ -147,7 +157,8 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       c.id,
       // As the screen shows it: the PR, 2000028756/10.
       repairPrLabel(c),
-      c.reservation ?? "",
+      reservationLabel(c) ?? "NA",
+      c.declarationSessionReference ?? c.declarationSessionId ?? "Non-AI",
       c.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
       c.sapDocType ?? "",
       c.lineStatus === "CLOSED" ? "Closed" : "Open",

@@ -6,7 +6,6 @@ import { MessagesSquare } from "lucide-react"
 import { EmptyState } from "@/components/shared/empty-state"
 import { EmptyValue } from "@/features/initiative-13/components/empty-value"
 import { DataTable, FITTED_TABLE } from "@/features/initiative-13/components/ui/data-table"
-import { requiredBy } from "@/features/initiative-13/utils/required-by"
 import { reservationCreatedBy, reservationRequester } from "@/features/initiative-13/utils/sap-requester"
 import { DocNo } from "@/features/initiative-13/components/ui/doc-no"
 import { StatusPill } from "@/features/initiative-13/components/ui/status-pill"
@@ -75,12 +74,10 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
         <TableRow>
           <ColumnHead source="material" className="w-[17%]">Material</ColumnHead>
           <ColumnHead source="reservation" className="w-[9%]">Reservation</ColumnHead>
-          <ColumnHead
-            source="requiredBy"
-            note="When the part is needed: the requirement date typed in SAP if somebody typed one; otherwise the planned consumption window given in the assistant; otherwise Not recorded (raised directly in SAP, with SAP's pre-filled date left as it was)."
-            className="w-[11%]"
-          >
-            Required by
+          {/* Created replaced Required by on 8 Dec 2026 (user). The rows keep
+              their order, by requirement date; the export keeps Required by. */}
+          <ColumnHead source="created" note="When the reservation was created in SAP" className="w-[11%]">
+            Created
           </ColumnHead>
           <ColumnHead source="reservedQty" className="w-[7%] text-right">Qty</ColumnHead>
           <ColumnHead
@@ -127,7 +124,15 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
             <TableCell>
               <DocNo number={row.reservationNumber} item={row.reservationItem} />
             </TableCell>
-            <RequiredByCell row={row} />
+            <TableCell className="whitespace-nowrap text-muted-foreground" title="Created on (RESB-CRDAT)">
+              {row.createdDate ? (
+                formatApiDate(row.createdDate)
+              ) : (
+                <span className="text-[11px]" title="SAP sent no created date (RESB-CRDAT) for this reservation">
+                  Not recorded
+                </span>
+              )}
+            </TableCell>
             <TableCell className="text-right font-semibold text-foreground">{qty(row.reservationQuantity)}</TableCell>
             <IssuedCell row={row} />
             <TableCell className="!pl-5">
@@ -145,15 +150,22 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
                   <MessagesSquare className="size-3" aria-hidden />
                   {row.sessionReference ?? row.sessionId}
                 </Link>
-              ) : row.sgtxt ? (
-                <span
-                  className="text-[11px] text-muted-foreground"
-                  title="The reservation's item text (RESB-SGTXT), as typed in SAP. It names no session ID."
-                >
-                  Item text: &ldquo;{row.sgtxt}&rdquo;
-                </span>
               ) : (
-                <span className="text-[11px] text-muted-foreground">No session</span>
+                // Non-AI (8 Dec 2026, was "No session"): raised directly in
+                // SAP. Its item text, when SAP has one, stays as a grey line.
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground" title="Raised directly in SAP, not through the assistant">
+                    Non-AI
+                  </span>
+                  {row.sgtxt && (
+                    <span
+                      className="text-[11px] text-muted-foreground/80"
+                      title="The reservation's item text (RESB-SGTXT), as typed in SAP. It names no session ID."
+                    >
+                      &ldquo;{row.sgtxt}&rdquo;
+                    </span>
+                  )}
+                </div>
               )}
             </TableCell>
             <TableCell className="whitespace-normal">
@@ -166,44 +178,6 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
         ))}
       </TableBody>
     </DataTable>
-  )
-}
-
-/**
- * Required by -- when the part is needed (agreed with the user, 26 Nov 2026):
- *
- *   1. a requirement date somebody typed in SAP (RESB-BDTER different from the
- *      reservation's created date, RESB-CRDAT), for any reservation. SAP fills
- *      BDTER from the created date, so one equal to it was never typed -- on
- *      every assistant reservation on prod (25 Nov 2026), and about half of
- *      the rest. With no created date to compare (a reservation SAP made
- *      itself), it does not count;
- *   2. otherwise, made through the assistant: the planned consumption window
- *      the requester gave, or No plan recorded (a line marked not needed);
- *   3. otherwise, raised directly in SAP: Not recorded.
- */
-function RequiredByCell({ row }: { row: ReservationLedgerRow }) {
-  const shown = requiredBy(row)
-  if (shown.kind === "sap") {
-    return (
-      <TableCell className="whitespace-nowrap text-muted-foreground" title="The requirement date in SAP (RESB-BDTER)">
-        {shown.text}
-      </TableCell>
-    )
-  }
-  if (shown.kind === "plan") {
-    return (
-      <TableCell className="text-foreground" title="The planned consumption window given in the assistant">
-        {shown.text}
-      </TableCell>
-    )
-  }
-  return (
-    <TableCell>
-      <span className="text-[11px] text-muted-foreground" title={shown.hint}>
-        {shown.text}
-      </span>
-    </TableCell>
   )
 }
 

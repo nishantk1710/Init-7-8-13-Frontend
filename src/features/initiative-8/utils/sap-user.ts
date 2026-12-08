@@ -89,6 +89,37 @@ export function prRaisedBy(raisedBy?: string | null): Person | null {
 }
 
 /**
+ * PO created by: EKKO.ERNAM exactly as SAP holds it, a code with no name --
+ * the same rule as PR raised by (8-Dec-2026).
+ */
+export const poCreatedBy = prRaisedBy
+
+/**
+ * A reservation as the screens show it (8-Dec-2026): RSNUM/RSPOS, or the
+ * number alone where the item is not known. `null` with no reservation.
+ */
+export function reservationLabel(c: { reservation?: string | null; reservationItem?: string | null }): string | null {
+  const number = c.reservation?.trim()
+  if (!number) return null
+  const item = c.reservationItem?.trim()
+  return item ? `${number}/${item}` : number
+}
+
+/**
+ * Raised directly as a PR, with no reservation behind it (user, 8-Dec-2026):
+ * a repair raised outside the reservation flow, or a new purchase. Its
+ * Reservation, Requester and Created by read **NA** -- nothing can be there.
+ * A line WITH a reservation whose field SAP left blank reads Not recorded
+ * instead: something could be there and is not.
+ */
+export function hasNoReservation(c: { reservation?: string | null }): boolean {
+  return !c.reservation?.trim()
+}
+
+export const NO_RESERVATION_TITLE =
+  "Raised directly as a PR, with no reservation behind it, so there is nothing to show here. Not a missing value."
+
+/**
  * What Days open says on a closed line (7-Dec-2026): not a count, since the
  * line is not open. "Received" where the units came back, "Closed, not
  * received" where SAP closed it with nothing received -- a received line is

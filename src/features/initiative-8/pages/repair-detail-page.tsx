@@ -28,10 +28,14 @@ import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-deta
 import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import {
+  NO_RESERVATION_TITLE,
   closedLineText,
+  hasNoReservation,
+  poCreatedBy,
   prRaisedBy,
   registerCreatedBy,
   registerRequester,
+  reservationLabel,
   type Person,
 } from "@/features/initiative-8/utils/sap-user"
 import { NO_PO_YET, repairRequestBanner, requesterText } from "@/features/initiative-8/utils/repair-request"
@@ -319,8 +323,8 @@ export function RepairDetailPage({
               {chain.reservation && (
                 <>
                   <Fact label="Reservation">
-                    <span className="font-mono text-[13.5px]" title="SAP: RESB-RSNUM">
-                      {chain.reservation}
+                    <span className="font-mono text-[13.5px]" title="SAP: RESB-RSNUM / RSPOS">
+                      {reservationLabel(chain)}
                     </span>
                   </Fact>
                   {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
@@ -379,6 +383,19 @@ export function RepairDetailPage({
                   emptyTitle="SAP sent no user on this requisition (EBAN-ERNAM)."
                 />
               </Fact>
+              {/* Beside PR raised by, and by the same rule: the ERNAM code as
+                  SAP holds it (8-Dec-2026). */}
+              <Fact label="PO created by">
+                {chain.repairPO ? (
+                  <PersonFact
+                    person={poCreatedBy(chain.poCreatedBy)}
+                    title="SAP user who created the purchase order (EKKO-ERNAM), as SAP holds it."
+                    emptyTitle="SAP sent no user on this purchase order (EKKO-ERNAM), or its header is older than the extract."
+                  />
+                ) : (
+                  <Faint title="No purchase order yet, so nobody has created one.">No PO yet</Faint>
+                )}
+              </Fact>
               {!isPurchase && (
                 <>
                   {/* Hidden on a new purchase rather than showing the
@@ -389,6 +406,7 @@ export function RepairDetailPage({
                   {/* As the register shows them (7-Dec-2026). */}
                   <Fact label="Requester">
                     <PersonFact
+                      na={hasNoReservation(chain)}
                       person={registerRequester(chain)}
                       title={
                         chain.declarationSessionId
@@ -404,6 +422,7 @@ export function RepairDetailPage({
                   </Fact>
                   <Fact label="Created by">
                     <PersonFact
+                      na={hasNoReservation(chain)}
                       person={registerCreatedBy(chain)}
                       title={
                         chain.declarationSessionId && chain.createdByUser
@@ -589,11 +608,16 @@ function PersonFact({
   person,
   title,
   emptyTitle,
+  na = false,
 }: {
   person: Person | null
   title: string
   emptyTitle: string
+  /** Nothing CAN be here -- a line raised directly as a PR, with no
+   *  reservation (8-Dec-2026): NA rather than Not recorded. */
+  na?: boolean
 }) {
+  if (!person && na) return <Faint title={NO_RESERVATION_TITLE}>NA</Faint>
   if (!person) return <Faint title={emptyTitle}>Not recorded</Faint>
   return (
     <span className="flex flex-col gap-0.5" title={title}>
@@ -784,7 +808,7 @@ function RepairTimeline({ chain, stages }: { chain: RepairChain; stages: Timelin
         "SAP: the reservation (RESB-RSNUM) whose PR this is, created on RESB-CRDAT by RESB-USNAM. For an order component, CRDAT is the maintenance order's creation date.",
       note: (
         <>
-          Reservation <span className="font-mono">{chain.reservation}</span>
+          Reservation <span className="font-mono">{reservationLabel(chain)}</span>
           {creator && (
             <>
               {" "}

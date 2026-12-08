@@ -4,9 +4,11 @@ import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
 import {
   closedLineText,
+  hasNoReservation,
   prRaisedBy,
   registerCreatedBy,
   registerRequester,
+  reservationLabel,
   sapUser,
 } from "@/features/initiative-8/utils/sap-user"
 
@@ -109,6 +111,43 @@ describe("the register export", () => {
     expect(cell("PR raised by", purchase)).toBe("6038084")
   })
 
+  it("says NA on a repair raised directly as a PR, with no reservation (8-Dec-2026)", () => {
+    const direct = {
+      reservation: undefined,
+      reservedBy: undefined,
+      reservedByName: undefined,
+      goodsRecipient: undefined,
+      reservationDate: undefined,
+    } as Partial<RepairChain>
+    expect(cell("Reservation", direct)).toBe("NA")
+    expect(cell("Requester", direct)).toBe("NA")
+    expect(cell("Created by", direct)).toBe("NA")
+    expect(cell("Reservation created", direct)).toBe("NA")
+  })
+
+  it("keeps the typed requester on an AI line even with no reservation", () => {
+    const assistant = {
+      reservation: undefined,
+      goodsRecipient: undefined,
+      declarationSessionId: "S1",
+      requestedFor: "Leon Boyce",
+      createdByUser: "Mike Smith",
+    } as Partial<RepairChain>
+    expect(cell("Requester", assistant)).toBe("Leon Boyce")
+    expect(cell("Created by", assistant)).toBe("Mike Smith")
+  })
+
+  it("exports the reservation as RSNUM/RSPOS", () => {
+    expect(cell("Reservation")).toBe("1877413")
+    expect(cell("Reservation", { reservationItem: "0001" })).toBe("1877413/0001")
+  })
+
+  it("names the assistant session behind the line, else Non-AI", () => {
+    expect(cell("Session")).toBe("Non-AI")
+    expect(cell("Session", { declarationSessionId: "S7K2", declarationSessionReference: "R12/1" })).toBe("R12/1")
+    expect(cell("Session", { declarationSessionId: "S7K2" })).toBe("S7K2")
+  })
+
   it("leaves a repair with no reservation user empty, never NA", () => {
     // It could have had one and SAP sent none -- a different statement from
     // the new purchase above, and the reason these are two tests.
@@ -154,6 +193,21 @@ describe("Requester and Created by", () => {
     expect(closedLineText({ lineStatus: "OPEN", qtyUnderRepair: 0 })).toBeNull()
     expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 0 })).toBe("Received")
     expect(closedLineText({ lineStatus: "CLOSED", qtyUnderRepair: 2 })).toBe("Closed, not received")
+  })
+})
+
+describe("reservationLabel and hasNoReservation", () => {
+  it("shows RSNUM/RSPOS, the number alone without an item, and null with none", () => {
+    expect(reservationLabel({ reservation: "1977039", reservationItem: "0001" })).toBe("1977039/0001")
+    expect(reservationLabel({ reservation: "1977039" })).toBe("1977039")
+    expect(reservationLabel({ reservation: " " })).toBeNull()
+    expect(reservationLabel({})).toBeNull()
+  })
+
+  it("calls a line with no reservation one raised directly as a PR", () => {
+    expect(hasNoReservation({})).toBe(true)
+    expect(hasNoReservation({ reservation: "" })).toBe(true)
+    expect(hasNoReservation({ reservation: "1977039" })).toBe(false)
   })
 })
 

@@ -16,6 +16,7 @@ export const COLUMN_SOURCES = {
 
   // --- reservations
   required: "SAP: RESB-BDTER (requirement date)",
+  created: "SAP: RESB-CRDAT (the date the reservation was created)",
   requiredBy:
     "SAP: RESB-BDTER (requirement date) when typed in, i.e. different from RESB-CRDAT (the base date it is pre-filled from) · otherwise Spares AI: the planned consumption window captured in the assistant",
   reservedQty: "SAP: RESB-BDMNG (requirement quantity)",

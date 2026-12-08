@@ -237,6 +237,12 @@ export interface RepairChain {
    * reservation flow. The cell shows a dash, not an error.
    */
   reservation?: string
+  /** `RESB.RSPOS`: the item of `reservation` that names the PR. The screens
+   *  show the reservation as RSNUM/RSPOS (8-Dec-2026). */
+  reservationItem?: string
+  /** `EKKO.ERNAM`: the SAP user who created the purchase order, as the code
+   *  SAP holds (8-Dec-2026). Undefined with no PO or no EKKO header. */
+  poCreatedBy?: string
 
   /**
    * Optional: the vendor comes from the purchase-order header, and 455 of the
