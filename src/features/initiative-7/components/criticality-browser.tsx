@@ -85,7 +85,7 @@ export function CriticalityBrowser() {
 
   const counts = data?.classificationCounts ?? null
   const choices: { value: CriticalityClassification | null; label: string; count?: number }[] = [
-    { value: null, label: "OAR and Non-OAR", count: counts?.total },
+    { value: null, label: "All materials", count: counts?.total },
     { value: "OAR", label: CLASSIFICATION_LABEL.OAR, count: counts?.oar },
     { value: "NON_OAR", label: CLASSIFICATION_LABEL.NON_OAR, count: counts?.nonOar },
   ]
@@ -153,7 +153,7 @@ export function CriticalityBrowser() {
           }}
         >
           <SelectTrigger className="h-8 w-full sm:w-48" aria-label="OAR or Non-OAR">
-            <SelectValue placeholder="OAR and Non-OAR">
+            <SelectValue placeholder="All materials">
               {(v: string) => choices.find((c) => (c.value ?? ALL) === v)?.label ?? v}
             </SelectValue>
           </SelectTrigger>
@@ -168,7 +168,13 @@ export function CriticalityBrowser() {
             ))}
           </SelectContent>
         </Select>
-        <Button variant="outline" size="sm" onClick={clear} disabled={!filtered}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
+          onClick={clear}
+          disabled={!filtered}
+        >
           <RotateCcw className="size-3.5" />
           Clear filters
         </Button>
