@@ -39,8 +39,8 @@ describe("reservationRequester", () => {
   it("a Non-AI reservation: SAP's goods recipient (RESB-WEMPF) exactly as typed", () => {
     expect(reservationRequester({ goodsRecipient: " PLANT FITTER " })).toEqual({ kind: "sap", text: "PLANT FITTER" })
     expect(reservationRequester({ goodsRecipient: "MII_USER_BMM" })).toEqual({ kind: "sap", text: "MII_USER_BMM" })
-    expect(reservationRequester({ goodsRecipient: "  " })).toMatchObject({ kind: "none", text: "Not recorded" })
-    expect(reservationRequester({})).toMatchObject({ kind: "none", text: "Not recorded" })
+    expect(reservationRequester({ goodsRecipient: "  " })).toMatchObject({ kind: "none", text: "No user text" })
+    expect(reservationRequester({})).toMatchObject({ kind: "none", text: "No user text" })
   })
 })
 

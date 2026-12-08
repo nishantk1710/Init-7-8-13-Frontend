@@ -63,7 +63,7 @@ import {
   type WatchMetric,
   type Zmm065Upload,
 } from "@/lib/api/i13"
-import { reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
+import { aiQuery, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
 import { pageOffset } from "@/lib/pagination"
 
 /**
@@ -404,7 +404,7 @@ function reservationNumberOf(input: string | undefined): string | undefined {
 }
 
 export async function loadLiveReservationLedger(
-  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string } = {},
+  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string; origin?: string } = {},
   paging?: Paging
 ): Promise<LiveReservationLedger> {
   const { items: rows, total } = await getI13ReservationLedgerList({
@@ -413,6 +413,7 @@ export async function loadLiveReservationLedger(
     sessionId: filters.session || undefined,
     reservationNumber: reservationNumberOf(filters.reservation),
     lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
+    ai: aiQuery(filters.origin),
     ...pageRequest(paging),
   })
   return {

@@ -142,6 +142,25 @@ const ISSUED_STATUSES: Record<IssuedFilter, readonly string[]> = {
  * names a value the backend does not know, which matches nothing -- an empty
  * table is the honest answer to that pair.
  */
+/** The Reservations tab's AI / Non-AI filter (8 Dec 2026), as URL values. */
+export const ORIGIN_FILTERS = ["ai", "non-ai"] as const
+export const ORIGIN_FILTER_LABELS: Record<(typeof ORIGIN_FILTERS)[number], string> = {
+  ai: "AI reservations",
+  "non-ai": "Non-AI reservations",
+}
+
+/**
+ * The `ai` query parameter for the URL's `origin`: true for reservations made
+ * through the assistant (the item text names a session, as the Session
+ * column shows), false for Non-AI, undefined for both -- including a value
+ * the screen does not know.
+ */
+export function aiQuery(origin?: string): boolean | undefined {
+  if (origin === "ai") return true
+  if (origin === "non-ai") return false
+  return undefined
+}
+
 export function reservationStatusQuery(status?: string, issued?: string): string | undefined {
   const byStatus = status && (RESERVATION_STATUSES as readonly string[]).includes(status) ? [status] : null
   const byIssued = issued && issued in ISSUED_STATUSES ? ISSUED_STATUSES[issued as IssuedFilter] : null

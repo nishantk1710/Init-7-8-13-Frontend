@@ -126,6 +126,17 @@ function dateRange(first: string | null, latest: string | null): string | null {
   return `First ${first}${latest && latest !== first ? `, latest ${latest}` : ""}`
 }
 
+/**
+ * A PO raised straight, with neither a reservation nor a PR behind it
+ * (8 Dec 2026). Common on a new purchase (927 of 2,000 lines sampled on
+ * non-prod); never on a line a reservation raised, which always goes
+ * through a PR. Its tracker starts at the PO: no PR was ever raised, so
+ * "Not linked" would read as a gap.
+ */
+export function isDirectPo(entry: Pick<UtilisationLedgerEntry, "poNumber" | "prNumber" | "reservationNumber">): boolean {
+  return Boolean(entry.poNumber) && !entry.prNumber && !entry.reservationNumber
+}
+
 /** A SAP user on one line: "Name (ID)" where SAP names them, else the ID. */
 function userText(id?: string | null, name?: string | null): string | null {
   const userId = id?.trim() || null
@@ -157,6 +168,7 @@ export function journeySteps(entry: UtilisationLedgerEntry): JourneyStep[] {
         ],
       ]
     : []
+  const directPo = isDirectPo(entry)
   const rows: Row[] = [
     ...raisedBy,
     [
@@ -177,7 +189,7 @@ export function journeySteps(entry: UtilisationLedgerEntry): JourneyStep[] {
     ],
     ["gr", "Goods receipt", dateRange(entry.firstGrDate, entry.latestGrDate), "No goods receipt yet", null, null],
   ]
-  return rows.map(([key, label, detail, missing, created, by]) => ({
+  return rows.filter(([key]) => !(directPo && key === "pr")).map(([key, label, detail, missing, created, by]) => ({
     key,
     label,
     reached: detail !== null,

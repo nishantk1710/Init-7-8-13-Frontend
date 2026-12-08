@@ -44,6 +44,7 @@ import {
 import { repairPrLabel } from "@/features/initiative-8/utils/repair-line"
 import {
   NO_RESERVATION_TITLE,
+  NO_USER_TEXT,
   closedLineText,
   hasNoReservation,
   prRaisedBy,
@@ -752,6 +753,9 @@ export function RepairRegisterTable({
                           person={registerRequester(c)}
                           purchase={hasNoReservation(c)}
                           naTitle={NO_RESERVATION_TITLE}
+                          // A reservation whose goods recipient (WEMPF) SAP
+                          // has blank: nobody typed one (user, 8-Dec-2026).
+                          emptyText={c.declarationSessionId ? undefined : NO_USER_TEXT}
                           emptyTitle={
                             c.declarationSessionId
                               ? "Raised through the assistant, but no name was typed in its Requester box."
@@ -1014,12 +1018,15 @@ function PersonCell({
   naTitle,
   emptyTitle,
   knownTitle,
+  emptyText = "Not recorded",
 }: {
   person: Person | null
   purchase: boolean
   naTitle?: string
   emptyTitle: string
   knownTitle: string
+  /** What an empty cell says; "No user text" for a blank WEMPF. */
+  emptyText?: string
 }) {
   if (purchase && !person) {
     return (
@@ -1031,7 +1038,7 @@ function PersonCell({
   if (!person) {
     return (
       <span className="text-muted-foreground" title={emptyTitle}>
-        Not recorded
+        {emptyText}
       </span>
     )
   }

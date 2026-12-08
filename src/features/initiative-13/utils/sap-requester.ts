@@ -89,9 +89,11 @@ export function reservationRequester(row: {
   }
   const recipient = row.goodsRecipient?.trim()
   if (recipient) return { kind: "sap", text: recipient }
+  // "No user text", not "Not recorded" (user, 8 Dec 2026): the field is
+  // free text nobody typed, not a value the feed lost.
   return {
     kind: "none",
-    text: "Not recorded",
+    text: "No user text",
     hint: "Raised directly in SAP (Non-AI). SAP's goods recipient (RESB-WEMPF) is blank on this reservation.",
   }
 }

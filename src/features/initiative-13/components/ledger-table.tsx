@@ -11,8 +11,12 @@ import { DataTable, RowToggle, FITTED_TABLE } from "@/features/initiative-13/com
 import { DocNo } from "@/features/initiative-13/components/ui/doc-no"
 import { StatusPill } from "@/features/initiative-13/components/ui/status-pill"
 import { Stepper } from "@/features/initiative-13/components/ui/stepper-dots"
-import { RAISED_BY_RESERVATION_EXPLANATION, STOCK_REFILL_EXPLANATION } from "@/features/initiative-13/utils/issue-match"
-import { journeySteps, journeyStop, type DisplayTone } from "@/features/initiative-13/utils/oar-display"
+import {
+  DIRECT_PO_EXPLANATION,
+  RAISED_BY_RESERVATION_EXPLANATION,
+  STOCK_REFILL_EXPLANATION,
+} from "@/features/initiative-13/utils/issue-match"
+import { isDirectPo, journeySteps, journeyStop, type DisplayTone } from "@/features/initiative-13/utils/oar-display"
 import {
   TableBody,
   TableCell,
@@ -99,6 +103,8 @@ function DocumentChainDetail({ entry }: { entry: UtilisationLedgerEntry }) {
               {entry.reservationItem ? `/${entry.reservationItem}` : ""}
             </Link>
           </>
+        ) : isDirectPo(entry) ? (
+          `${DIRECT_PO_EXPLANATION} ${STOCK_REFILL_EXPLANATION}`
         ) : (
           STOCK_REFILL_EXPLANATION
         )}
@@ -219,6 +225,7 @@ export function UtilizationLedgerTable({
                   <TableCell className="whitespace-normal">
                     <PrFact
                       hasPr={Boolean(entry.prNumber)}
+                      directPo={isDirectPo(entry)}
                       value={entry.prCreatedOn ? formatApiDate(entry.prCreatedOn) : null}
                       title="When the purchase requisition was raised (EBAN-BADAT)"
                     />
@@ -286,7 +293,7 @@ export function UtilizationLedgerTable({
 function PrCreatorCell({ entry }: { entry: UtilisationLedgerEntry }) {
   const user = entry.prNumber ? sapRequester({ createdBy: entry.prCreatedBy, createdByName: entry.prCreatedByName }) : null
   if (!user) {
-    return <PrFact hasPr={Boolean(entry.prNumber)} value={null} title="" />
+    return <PrFact hasPr={Boolean(entry.prNumber)} directPo={isDirectPo(entry)} value={null} title="" />
   }
   return (
     <span
@@ -301,15 +308,25 @@ function PrCreatorCell({ entry }: { entry: UtilisationLedgerEntry }) {
 
 function PrFact({
   hasPr,
+  directPo = false,
   value,
   title,
   mono = false,
 }: {
   hasPr: boolean
+  /** Ordered by a PO alone: "Direct PO" rather than "No PR" (8 Dec 2026). */
+  directPo?: boolean
   value: string | null
   title: string
   mono?: boolean
 }) {
+  if (!hasPr && directPo) {
+    return (
+      <span className="text-xs text-muted-foreground" title={DIRECT_PO_EXPLANATION}>
+        Direct PO
+      </span>
+    )
+  }
   if (!hasPr) {
     return (
       <span className="text-xs text-muted-foreground" title={EMPTY_LABEL.noPr.title}>

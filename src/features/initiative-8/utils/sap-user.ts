@@ -113,6 +113,13 @@ export function hasNoReservation(c: { reservation?: string | null }): boolean {
   return !c.reservation?.trim()
 }
 
+/**
+ * Requester on a line WITH a reservation whose goods recipient (RESB.WEMPF)
+ * is blank: nobody typed one in SAP (user, 8-Dec-2026). Not "Not recorded",
+ * which would read as a gap in the feed.
+ */
+export const NO_USER_TEXT = "No user text"
+
 export const NO_RESERVATION_TITLE =
   "Raised directly as a PR, with no reservation behind it, so there is nothing to show here. Not a missing value."
 
