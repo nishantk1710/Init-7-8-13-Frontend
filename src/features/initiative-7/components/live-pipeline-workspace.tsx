@@ -43,11 +43,19 @@ import { cn, formatCount } from "@/lib/utils"
 import { useDebouncedValue } from "@/features/initiative-7/hooks/use-debounced-value"
 import { useLiveRecommendationSummary } from "@/features/initiative-7/hooks/use-live-recommendation-summary"
 import { useLiveRecommendations } from "@/features/initiative-7/hooks/use-live-recommendations"
+import { useReverseRequestList } from "@/features/initiative-7/hooks/use-reverse-request-list"
 import { mapStatus } from "@/features/initiative-7/services/i7-api"
 import type { RecommendationStatus } from "@/features/initiative-7/types/inventory"
 import { pagedTableView } from "@/features/initiative-7/utils/paged-table-state"
+import {
+  PIPELINE_TYPES,
+  byLongestWaiting,
+  fromRecommendation,
+  fromRequest,
+  matchesSearch,
+  type PipelineType,
+} from "@/features/initiative-7/utils/pipeline-rows"
 import { HEALTH_TONE, liveHealth, liveWaitingDays } from "@/features/initiative-7/utils/pipeline-waiting"
-import { LivePipelineConvertToOar } from "@/features/initiative-7/components/live-pipeline-convert-to-oar"
 
 const ALL = "all"
 /** How many rows of each status a tab that spans several statuses loads. */
@@ -131,13 +139,14 @@ export function LivePipelineWorkspace() {
   const { summary } = useLiveRecommendationSummary()
   const [tab, setTab] = useState<StatusTab>("in-flight")
   const [stage, setStage] = useState<string>(ALL)
+  const [type, setType] = useState<PipelineType | typeof ALL>(ALL)
   const [query, setQuery] = useState("")
   // The backend is asked once the person pauses typing, not once per keystroke.
   const searchTerm = useDebouncedValue(query.trim())
 
   // Page number, back to 1 whenever the view changes. Derived during render -- not in an effect -- the way the
   // recommendations workspace does it.
-  const viewKey = `${tab}|${stage}|${searchTerm}`
+  const viewKey = `${tab}|${stage}|${type}|${searchTerm}`
   const [pageState, setPageState] = useState({ key: viewKey, page: 1 })
   const requestedPage = pageState.key === viewKey ? pageState.page : 1
   const setPage = (next: number) => setPageState({ key: viewKey, page: next })
@@ -148,17 +157,20 @@ export function LivePipelineWorkspace() {
       : ALL_RAW_STATUSES.filter((raw) => tabForStatus(mapStatus(raw)) === tab)
 
   // Two shapes of view, paged two ways:
-  //  - ONE status in view (the Not submitted tab, or a stage picked from the dropdown): the backend pages and
-  //    searches it in SQL -- that is where the ~113k rows are, and 200 of them is not a table.
-  //  - SEVERAL statuses (In flight, Completed): the backend takes one status per request, so it cannot page their
-  //    union. Each is loaded up to LIVE_PIPELINE_PAGE_SIZE and the merged rows are paged here.
-  const singleStatus = activeStatuses.length === 1 ? activeStatuses[0] : null
+  //  - Ready for Review alone (the Not submitted tab, or that stage picked): the backend pages, searches and narrows
+  //    it by type in SQL -- that is where the ~113k rows are, and 200 of them is not a table. No Convert to OAR
+  //    request is ever in it: a request enters the chain the moment it is raised.
+  //  - Any other view: the backend takes one status per request, so it cannot page a union, and the Convert to OAR
+  //    requests come from their own endpoint. Each status is loaded up to LIVE_PIPELINE_PAGE_SIZE, the requests
+  //    with them, and the merged rows are filtered and paged here.
+  const singleStatus = activeStatuses.length === 1 && activeStatuses[0] === "READY_FOR_REVIEW" ? activeStatuses[0] : null
   // Ready for Review lists only the recommendations that propose a change in SAP (the `actionable` rule), the same set its count above
   // it uses: one whose values SAP already holds, or an OAR material not eligible for Min-Max, has nothing for a reviewer to send on.
   const paramsFor = (raw: (typeof ALL_RAW_STATUSES)[number]) => {
     const actionable = raw === "READY_FOR_REVIEW" ? { actionable: true } : {}
+    const isOar = type === "OAR to Stock item" ? { isOar: true } : type === "Stock item" ? { isOar: false } : {}
     return raw === singleStatus
-      ? { status: raw, page: requestedPage, pageSize: PAGE_SIZE, search: searchTerm || undefined, ...actionable }
+      ? { status: raw, page: requestedPage, pageSize: PAGE_SIZE, search: searchTerm || undefined, ...actionable, ...isOar }
       : { status: raw, pageSize: LIVE_PIPELINE_PAGE_SIZE, ...actionable }
   }
 
@@ -179,11 +191,26 @@ export function LivePipelineWorkspace() {
     NOT_ADOPTED: useLiveRecommendations(paramsFor("NOT_ADOPTED")),
   }
 
+  // Every Convert to OAR request (the newest per material-plant), with its count per status. A handful, so one read;
+  // a failure here leaves the recommendations as they are and is said above the table.
+  const requests = useReverseRequestList({ pageSize: LIVE_PIPELINE_PAGE_SIZE })
+  const requestCounts = requests.data?.counts ?? []
+
   const active = activeStatuses.map((raw) => byStatus[raw])
-  const loading = active.some((f) => f.loading)
+  const loading = active.some((f) => f.loading) || (!singleStatus && requests.loading)
   const error = active.find((f) => f.error)?.error ?? null
-  const refetch = () => active.forEach((f) => f.refetch())
-  const data = active.every((f) => f.data) ? active.flatMap((f) => f.data ?? []) : null
+  const refetch = () => {
+    active.forEach((f) => f.refetch())
+    requests.refetch()
+  }
+  const data = active.every((f) => f.data)
+    ? active.flatMap((f, index) => (f.data ?? []).map((rec) => fromRecommendation(rec, activeStatuses[index])))
+    : null
+  const requestRows = singleStatus
+    ? []
+    : (requests.data?.items ?? [])
+        .filter((request) => (activeStatuses as readonly string[]).includes(request.status))
+        .map(fromRequest)
 
   // Ready for Review counts the recommendations that propose a change in SAP; the total computed -- those whose values SAP already holds
   // included -- stays in `summary.readyForReviewCount`, and the gap between the two is said under the stage strip. A backend that does
@@ -192,52 +219,59 @@ export function LivePipelineWorkspace() {
     row.status === "READY_FOR_REVIEW" ? (summary?.readyForReviewActionableCount ?? row.count) : row.count
   const noChangeCount = summary && summary.readyForReviewActionableCount !== null ? Math.max(summary.readyForReviewCount - summary.readyForReviewActionableCount, 0) : 0
 
+  // The recommendations' counts and the Convert to OAR requests' together: the table below lists both.
+  const countRows = useMemo(() => {
+    const found: { status: string; count: number }[] = []
+    for (const row of summary?.byStatus ?? []) {
+      if (row.status === "NOT_EVALUABLE") continue
+      found.push({ status: row.status, count: countOf(row) })
+    }
+    return [...found, ...requestCounts]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summary, requestCounts])
+  const requestTotal = requestCounts.reduce((sum, entry) => sum + entry.count, 0)
+
   const stageCounts = useMemo(() => {
     const counts = new Map<string, number>(STAGES.map((s) => [s, 0]))
-    if (summary) {
-      for (const row of summary.byStatus) {
-        if (row.status === "NOT_EVALUABLE") continue
-        const status = mapStatus(row.status)
-        if (counts.has(status)) counts.set(status, (counts.get(status) ?? 0) + countOf(row))
-      }
+    for (const entry of countRows) {
+      const status = mapStatus(entry.status)
+      if (counts.has(status)) counts.set(status, (counts.get(status) ?? 0) + entry.count)
     }
     return counts
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary])
+  }, [countRows])
 
   const tabCounts = useMemo(() => {
     const counts = { "in-flight": 0, completed: 0, "not-submitted": 0 }
-    if (summary) {
-      for (const row of summary.byStatus) {
-        if (row.status === "NOT_EVALUABLE") continue
-        counts[tabForStatus(mapStatus(row.status))] += countOf(row)
-      }
-    }
+    for (const entry of countRows) counts[tabForStatus(mapStatus(entry.status))] += entry.count
     return counts
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary])
+  }, [countRows])
 
-  // Several statuses in view: the search narrows the merged rows here. One status: the backend already searched.
-  const search = searchTerm.toLowerCase()
-  const matching =
-    singleStatus || !search
-      ? (data ?? [])
-      : (data ?? []).filter((rec) =>
-          `${rec.material.materialId} ${rec.material.description}`.toLowerCase().includes(search),
-        )
+  // Ready for Review alone: the backend already searched, narrowed by type and paged -- except that it holds no
+  // Convert to OAR request, so that type leaves it empty. Any other view: type and search narrow the merged rows
+  // here, longest waiting first.
+  const matching = singleStatus
+    ? type === "Stock item to OAR"
+      ? []
+      : (data ?? [])
+    : [...(data ?? []), ...requestRows]
+        .filter((row) => type === ALL || row.type === type)
+        .filter((row) => matchesSearch(row, searchTerm))
+        .sort(byLongestWaiting)
 
   const page = singleStatus ? requestedPage : Math.min(requestedPage, pageCountOf(matching.length, PAGE_SIZE))
   // A hook keeps its previous rows while the next page loads, so the table dims them instead of vanishing. The
   // first time a status switches to paging it still holds its 200 rows for a moment; only a page's worth of them
   // is shown under the "Loading page" line.
   const rows = singleStatus ? matching.slice(0, PAGE_SIZE) : matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-  const total = singleStatus ? active[0].total : matching.length
+  const total = singleStatus ? (type === "Stock item to OAR" ? 0 : active[0].total) : matching.length
 
-  // Several statuses: a status with more rows than LIVE_PIPELINE_PAGE_SIZE is only partly loaded, and the pager
-  // below can only reach what is loaded. Say so, rather than let "of N" read as the whole population.
-  const loadedCount = data?.length ?? 0
-  const populationCount = active.reduce((sum, f) => sum + f.total, 0)
-  const partlyLoaded = !singleStatus && !searchTerm && populationCount > loadedCount
+  // Merged views: a status with more rows than LIVE_PIPELINE_PAGE_SIZE is only partly loaded, and the pager below
+  // can only reach what is loaded. Say so, rather than let "of N" read as the whole population.
+  const loadedCount = (data?.length ?? 0) + requestRows.length
+  const populationCount =
+    active.reduce((sum, f) => sum + f.total, 0) +
+    requestCounts.filter((row) => (activeStatuses as readonly string[]).includes(row.status)).reduce((sum, row) => sum + row.count, 0)
+  const partlyLoaded = !singleStatus && !searchTerm && type === ALL && populationCount > loadedCount
 
   // Only the very first load replaces the page. After that a page change dims the rows underneath instead, so the
   // tabs and the search box stay where they are.
@@ -291,7 +325,7 @@ export function LivePipelineWorkspace() {
       </div>
 
       <div className="rounded-xl border border-border bg-card p-4">
-        <div className="text-sm font-medium text-foreground">Recommendations by lifecycle status</div>
+        <div className="text-sm font-medium text-foreground">By lifecycle status</div>
         <div className="mt-3 flex flex-wrap items-stretch gap-1.5">
           {STAGES.map((stageName) => {
             const count = stageCounts.get(stageName) ?? 0
@@ -324,6 +358,12 @@ export function LivePipelineWorkspace() {
             listed: SAP already holds the recommended values, or the OAR material is not eligible for the Min-Max conversion.
           </p>
         )}
+        {requestTotal > 0 && (
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+            Includes {formatCount(requestTotal)} Convert to OAR request{requestTotal === 1 ? "" : "s"} (Stock item to OAR), which a planner raises
+            and which walk the same approval chain.
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -351,7 +391,30 @@ export function LivePipelineWorkspace() {
             ))}
           </SelectContent>
         </Select>
+        <Select value={type} onValueChange={(v) => setType((v as PipelineType | null) ?? ALL)}>
+          <SelectTrigger className="h-8 w-full sm:w-44" aria-label="Type">
+            <SelectValue placeholder="All types">{(v: string) => (v === ALL ? "All types" : v)}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All types</SelectItem>
+            {PIPELINE_TYPES.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+
+      {requests.error && !singleStatus && (
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-[12px] text-destructive">
+          Could not load the Convert to OAR requests, so they are missing from this view: {requests.error.message}
+          <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={requests.refetch}>
+            <RefreshCw className="size-3" />
+            Retry
+          </Button>
+        </p>
+      )}
 
       {pagedTableView(loading, rows) === "skeleton" ? (
         <PipelineTableSkeleton />
@@ -362,10 +425,11 @@ export function LivePipelineWorkspace() {
           className={cn("rounded-xl border border-border transition-opacity", loading && "opacity-50")}
           aria-busy={loading}
         >
-          <StickyScrollTable widths={[26, 9, 17, 17, 9, 10, 12]} minWidth={900} wrapCells>
+          <StickyScrollTable widths={[23, 12, 8, 15, 14, 8, 9, 11]} minWidth={1000} wrapCells>
             <TableHeader>
               <TableRow>
                 <TableHead>Material</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Risk</TableHead>
                 <TableHead>Waiting on</TableHead>
                 <TableHead>Progress</TableHead>
@@ -375,37 +439,37 @@ export function LivePipelineWorkspace() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((rec) => {
-                const isInFlight = tabForStatus(rec.status) === "in-flight"
-                const days = isInFlight ? liveWaitingDays(rec.updatedAt) : null
+              {rows.map((row) => {
+                const status = mapStatus(row.rawStatus)
+                const isInFlight = tabForStatus(status) === "in-flight"
+                const days = isInFlight ? liveWaitingDays(row.updatedAt) : null
                 const health = liveHealth(days)
-                const routeLength = rec.routeLength ?? 0
-                const done = rec.chainIndex !== undefined ? Math.min(rec.chainIndex, routeLength) : 0
                 return (
-                  <TableRow key={rec.id}>
+                  <TableRow key={row.key}>
                     <TableCell>
-                      <Link href={`/inventory-planning/recommendations/${rec.id}`} className="hover:underline">
-                        <MaterialIdentity material={rec.material}  />
+                      <Link href={row.href} className="hover:underline">
+                        <MaterialIdentity material={row.material} />
                       </Link>
                     </TableCell>
+                    <TableCell className="text-[13px] text-muted-foreground">{row.type}</TableCell>
                     <TableCell>
-                      <RiskBadge level={rec.risk} />
+                      {row.risk ? <RiskBadge level={row.risk} /> : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {rec.pendingRole ?? (isInFlight ? "—" : <StatusBadge tone={STATUS_TONE[rec.status]}>{rec.status}</StatusBadge>)}
+                      {row.pendingRole ?? (isInFlight ? "—" : <StatusBadge tone={STATUS_TONE[status]}>{status}</StatusBadge>)}
                     </TableCell>
                     <TableCell>
-                      {routeLength > 0 ? (
+                      {row.of > 0 ? (
                         <div className="flex items-center gap-2">
                           <div className="flex gap-0.5">
-                            {Array.from({ length: routeLength }).map((_, index) => (
+                            {Array.from({ length: row.of }).map((_, index) => (
                               <span
                                 key={index}
                                 className={cn(
                                   "h-1.5 w-5 rounded-full",
-                                  index < done
+                                  index < row.done
                                     ? "bg-success"
-                                    : index === done && rec.pendingRole
+                                    : index === row.done && row.pendingRole
                                       ? "bg-warning"
                                       : "bg-muted"
                                 )}
@@ -413,7 +477,7 @@ export function LivePipelineWorkspace() {
                             ))}
                           </div>
                           <span className="text-[11px] tabular-nums text-muted-foreground">
-                            {done}/{routeLength}
+                            {row.done}/{row.of}
                           </span>
                         </div>
                       ) : (
@@ -431,7 +495,7 @@ export function LivePipelineWorkspace() {
                       )}
                     </TableCell>
                     <TableCell className="text-[13px] text-muted-foreground">
-                      {new Date(rec.updatedAt ?? rec.generatedAt).toLocaleDateString()}
+                      {new Date(row.submittedAt).toLocaleDateString()}
                     </TableCell>
                   </TableRow>
                 )
@@ -447,7 +511,7 @@ export function LivePipelineWorkspace() {
           pageSize={PAGE_SIZE}
           total={total}
           count={rows.length}
-          noun="recommendations"
+          noun="items"
           loading={loading}
           onPageChange={setPage}
         />
@@ -455,23 +519,10 @@ export function LivePipelineWorkspace() {
 
       {partlyLoaded && (
         <p className="text-[11px] text-muted-foreground">
-          This view holds {formatCount(populationCount)} recommendations; the first{" "}
+          This view holds {formatCount(populationCount)} items; the first{" "}
           {formatCount(LIVE_PIPELINE_PAGE_SIZE)} of each status are loaded here.
         </p>
       )}
-
-      <p className="text-[11px] text-muted-foreground italic">
-        Live backend data. &quot;Waiting&quot; and &quot;Health&quot; are measured from each recommendation&apos;s
-        last status change (a submit/hold/approve/reject action updates the row in place) against the current time
-        — &quot;Slow&quot; past 7 days, &quot;Stuck&quot; past 14, illustrative thresholds, not an agreed SLA. Only
-        shown for recommendations actually in flight; a row not yet submitted or already completed cannot be
-        stuck. &quot;Waiting on&quot; and &quot;Progress&quot; reflect the real approval role and chain position the
-        backend resolved for this recommendation, not a fixed 4-step assumption.
-      </p>
-
-      {/* Requests to convert a Min-Max material to OAR: their own list, read from their own endpoint. The numbers and
-          tables above are the OAR and Stock item recommendations and do not include them. */}
-      <LivePipelineConvertToOar />
     </div>
   )
 }

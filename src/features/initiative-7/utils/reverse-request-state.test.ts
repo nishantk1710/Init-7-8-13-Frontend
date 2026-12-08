@@ -200,7 +200,7 @@ describe("the Convert to OAR decision panel and page (where approvers decide)", 
 
   it("the Action Center and the Pipeline both open it", () => {
     expect(read(`${I7}/selectors/live.ts`)).toContain("convertToOarDecisionHref(request.material, request.plant)")
-    expect(read(`${I7}/components/live-pipeline-convert-to-oar.tsx`)).toContain("convertToOarDecisionHref(request.material, request.plant)")
+    expect(read(`${I7}/utils/pipeline-rows.ts`)).toContain("convertToOarDecisionHref(request.material, request.plant)")
   })
 })
 
