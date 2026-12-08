@@ -168,13 +168,7 @@ export function CriticalityBrowser() {
             ))}
           </SelectContent>
         </Select>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
-          onClick={clear}
-          disabled={!filtered}
-        >
+        <Button variant="outline" size="sm" onClick={clear} disabled={!filtered}>
           <RotateCcw className="size-3.5" />
           Clear filters
         </Button>
