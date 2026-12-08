@@ -328,6 +328,8 @@ describe("parseRegisterParams and registerHref", () => {
     expect(
       parseRegisterParams({
         q: " pump ",
+        raisedFrom: "2026-09-01",
+        raisedTo: "2026-09-30",
         plant: "1300",
         vendor: "none",
         repairStatus: "PO Issued",
@@ -345,6 +347,8 @@ describe("parseRegisterParams and registerHref", () => {
     ).toEqual({
       filters: {
         q: "pump",
+        raisedFrom: "2026-09-01",
+        raisedTo: "2026-09-30",
         plant: "1300",
         vendor: "none",
         repairStatus: "PO Issued",
@@ -378,6 +382,8 @@ describe("parseRegisterParams and registerHref", () => {
   it("read back as the same filters", () => {
     const filters = {
       q: "pump",
+      raisedFrom: "2026-09-01",
+      raisedTo: "2026-09-30",
       plant: "1300",
       vendor: "none",
       repairStatus: "At Vendor",
@@ -390,6 +396,24 @@ describe("parseRegisterParams and registerHref", () => {
     const raw = Object.fromEntries(new URL(registerHref(filters, 3), "http://x").searchParams)
 
     expect(parseRegisterParams(raw)).toEqual({ filters, page: 3 })
+  })
+})
+
+describe("the raised-date window", () => {
+  it("survives the round trip through a link, both ends and one", () => {
+    const both = { raisedFrom: "2026-09-01", raisedTo: "2026-09-30" }
+    expect(registerHref(both)).toBe(
+      "/repairable-spares/repair-register?raisedFrom=2026-09-01&raisedTo=2026-09-30",
+    )
+    // One end open is a window too: "anything raised since September".
+    expect(registerHref({ raisedFrom: "2026-09-01" })).toBe(
+      "/repairable-spares/repair-register?raisedFrom=2026-09-01",
+    )
+  })
+
+  it("counts as a filter, so Clear filters offers itself", () => {
+    expect(activeRegisterFilters({ raisedFrom: "2026-09-01" })).toBe(1)
+    expect(activeRegisterFilters({ raisedFrom: "2026-09-01", raisedTo: "2026-09-30" })).toBe(2)
   })
 })
 
@@ -445,6 +469,23 @@ describe("loadRegisterPage", () => {
       department: "10316",
       lateAgingBucket: "31-45",
       page: 3,
+      pageSize: 25,
+    })
+  })
+
+  it("sends the raised-date window on to the backend, which does the filtering", async () => {
+    const fetchPage = vi.fn().mockResolvedValue(registerPage([apiRow()]))
+
+    await loadRegisterPage({ raisedFrom: "2026-09-01", raisedTo: "2026-09-30" }, 1, {
+      pageSize: 25,
+      fetchPage,
+      fetchSnapshot,
+    })
+
+    expect(fetchPage).toHaveBeenCalledWith({
+      raisedFrom: "2026-09-01",
+      raisedTo: "2026-09-30",
+      page: 1,
       pageSize: 25,
     })
   })

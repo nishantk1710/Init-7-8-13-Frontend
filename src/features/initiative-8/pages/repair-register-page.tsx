@@ -17,10 +17,13 @@ import { DEFAULT_PAGE_SIZE, pageCountOf } from "@/lib/pagination"
  *
  * A server component that fetches one page of the register for the filters in
  * the URL; `RepairRegisterTable` draws it and writes the URL when a filter
- * changes. `?q=`, `?plant=`, `?vendor=`, `?repairStatus=`, `?overdue=`,
- * `?criticality=`, `?declarationStatus=`, `?aging=`, `?stageAging=`,
- * `?lateAging=`, `?department=`, `?view=` and `?page=` are read here, and the
- * backend searches, filters, counts and pages.
+ * changes. `?q=`, `?raisedFrom=`, `?raisedTo=`, `?plant=`, `?vendor=`,
+ * `?repairStatus=`, `?overdue=`, `?declarationStatus=`, `?aging=`,
+ * `?stageAging=`, `?lateAging=`, `?department=`, `?view=` and `?page=` are
+ * read here, and the backend searches, filters, counts and pages.
+ *
+ * (`?criticality=` went on 7-Dec-2026 with the filter it fed. The backend
+ * still accepts it; nothing here sends it.)
  *
  * Until 18-Oct-2026 it loaded all 5,063 lines and the whole exception queue
  * and filtered them in the browser: a 35 MB page that took 27 seconds, and

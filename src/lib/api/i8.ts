@@ -143,6 +143,37 @@ export type ApiRepairChain = {
   /** EBAN.BSART as SAP wrote it — ZMNP, NB, ZMPR. The value `lineType` was
    *  decided from. Exported, not shown on the register. */
   sapDocType?: string | null
+  /**
+   * What the Verdict column prints, already decided by the backend so the
+   * screen holds no rules (8-Dec-2026): an assistant session ID, `NA` on a
+   * new purchase (no reservation raises one, so no session could name it),
+   * `Non-AI` where there is no verdict to show, or one of `We disagree`,
+   * `No concern`, `Not enough to tell`.
+   *
+   * Absent while the backend's switch is off, which is how a register that
+   * predates this column stays exactly as it was.
+   */
+  /** `AI` or `Non-AI` — whether the reservation assistant raised the line
+   *  (9-Dec-2026). Its own column, so `verdict` carries only the verdict. */
+  assistantUse?: string | null
+  verdict?: string | null
+  /** The first finding's headline, under the verdict. Only on a disagreement. */
+  verdictHeadline?: string | null
+  /** The rules that fired, for filtering without opening the findings. */
+  verdictRules?: string[] | null
+  /** Headline, detail and evidence per finding — the line's own page. */
+  verdictFindings?: Array<{
+    code: string
+    headline: string
+    detail: string
+    evidence: string[]
+  }> | null
+  /** `Captured` where the shelf was read within the hour of the line being
+   *  raised, `Rebuilt` where it was worked back from today's figures. Shown so
+   *  an inference is never read as a record. */
+  verdictCaptured?: string | null
+  /** False on a repair judged without ever getting a price. */
+  verdictPriceChecked?: boolean | null
   /** Whether the register noticed something about this part (1-Dec-2026). */
   flagged?: boolean | null
   /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */
@@ -708,11 +739,32 @@ export type RegisterQuery = {
    * what the register holds while the unified register is off.
    */
   lineType?: string
+  /**
+   * `AI` or `Non-AI` — whether the reservation assistant raised the line
+   * (9-Dec-2026). Omitted means both. `AI` matches nothing today.
+   */
+  assistantUse?: string
   /** `daysOpen` or `-daysOpen` (the minus is descending). Omitted keeps the
    *  default order: PO rows, then PRs. */
   sort?: string
-  /** Material number or description, repair line, or the PO or PR number. */
+  /**
+   * Anything the row shows (9-Dec-2026): material number or description, the
+   * repair line, the PO or PR number, the vendor by code or name, the
+   * reservation, or any of the three people -- by SAP user ID or by the name
+   * the register prints for it.
+   */
   q?: string
+  /**
+   * The raised-date window, inclusive, as `YYYY-MM-DD` (9-Dec-2026).
+   *
+   * A PO row is dated by EKPO.ERDAT and a repair PR with no PO by EBAN.BADAT
+   * -- the same clock each row's `daysOpen` counts from. A row SAP gave no
+   * date is left OUT while either end is set: it cannot be placed in a window,
+   * and keeping it would answer "raised in November" with lines nobody can
+   * date.
+   */
+  raisedFrom?: string
+  raisedTo?: string
   page?: number
   pageSize?: number
 }

@@ -30,7 +30,9 @@ export const I08_COLUMN_SOURCES = {
   reservation:
     "SAP: RESB-RSNUM / RSPOS — the repair order's reservation and the item that raised this line's PR · NA on a line raised directly as a PR, which no reservation raises",
   session:
-    "Spares AI: the assistant session behind the line (R…/n for a line of a request) · Non-AI when it was raised directly in SAP",
+    "Spares AI: the assistant session behind the line (R…/n for a line of a request), read from RESB-SGTXT · raised directly in SAP instead: what we make of the decision, worked out from the stock and open orders the plant held THAT DAY · NA where there is no verdict and never will be, because the line was raised before 1-Dec-2026 · Awaiting price where a repair has been captured and its purchase order has not yet priced it",
+  assistantUse:
+    "Spares AI: whether the reservation assistant raised the line (RESB-SGTXT names one of its sessions) or somebody raised it directly in SAP · Non-AI on every line so far, and on every new purchase for ever — no reservation raises one",
   vendor: "SAP: EKKO-LIFNR (supplier) · name from LFA1-NAME1",
   requester:
     "Spares AI: the Requester box of the assistant session behind the line · otherwise SAP: RESB-WEMPF (goods recipient) on the repair order's reservation, as typed · NA on a line raised directly as a PR, which no reservation raises",
