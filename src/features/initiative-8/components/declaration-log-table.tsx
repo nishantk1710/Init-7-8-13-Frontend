@@ -9,7 +9,7 @@ import { TablePagination } from "@/components/shared/table-pagination"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TableBody, TableHeader, TableRow } from "@/components/ui/table"
-import { FilterChips, MaterialCell, ResultsCard } from "@/features/initiative-8/components/kit/list"
+import { ClearFiltersAction, FilterChips, MaterialCell, ResultsCard } from "@/features/initiative-8/components/kit/list"
 import { Actor, StatusDot } from "@/features/initiative-8/components/kit/status"
 import { I08Cell as Cell, I08Head as Head } from "@/features/initiative-8/components/kit/table"
 import { repairHref } from "@/features/initiative-8/components/repair-register-table"
@@ -107,11 +107,12 @@ export function DeclarationLogTable({ rows: everyRow }: { rows: DeclarationLogRo
           options={plants.map(([id, name]) => ({ value: id, label: name }))}
           className="sm:w-44"
         />
+        <ClearFiltersAction active={chips.length > 0} onClear={clearAll} className="sm:ml-auto" />
         {/* The log as filtered, every column. */}
         <Button
           size="lg"
           variant="outline"
-          className="px-3.5 sm:ml-auto border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
+          className="px-3.5 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
           disabled={rows.length === 0}
           onClick={() => void downloadExcel("i08-declaration-log.xlsx", DECLARATION_LOG_HEADERS, declarationLogRowsForExcel(rows))}
         >
@@ -120,7 +121,7 @@ export function DeclarationLogTable({ rows: everyRow }: { rows: DeclarationLogRo
         </Button>
       </div>
 
-      <FilterChips chips={chips} onRemove={remove} onClear={clearAll} />
+      <FilterChips chips={chips} onRemove={remove} />
 
       <ResultsCard>
         {allRows.length === 0 ? (

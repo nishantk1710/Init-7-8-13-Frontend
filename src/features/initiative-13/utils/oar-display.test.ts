@@ -118,6 +118,15 @@ describe("journeySteps", () => {
     expect(steps[3].detail).toBe("First 2026-10-01, latest 2026-10-05")
   })
 
+  it("dates the reservation and PR steps when the backend sends their creation dates", () => {
+    const dated = { ...entry, reservationCreatedOn: "2026-09-02", prCreatedOn: "2026-09-04" }
+    const steps = journeySteps(dated)
+    expect(steps.map((s) => s.date !== null)).toEqual([true, true, false, false])
+    expect(steps[0].date).toContain("2026")
+    // Not sent (an older backend, or SAP has no date): no date line.
+    expect(journeySteps(entry).every((s) => s.date === null)).toBe(true)
+  })
+
   it("starts a stock refill at its PR, and never shows a goods issue", () => {
     const refill = { ...entry, reservationNumber: null, firstGiDate: "2026-10-09" }
     expect(journeySteps(refill).map((s) => s.key)).toEqual(["pr", "po", "gr"])

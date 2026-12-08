@@ -247,6 +247,9 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "MRP type",
       "PO",
       "PR",
+      // EBAN-BADAT and EBAN-ERNAM (the code as SAP holds it), as on screen (8 Dec 2026).
+      "PR created on",
+      "PR created by",
       "Reservation",
       "Ordered qty",
       "Received qty",
@@ -263,6 +266,8 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       r.mrpType ?? null,
       reservation(r.poNumber, r.poItem),
       reservation(r.prNumber, r.prItem),
+      r.prCreatedOn ?? null,
+      r.prCreatedBy ?? null,
       reservation(r.reservationNumber, r.reservationItem),
       r.orderedQuantity,
       r.receivedQuantity,

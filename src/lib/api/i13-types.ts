@@ -214,9 +214,20 @@ export interface UtilisationLedgerEntry {
 
   reservationNumber: string | null
   reservationItem: string | null
+  /** RESB-CRDAT of the reservation that raised the line: its tracker step's
+   *  date. Null with no reservation, or from an older backend. */
+  reservationCreatedOn?: string | null
 
   prNumber: string | null
   prItem: string | null
+  /** EBAN-BADAT: when the PR was raised. Null with no PR, or from an older backend. */
+  prCreatedOn?: string | null
+  /**
+   * EBAN-ERNAM: the SAP user who keyed the PR in, as the code SAP holds (names
+   * to follow when SAP sends them). Null with no PR, or until the backend's
+   * next build after it started reading the field.
+   */
+  prCreatedBy?: string | null
 
   poNumber: string | null
   poItem: string | null

@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { InfoPopover } from "@/features/initiative-8/components/kit/info-popover"
+import { ClearFiltersAction } from "@/features/initiative-8/components/kit/list"
 import { I08Page } from "@/features/initiative-8/components/kit/page"
 import { OverviewFigures } from "@/features/initiative-8/components/overview-figures"
 import { OverviewPrint } from "@/features/initiative-8/components/overview-print"
@@ -232,20 +233,16 @@ export function OverviewDashboard({
           options={departmentOptions}
           className="w-64"
         />
-        {activeFilters > 0 && (
-          <>
-            <button
-              type="button"
-              onClick={() => setFilters(NO_OVERVIEW_FILTERS)}
-              className="rounded-sm px-1.5 text-[13.5px] font-medium text-i08-link hover:underline"
-            >
-              Clear filters
-            </button>
-            <span className="ml-auto text-[13px] text-muted-foreground">
+        {/* The same Clear filters button as the other I08 lists (8 Dec 2026),
+            always there and dimmed while nothing is set. */}
+        <div className="flex items-center gap-3 sm:ml-auto">
+          {activeFilters > 0 && (
+            <span className="text-[13px] text-muted-foreground">
               {formatCount(slice.chains.length)} of {formatCount(chains.length)} repair lines
             </span>
-          </>
-        )}
+          )}
+          <ClearFiltersAction active={activeFilters > 0} onClear={() => setFilters(NO_OVERVIEW_FILTERS)} />
+        </div>
       </div>
 
       {slice.chains.length === 0 ? (

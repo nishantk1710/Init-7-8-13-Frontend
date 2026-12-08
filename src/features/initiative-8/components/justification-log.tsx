@@ -9,7 +9,7 @@ import { TablePagination } from "@/components/shared/table-pagination"
 import { Button } from "@/components/ui/button"
 import { TableBody, TableHeader, TableRow } from "@/components/ui/table"
 import { InfoPopover } from "@/features/initiative-8/components/kit/info-popover"
-import { FilterChips, MaterialCell, ResultsCard } from "@/features/initiative-8/components/kit/list"
+import { ClearFiltersAction, FilterChips, MaterialCell, ResultsCard } from "@/features/initiative-8/components/kit/list"
 import { Dot, I08Page } from "@/features/initiative-8/components/kit/page"
 import { Actor } from "@/features/initiative-8/components/kit/status"
 import { I08Cell as Cell, I08Head as Head } from "@/features/initiative-8/components/kit/table"
@@ -181,6 +181,7 @@ export function I08JustificationLog({
               Export failed: {exportError}
             </span>
           )}
+          <ClearFiltersAction active={chips.length > 0} onClear={clearAll} />
           <Button
             size="lg"
             variant="outline"
@@ -194,7 +195,7 @@ export function I08JustificationLog({
         </div>
       </div>
 
-      <FilterChips chips={chips} onRemove={(key) => push({ [key]: undefined })} onClear={clearAll} />
+      <FilterChips chips={chips} onRemove={(key) => push({ [key]: undefined })} />
 
       <ResultsCard pending={isPending}>
         {total === 0 ? (

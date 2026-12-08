@@ -2,7 +2,8 @@ import { Check } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-export type Step = { key: string; label: string; reached: boolean; detail?: string }
+/** `date`: when the step's document was created, shown under its detail (8 Dec 2026). */
+export type Step = { key: string; label: string; reached: boolean; detail?: string; date?: string | null }
 
 function readOut(steps: Step[]): string {
   return steps.map((s) => `${s.label}: ${s.reached ? "reached" : "not reached"}`).join(", ")
@@ -78,6 +79,7 @@ export function Stepper({ steps, className }: { steps: Step[]; className?: strin
             {step.detail && (
               <span className={cn("text-xs", step.reached ? "text-foreground" : "text-muted-foreground")}>{step.detail}</span>
             )}
+            {step.date && <span className="text-xs text-muted-foreground">{step.date}</span>}
           </li>
         ))}
       </ol>

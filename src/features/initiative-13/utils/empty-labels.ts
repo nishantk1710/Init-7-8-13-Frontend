@@ -35,6 +35,10 @@ export const EMPTY_LABEL = {
     label: "No PR or PO yet",
     title: "No purchase requisition or purchase order has been raised for this reservation.",
   },
+  noPr: {
+    label: "No PR",
+    title: "No purchase requisition is behind this line, so there is no PR date or PR creator.",
+  },
   noPoYet: {
     label: "No PO yet",
     title: "No purchase order yet, so there is no delivery to show.",
