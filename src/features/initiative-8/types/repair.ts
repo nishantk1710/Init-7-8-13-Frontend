@@ -81,6 +81,25 @@ export type OverdueStatus = "ON_TIME" | "OVERDUE" | "NO_DUE_DATE" | "RECEIVED" |
 export type RegisterLineKind = "PO" | "PR"
 
 /**
+ * One thing the register would have said about a decision, with what it was
+ * worked out from.
+ *
+ * `evidence` is not decoration. Every one of these names a decision somebody
+ * made, and the first question a reader asks is "says who?" — so the documents
+ * and dates behind it travel with it to the line's page.
+ */
+export interface RepairVerdictFinding {
+  /** The rule, e.g. `SUPPLY_ON_ORDER`. */
+  code: string
+  /** One line: what was noticed. */
+  headline: string
+  /** The working, in a sentence or two. */
+  detail: string
+  /** The documents and figures it rests on. */
+  evidence: string[]
+}
+
+/**
  * Whether SAP still has the line open — its "Delivery completed" flag.
  *
  * Two values, not three: a deleted line is never listed, so there is nothing
@@ -194,6 +213,54 @@ export interface RepairChain {
    * ME53N. On screen the words are clearer, so the register keeps them.
    */
   sapDocType?: string
+
+  /**
+   * `AI` where the reservation assistant raised this line, `Non-AI` where it
+   * was raised directly in SAP (9-Dec-2026).
+   *
+   * Its own column and its own filter, so `verdict` carries only the verdict.
+   * `Non-AI` on every line today: nobody has raised a repair through the
+   * assistant, and no reservation raises a new purchase at all.
+   */
+  assistantUse?: string
+
+  /**
+   * What the Verdict column prints (8-Dec-2026). The backend decides the word;
+   * this carries it, so the rules live in one place and the register renders
+   * whatever it is handed.
+   *
+   * An assistant session ID where the reservation went through the assistant.
+   * `NA` where there is no verdict and never will be — raised before the
+   * cutover, or never captured. `Awaiting price` where a repair has been
+   * captured and its purchase order has not yet brought a price; that one is
+   * "not yet", not "never", which is why it is not NA. Otherwise the
+   * judgement: `We disagree`, `No concern` or `Not enough to tell`.
+   *
+   * Whether the assistant saw the line is `assistantUse`, not this.
+   *
+   * Absent while the backend's switch is off.
+   */
+  verdict?: string
+
+  /** The first finding's headline, shown under the verdict. Only present on a
+   *  disagreement. */
+  verdictHeadline?: string
+
+  /** The rules that fired. */
+  verdictRules?: string[]
+
+  /** Each finding in full — what the line's own page shows. */
+  verdictFindings?: RepairVerdictFinding[]
+  // (RepairVerdictFinding is declared below, beside the other row-level shapes.)
+
+  /** `Captured` where the shelf was read within the hour of the line being
+   *  raised; `Rebuilt` where it was worked back from today's figures. The
+   *  detail page says which, so an inference is never read as a record. */
+  verdictCaptured?: string
+
+  /** False on a repair judged without ever getting a price — the page says so
+   *  rather than implying the check passed. */
+  verdictPriceChecked?: boolean
 
   /**
    * The register noticed something about this part at this plant; the detail

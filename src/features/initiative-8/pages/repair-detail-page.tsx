@@ -429,6 +429,7 @@ export function RepairDetailPage({
         </div>
       </div>
 
+      <WhatWeWouldHaveSaid row={chain} />
       <WhatTheRegisterNoticed signals={detail.signals ?? []} />
       <MaterialHistory rows={detail.history ?? []} material={chain.material.materialCode} />
     </I08Page>
@@ -447,6 +448,111 @@ export function RepairDetailPage({
  * The evidence under each signal is the point. Every one of these questions a
  * decision somebody made, and the first thing they will ask is "says who?".
  */
+/**
+ * What the assistant would have said on the day this line was raised, and
+ * whether we stand behind the decision taken instead.
+ *
+ * Shown only where there is something to say. A line raised before the cutover
+ * has no verdict and gets no card — an empty "we have no opinion" box on 7,000
+ * historical rows would be noise.
+ *
+ * Distinct from "What the register noticed" below it, and the difference is
+ * worth keeping: that card is about the PART at this plant, this one is about
+ * THIS decision on the day it was taken. Same shape, different question.
+ */
+function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
+  const verdict = row.verdict
+  if (!verdict || verdict === "Non-AI" || verdict === "NA") return null
+
+  const findings = row.verdictFindings ?? []
+  const disagrees = verdict === "We disagree"
+
+  return (
+    <Card className="mt-4 px-5 pt-4.5 pb-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="text-[15.5px] font-semibold text-foreground">What we would have said</h2>
+        {/* Where the day's figures came from. An inference must never be read
+            as a record, so the card says which it was rather than leaving the
+            reader to assume. */}
+        {row.verdictCaptured ? (
+          <span className="text-[12px] text-muted-foreground">
+            {row.verdictCaptured === "Captured"
+              ? "Stock and open orders read when the line was raised"
+              : "Stock and open orders worked back from today’s figures"}
+          </span>
+        ) : null}
+      </div>
+
+      {findings.length === 0 ? (
+        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-i08-good-border bg-i08-good-tint px-4 py-3">
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-i08-good-ink" aria-hidden="true" />
+          <div>
+            <p className="text-[14px] font-semibold text-i08-good-ink">{verdict}</p>
+            <p className="mt-0.5 text-[13px] text-foreground">
+              Nothing about the stock on hand or the orders already running argues against this
+              line.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2.5">
+          {findings.map((finding) => (
+            <div
+              key={finding.code}
+              className={
+                disagrees
+                  ? "rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3"
+                  : "rounded-lg border border-i08-warn-border bg-i08-warn-tint px-4 py-3"
+              }
+            >
+              <div className="flex items-start gap-2.5">
+                <TriangleAlert
+                  className={
+                    disagrees
+                      ? "mt-0.5 size-4 shrink-0 text-destructive"
+                      : "mt-0.5 size-4 shrink-0 text-i08-warn-ink"
+                  }
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p
+                    className={
+                      disagrees
+                        ? "text-[14px] font-semibold text-destructive"
+                        : "text-[14px] font-semibold text-i08-warn-ink"
+                    }
+                  >
+                    {finding.headline}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-foreground">{finding.detail}</p>
+                  {finding.evidence.length > 0 && (
+                    <ul className="mt-2.5 border-t border-foreground/10 pt-2.5 text-[12.5px] text-muted-foreground">
+                      {finding.evidence.map((line) => (
+                        <li key={line} className="mt-1 first:mt-0">
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* A repair whose order never arrived was judged without a price. Say so
+          rather than letting the reader assume the check passed. */}
+      {row.verdictPriceChecked === false ? (
+        <p className="mt-3 text-[12.5px] text-muted-foreground">
+          No purchase order ever brought a price for this line, so it was not compared against what
+          a new one costs.
+        </p>
+      ) : null}
+    </Card>
+  )
+}
+
 function WhatTheRegisterNoticed({ signals }: { signals: RegisterSignal[] }) {
   return (
     <Card className="mt-4 px-5 pt-4.5 pb-5">

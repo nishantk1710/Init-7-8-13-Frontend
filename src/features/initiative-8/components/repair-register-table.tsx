@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, MessagesSquare, Plu
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { TableBody, TableHeader, TableRow } from "@/components/ui/table"
 import { I08Cell as Cell, I08Head as Head } from "@/features/initiative-8/components/kit/table"
 import { InfoPopover, PopoverButton } from "@/features/initiative-8/components/kit/info-popover"
@@ -30,7 +31,7 @@ import {
   type RegisterFilters,
 } from "@/features/initiative-8/data/live-register"
 import type { RegisterLineType, RepairChain } from "@/features/initiative-8/types/repair"
-import { plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import { i08Date, plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
 import { DECLARATION_DISPLAY } from "@/features/initiative-8/utils/declaration"
 import {
@@ -129,7 +130,7 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // same day, with the table's floor raised to make room rather than squeezing.
 // Session joined after Reservation on 8-Dec-2026 (the assistant session behind
 // an AI reservation), and Reservation widened for RSNUM/RSPOS.
-const DEFAULT_WIDTHS = [14, 9, 12, 10, 8, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
+const DEFAULT_WIDTHS = [14, 9, 12, 10, 11, 7, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -145,7 +146,16 @@ const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 1
 // 1180 until 7-Dec-2026, when Requested by and PR raised by joined: two name
 // columns at the same floor would have squeezed the rest rather than widened
 // the table, and the sticky scrollbar is there precisely so it may widen.
-const BASE_MIN_WIDTH_PX = 1700
+// 1700 until 8-Dec-2026, when the Session column started carrying the
+// verdict: "Not enough to tell" needs about 140px and had 104. The floor
+// rose in step with the column (8 -> 11 of 130.5) so every OTHER column
+// keeps the pixel width it had -- this table is fixed-layout, and taking
+// the space off its neighbours would have clipped them instead.
+// 1740 until 9-Dec-2026, when the AI / Non-AI tag got its own column.
+// Raised in step with it (7 of 133.5) so every other column keeps the
+// pixel width it had: this table is fixed-layout, and taking the space
+// off its neighbours clips them rather than shrinking them.
+const BASE_MIN_WIDTH_PX = 1831
 const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
@@ -271,10 +281,19 @@ export function RepairRegisterTable({
   const vendorName = (code?: string) => facets.vendors.find((v) => v.value === code)?.label ?? code
   const chips = [
     filters.q && { key: "q", label: `Search: “${filters.q}”` },
+    filters.assistantUse && {
+      key: "assistantUse",
+      label: filters.assistantUse === "AI" ? "AI" : "Non-AI",
+    },
     filters.lineType && {
       key: "lineType",
       label: filters.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
     },
+    // One chip per end, not one for the window: each is its own URL key, so
+    // each comes off on its own without the chip row having to special-case a
+    // pair.
+    filters.raisedFrom && { key: "raisedFrom", label: `Raised from ${i08Date(filters.raisedFrom)}` },
+    filters.raisedTo && { key: "raisedTo", label: `Raised to ${i08Date(filters.raisedTo)}` },
     filters.plant && { key: "plant", label: `Plant: ${plantName(filters.plant)}` },
     filters.vendor && { key: "vendor", label: `Vendor: ${vendorName(filters.vendor)}` },
     filters.repairStatus && { key: "repairStatus", label: `Stage: ${stageLabel(filters.repairStatus)}` },
@@ -317,8 +336,11 @@ export function RepairRegisterTable({
   function clearAll() {
     push({
       q: undefined,
+      raisedFrom: undefined,
+      raisedTo: undefined,
       lineStatus: undefined,
       lineType: undefined,
+      assistantUse: undefined,
       sort: undefined,
       plant: undefined,
       vendor: undefined,
@@ -424,13 +446,18 @@ export function RepairRegisterTable({
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
-        {/* The browser's own find sees one page; this looks through every line. */}
+        {/* The browser's own find sees one page; this looks through every
+            line, and since 9-Dec-2026 through everything the row SHOWS --
+            vendor, reservation and the three people as well as the numbers.
+            The people columns had arrived on 7-Dec unsearchable: a reader
+            could see who wanted a unit and could not find their other
+            repairs. */}
         <UrlSearchInput
           value={filters.q ?? ""}
           onCommit={(value) => push({ q: value })}
-          placeholder="Search material, PO, PR or repair line"
+          placeholder="Search material, PO, PR, vendor, reservation or person"
           ariaLabel="Search the repair register"
-          className="w-full sm:w-80"
+          className="w-full sm:w-96"
         />
         {/*
           All / Open / Closed, with `emptyValue` saying that an absent
@@ -460,6 +487,21 @@ export function RepairRegisterTable({
           ]}
           className="sm:w-52"
         />
+        {/*
+          AI / Non-AI (9-Dec-2026). "AI" returns an empty page until somebody
+          raises a repair through the assistant -- which is the point of
+          offering it, not a reason to leave it out.
+        */}
+        <UrlSelect
+          value={filters.assistantUse ?? ""}
+          onChange={(value) => push({ assistantUse: value })}
+          allLabel="AI and Non-AI"
+          options={[
+            { value: "AI", label: "AI" },
+            { value: "Non-AI", label: "Non-AI" },
+          ]}
+          className="sm:w-44"
+        />
         <UrlSelect
           value={filters.plant ?? ""}
           onChange={(value) => push({ plant: value })}
@@ -484,6 +526,55 @@ export function RepairRegisterTable({
           )}
           className="sm:w-40"
         />
+        {/*
+          The raised-date window (9-Dec-2026), and I08's only date filter:
+          every screen listed newest first and offered no way to ask for a
+          month. Inclusive at both ends.
+
+          "Raised" is the PO line's creation date, or the requisition date on
+          a line with no order yet -- the clock Days open counts from, so the
+          window agrees with the column beside it. Uncontrolled with a `key`,
+          as the audit log's range is: the URL is the value, and re-keying
+          re-syncs the box when Clear or the back button changes it.
+        */}
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+            Raised from
+            <Input
+              key={filters.raisedFrom ?? "no-raised-from"}
+              type="date"
+              className="h-9 w-[9.5rem] bg-background"
+              aria-label="Earliest raised date"
+              defaultValue={filters.raisedFrom ?? ""}
+              max={filters.raisedTo}
+              onChange={(e) => push({ raisedFrom: e.target.value || undefined })}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+            to
+            <Input
+              key={filters.raisedTo ?? "no-raised-to"}
+              type="date"
+              className="h-9 w-[9.5rem] bg-background"
+              aria-label="Latest raised date"
+              defaultValue={filters.raisedTo ?? ""}
+              min={filters.raisedFrom}
+              onChange={(e) => push({ raisedTo: e.target.value || undefined })}
+            />
+          </label>
+          <InfoPopover title="Raised date">
+            <p>
+              When the repair was asked for: the purchase order line&rsquo;s creation date, or the
+              requisition date on a line with no order yet. The same clock &ldquo;Days open&rdquo;
+              counts from.
+            </p>
+            <p>
+              Both ends are included. A line SAP gave no date is left out while either end is
+              set &mdash; it cannot be placed in a window, and counting it would answer the
+              question wrongly.
+            </p>
+          </InfoPopover>
+        </div>
         {/* No criticality filter since 7-Dec-2026. FR-10 asks for one and the
             register carried it from the start; it was taken out at the
             client's request. The rating is still on the line -- the optional
@@ -520,7 +611,8 @@ export function RepairRegisterTable({
                   <Head source="lineType">Type</Head>
                   <Head source="repairPr">Repair PR</Head>
                   <Head source="reservation">Reservation</Head>
-                  <Head source="session">Session</Head>
+                  <Head wrap source="session">Session / Verdict</Head>
+                  <Head wrap source="assistantUse">AI / Non-AI</Head>
                   {/* The people, as Initiative 13 shows them (7-Dec-2026):
                       Requester (who the unit is for) and Created by (who
                       raised the reservation), then the PR's typist. All before
@@ -632,7 +724,13 @@ export function RepairRegisterTable({
                       <Cell>
                         {/* The assistant session behind the line, as Initiative
                             13's Reservations tab shows it (8-Dec-2026): how an
-                            AI reservation is told from one raised in SAP. */}
+                            AI reservation is told from one raised in SAP.
+                            Since the verdict (8-Dec-2026) this column carries
+                            the rest of the same question -- and it is ONE
+                            column, not two, because "did the assistant see
+                            this, and if not what do we make of it" is one
+                            thought. A second column would have repeated
+                            Non-AI beside itself on every row. */}
                         {c.declarationSessionId ? (
                           <Link
                             href={`/assistant/sessions/${encodeURIComponent(c.declarationSessionId)}`}
@@ -643,13 +741,11 @@ export function RepairRegisterTable({
                             {c.declarationSessionReference ?? c.declarationSessionId}
                           </Link>
                         ) : (
-                          <span
-                            className="text-[12.5px] text-muted-foreground"
-                            title="Raised directly in SAP, not through the assistant"
-                          >
-                            Non-AI
-                          </span>
+                          <VerdictCell row={c} />
                         )}
+                      </Cell>
+                      <Cell>
+                        <AssistantUseTag use={c.assistantUse} />
                       </Cell>
                       <Cell wrap>
                         <PersonCell
@@ -947,6 +1043,94 @@ function PersonCell({
           {person.detail}
         </span>
       )}
+    </span>
+  )
+}
+
+/**
+ * What the Session column says for a line the assistant never saw.
+ *
+ * The word comes from the backend -- nothing here decides it -- so there is
+ * one place the rules live and this only picks how it reads. Four answers:
+ *
+ * * `We disagree` — a rule fired. The headline underneath says which; the
+ *   line's own page carries the working.
+ * * `No concern` — checked, nothing against it.
+ * * `Not enough to tell` — not enough in SAP to have an opinion. Muted,
+ *   because it is an admission rather than a finding.
+ * * `Non-AI` / `NA` — no verdict: raised before the cutover, still waiting for
+ *   a price, or a new purchase that no reservation could ever have raised.
+ *
+ * A backend with the switch off sends nothing, and the column then reads
+ * exactly as it did before the verdict existed.
+ */
+function VerdictCell({ row }: { row: RepairChain }) {
+  const verdict = row.verdict
+  if (!verdict || verdict === "NA" || verdict === "Awaiting price") {
+    return (
+      <span
+        className="text-[12.5px] text-muted-foreground"
+        title={
+          verdict === "Awaiting price"
+            ? "Captured, waiting for the purchase order to bring a price before it is judged"
+            : "No verdict: raised before the cutover, so it was never judged"
+        }
+      >
+        {verdict ?? "NA"}
+      </span>
+    )
+  }
+
+  const disagrees = verdict === "We disagree"
+  const unsure = verdict === "Not enough to tell"
+  // The verdict only. WHY is the line's own page, which is where the TL put
+  // it -- and the reason here is also mechanical: this table is fixed-layout,
+  // so a headline sentence in a ~100px column wraps to four or five lines and
+  // every row grows to match. The headline rides on the hover instead, where
+  // it costs no height, and the page carries it in full with its evidence.
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
+        disagrees && "border-destructive/30 bg-destructive/10 text-destructive",
+        unsure && "border-border bg-muted-foreground/10 text-muted-foreground",
+        !disagrees && !unsure && "border-border bg-muted/40 text-muted-foreground",
+      )}
+      title={row.verdictHeadline ?? verdict}
+    >
+      {verdict}
+    </span>
+  )
+}
+
+/**
+ * Whether the reservation assistant raised the line, as its own tag
+ * (9-Dec-2026). Its own column so the verdict column carries only the verdict,
+ * and so the register can be filtered to one or the other.
+ *
+ * Every row reads Non-AI today. That is the finding, not a fault: nobody has
+ * raised a repair through the assistant, and no reservation raises a new
+ * purchase at all. A backend that predates the column sends nothing, and the
+ * cell is then blank rather than claiming Non-AI it was never told.
+ */
+function AssistantUseTag({ use }: { use?: string }) {
+  if (!use) return null
+  const ai = use === "AI"
+  return (
+    <span
+      className={cn(
+        "inline-flex min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
+        ai
+          ? "border-i08-good-border bg-i08-good-tint text-i08-good-ink"
+          : "border-border bg-muted-foreground/10 text-muted-foreground",
+      )}
+      title={
+        ai
+          ? "Raised through the reservation assistant"
+          : "Raised directly in SAP, without the assistant"
+      }
+    >
+      {use}
     </span>
   )
 }

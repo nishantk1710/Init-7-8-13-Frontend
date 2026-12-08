@@ -175,6 +175,15 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     lineStatus: row.lineStatus === "CLOSED" ? "CLOSED" : "OPEN",
     lineType: row.lineType === "NEW_PURCHASE" ? "NEW_PURCHASE" : "REPAIR",
     sapDocType: row.sapDocType ?? undefined,
+    // The backend decides the word; nothing here re-derives it. Absent while
+    // its switch is off, which leaves the column out rather than blank.
+    assistantUse: row.assistantUse ?? undefined,
+    verdict: row.verdict ?? undefined,
+    verdictHeadline: row.verdictHeadline ?? undefined,
+    verdictRules: row.verdictRules ?? undefined,
+    verdictFindings: row.verdictFindings ?? undefined,
+    verdictCaptured: row.verdictCaptured ?? undefined,
+    verdictPriceChecked: row.verdictPriceChecked ?? undefined,
     flagged: row.flagged === true,
     raisedBy: row.raisedBy ?? undefined,
     raisedByName: orUndefined(row.raisedByName),
@@ -510,8 +519,25 @@ const MAX_EXPORT_PAGES = 200
 
 /** What the register can be narrowed by. Each is a URL parameter of the same name. */
 export type RegisterFilters = {
-  /** Material number or description, repair line, or the PO or PR number. */
+  /**
+   * The search box. It looks through everything the row SHOWS (9-Dec-2026):
+   * material number and description, the repair line, the PO and PR numbers,
+   * the vendor by code or name, the reservation, and all three people -- each
+   * by SAP user ID and by the name the register prints for it.
+   */
   q?: string
+  /**
+   * The raised-date window, inclusive, as `YYYY-MM-DD` (9-Dec-2026). I08 had
+   * no date filter on any screen until this one: every list said "newest
+   * first" and that was all, so "show me last month" could not be asked.
+   *
+   * A PO row is dated by its own creation date, a PR row by the PR date --
+   * the clock `daysOpen` already counts from, so the window agrees with the
+   * column beside it. A row SAP gave no date is left out while either end is
+   * set, and the screen says so.
+   */
+  raisedFrom?: string
+  raisedTo?: string
   plant?: string
   /** A vendor code, or `none` for the lines with no vendor. */
   vendor?: string
@@ -550,6 +576,15 @@ export type RegisterFilters = {
    * register is off: there are no new purchases to leave out.
    */
   lineType?: string
+  /**
+   * `AI` or `Non-AI` — whether the reservation assistant raised the line
+   * (9-Dec-2026). Absent means both.
+   *
+   * `AI` returns nothing today: no repair has ever been raised through the
+   * assistant, and no reservation raises a new purchase at all. The filter is
+   * right; there is simply nothing to find yet.
+   */
+  assistantUse?: string
   /**
    * `daysOpen` or `-daysOpen`. Absent keeps the default order.
    *
@@ -647,6 +682,8 @@ type FetchRegister = typeof getRegister
 
 const TEXT_FILTERS = [
   "q",
+  "raisedFrom",
+  "raisedTo",
   "plant",
   "vendor",
   "repairStatus",
@@ -659,6 +696,7 @@ const TEXT_FILTERS = [
   "view",
   "lineStatus",
   "lineType",
+  "assistantUse",
   "sort",
 ] as const
 
@@ -701,6 +739,8 @@ export function registerHref(filters: RegisterFilters, page = 1): string {
 function registerQuery(filters: RegisterFilters): RegisterQuery {
   return {
     q: filters.q,
+    raisedFrom: filters.raisedFrom,
+    raisedTo: filters.raisedTo,
     plant: filters.plant,
     vendor: filters.vendor,
     status: filters.repairStatus,
@@ -713,6 +753,7 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     view: filters.view,
     lineStatus: filters.lineStatus,
     lineType: filters.lineType,
+    assistantUse: filters.assistantUse,
     sort: filters.sort,
   }
 }
