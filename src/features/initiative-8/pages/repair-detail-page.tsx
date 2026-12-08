@@ -29,6 +29,7 @@ import type { RepairChain } from "@/features/initiative-8/types/repair"
 import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import {
   NO_RESERVATION_TITLE,
+  NO_USER_TEXT,
   closedLineText,
   hasNoReservation,
   poCreatedBy,
@@ -351,6 +352,7 @@ export function RepairDetailPage({
                     <PersonFact
                       na={hasNoReservation(chain)}
                       person={registerRequester(chain)}
+                      emptyText={chain.declarationSessionId ? undefined : NO_USER_TEXT}
                       title={
                         chain.declarationSessionId
                           ? "As typed in the assistant's Requester box."
@@ -705,16 +707,19 @@ function PersonFact({
   title,
   emptyTitle,
   na = false,
+  emptyText = "Not recorded",
 }: {
   person: Person | null
   title: string
   emptyTitle: string
+  /** What an empty fact says; "No user text" for a blank WEMPF (8-Dec-2026). */
+  emptyText?: string
   /** Nothing CAN be here -- a line raised directly as a PR, with no
    *  reservation (8-Dec-2026): NA rather than Not recorded. */
   na?: boolean
 }) {
   if (!person && na) return <Faint title={NO_RESERVATION_TITLE}>NA</Faint>
-  if (!person) return <Faint title={emptyTitle}>Not recorded</Faint>
+  if (!person) return <Faint title={emptyTitle}>{emptyText}</Faint>
   return (
     <span className="flex flex-col gap-0.5" title={title}>
       <span className="text-[14.5px] leading-tight break-words">{person.name}</span>

@@ -17,7 +17,7 @@ import type {
 } from "@/features/initiative-13/data/live-loaders"
 import { PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
 import { requiredByText } from "@/features/initiative-13/utils/required-by"
-import { lifecycleView, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
+import { aiQuery, lifecycleView, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
 import { reservationCreatedBy, reservationRequester } from "@/features/initiative-13/utils/sap-requester"
 import {
   AGING_BAND_LABEL,
@@ -164,7 +164,7 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
 
 /** Ledger, Reservations tab: the first `LEDGER_EXPORT_ROWS` reservation items, newest first. */
 export async function exportReservationLedgerSheet(
-  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string } = {}
+  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string; origin?: string } = {}
 ): Promise<Sheet> {
   const number = filters.reservation?.trim()
   const rows = await firstRows(
@@ -174,6 +174,7 @@ export async function exportReservationLedgerSheet(
         sessionId: filters.session || undefined,
         reservationNumber: number ? (/^\d+$/.test(number) ? number.replace(/^0+(?=\d)/, "") : number) : undefined,
         lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
+        ai: aiQuery(filters.origin),
         limit,
         offset,
       }),

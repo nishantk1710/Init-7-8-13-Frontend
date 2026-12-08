@@ -7,6 +7,7 @@ import {
   displayTone,
   formatShare,
   idleTone,
+  isDirectPo,
   journeySteps,
   journeyStop,
   percentLabel,
@@ -142,6 +143,17 @@ describe("journeySteps", () => {
   it("starts a stock refill at its PR, and never shows a goods issue", () => {
     const refill = { ...entry, reservationNumber: null, firstGiDate: "2026-10-09" }
     expect(journeySteps(refill).map((s) => s.key)).toEqual(["pr", "po", "gr"])
+  })
+
+  it("starts a direct PO -- no reservation, no PR -- at its PO (8 Dec 2026)", () => {
+    const direct = { ...entry, reservationNumber: null, prNumber: null, prItem: null }
+    expect(isDirectPo(direct)).toBe(true)
+    const steps = journeySteps(direct)
+    expect(steps.map((s) => s.key)).toEqual(["po", "gr"])
+    expect(journeyStop(steps)).toBeNull()
+    // A reservation line always has its PR step, linked or not.
+    expect(isDirectPo({ ...entry, prNumber: null })).toBe(false)
+    expect(isDirectPo({ ...direct, poNumber: null })).toBe(false)
   })
 })
 

@@ -20,6 +20,8 @@ import { filterOptions, OAR_PLANTS } from "@/features/initiative-13/utils/filter
 import {
   ISSUED_FILTER_LABELS,
   ISSUED_FILTERS,
+  ORIGIN_FILTERS,
+  ORIGIN_FILTER_LABELS,
   RESERVATION_STAGE_OPTIONS,
   reservationStatusOption,
 } from "@/features/initiative-13/utils/reservation-lifecycle"
@@ -89,6 +91,7 @@ export function I13UrlFilters({
     | "deliveryStatus"
     | "reservationStatus"
     | "issued"
+    | "origin"
     | "source"
     | "planStatus"
     | "overdue"
@@ -137,7 +140,7 @@ export function I13UrlFilters({
   const selectedPlant = searchParams.get("plant")
   const panel = layout === "panel"
   const Shell = panel ? PanelBar : FilterBar
-  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created"}
+  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created"}
   /** In the panel every control sits under its own name; in the bar it is left bare. */
   const wrap = (field: string, node: ReactNode) =>
     panel ? (
@@ -299,6 +302,14 @@ export function I13UrlFilters({
               label: reservationStatusOption(value),
             }))}
             onChange={(value) => push({ reservationStatus: value })}
+          />)}
+
+        {fields.includes("origin") && wrap("origin", <UrlSelect
+            label="AI and Non-AI"
+            width="sm:w-52"
+            value={searchParams.get("origin") ?? ""}
+            options={ORIGIN_FILTERS.map((value) => ({ value, label: ORIGIN_FILTER_LABELS[value] }))}
+            onChange={(value) => push({ origin: value })}
           />)}
 
         {fields.includes("issued") && wrap("issued", <UrlSelect

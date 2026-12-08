@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  aiQuery,
   issuedUnknownReason,
   lifecycleView,
   RESERVATION_STAGE_OPTIONS,
@@ -109,5 +110,15 @@ describe("reservationStatusQuery", () => {
   it("keeps what both filters allow, and matches nothing when they disagree", () => {
     expect(reservationStatusQuery("RESERVED", "NOT_ISSUED")).toBe("RESERVED")
     expect(reservationStatusQuery("RESERVED", "FULLY_ISSUED")).toBe("NONE")
+  })
+})
+
+describe("aiQuery", () => {
+  it("maps the AI / Non-AI filter to the API's ai parameter (8 Dec 2026)", () => {
+    expect(aiQuery("ai")).toBe(true)
+    expect(aiQuery("non-ai")).toBe(false)
+    // Both, and a value the screen does not know: no filter.
+    expect(aiQuery(undefined)).toBeUndefined()
+    expect(aiQuery("nonsense")).toBeUndefined()
   })
 })

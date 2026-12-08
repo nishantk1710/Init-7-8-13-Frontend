@@ -1361,6 +1361,8 @@ export function getI13ReservationLedgerList(params?: {
   reservationNumber?: string
   /** One lifecycle value, or several comma-separated: any of them matches. */
   lifecycleStatus?: string
+  /** true: made through the assistant only; false: Non-AI only (8 Dec 2026). */
+  ai?: boolean
   limit?: number
   offset?: number
 }): Promise<ApiList<ReservationLedgerRow>> {
@@ -1370,6 +1372,7 @@ export function getI13ReservationLedgerList(params?: {
     session_id: params?.sessionId,
     reservation_number: params?.reservationNumber,
     lifecycle_status: params?.lifecycleStatus,
+    ai: params?.ai,
     limit: params?.limit ?? 1000,
     offset: params?.offset,
   })

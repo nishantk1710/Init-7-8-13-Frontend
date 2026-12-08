@@ -36,6 +36,9 @@ export const STOCK_REFILL_EXPLANATION =
   "plant, and SAP records goods issues against reservations, not against PO lines -- see the Reservations tab " +
   "for what was issued."
 
+/** Led by the stock refill note on a line ordered by a PO alone (8 Dec 2026). */
+export const DIRECT_PO_EXPLANATION = "Direct PO: no requisition was raised for this line."
+
 /** Hover text for the next planned issue: where the date comes from. */
 export const NEXT_PLANNED_ISSUE_TITLE =
   "Requirement date (RESB-BDTER) of the earliest open reservation expected to draw on this line's stock"
