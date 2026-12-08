@@ -214,6 +214,9 @@ export interface UtilisationLedgerEntry {
 
   reservationNumber: string | null
   reservationItem: string | null
+  /** RESB-CRDAT of the reservation that raised the line: its tracker step's
+   *  date. Null with no reservation, or from an older backend. */
+  reservationCreatedOn?: string | null
 
   prNumber: string | null
   prItem: string | null

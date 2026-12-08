@@ -114,6 +114,7 @@ function toLedgerEntry(raw: RawRecord): UtilisationLedgerEntry {
     prNumber: str(raw.pr_number),
     prItem: str(raw.pr_item),
     prCreatedOn: str(raw.pr_created_on),
+    reservationCreatedOn: str(raw.reservation_created_on),
     prCreatedBy: str(raw.pr_created_by),
     poNumber: str(raw.po_number),
     poItem: str(raw.po_item),

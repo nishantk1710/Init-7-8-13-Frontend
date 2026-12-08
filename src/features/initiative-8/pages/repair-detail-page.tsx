@@ -311,6 +311,34 @@ export function RepairDetailPage({
                 )}
               </Fact>
               <Fact label="Criticality">{chain.criticality ? humanize(chain.criticality) : <Faint>Not rated</Faint>}</Fact>
+              {/* The reservation the line was raised from, and when (8 Dec 2026):
+                  first of the documents, as the repair begins there --
+                  reservation, then PR, then PO. Not shown on a line no
+                  reservation is behind (a new purchase, or a repair raised
+                  straight as a PR): there is nothing to wait for. */}
+              {chain.reservation && (
+                <>
+                  <Fact label="Reservation">
+                    <span className="font-mono text-[13.5px]" title="SAP: RESB-RSNUM">
+                      {chain.reservation}
+                    </span>
+                  </Fact>
+                  {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
+                      only for a manual reservation; for an order component --
+                      which most repair reservations are -- it is the
+                      maintenance order's creation date. Useful, but not the
+                      thing a "reservation date" label would promise. */}
+                  <Fact label="Reservation created">
+                    {chain.reservationDate ? (
+                      <span title="RESB-CRDAT. The maintenance order's creation date where the reservation is an order component.">
+                        {i08Date(chain.reservationDate)}
+                      </span>
+                    ) : (
+                      <Faint title="RESB-CRDAT. SAP sent no creation date on this reservation.">Not recorded</Faint>
+                    )}
+                  </Fact>
+                </>
+              )}
               <Fact label="Repair PR">
                 <span className="font-mono text-[13.5px]">{docRef(chain.repairPR)}</span>
               </Fact>
@@ -384,22 +412,6 @@ export function RepairDetailPage({
                       }
                       emptyTitle="Who created the reservation (RESB-USNAM). SAP sent none on this one."
                     />
-                  </Fact>
-                  {/* "Created", not a base date. RESB.CRDAT is RKPF-RSDAT
-                      only for a manual reservation; for an order component --
-                      which most repair reservations are -- it is the
-                      maintenance order's creation date. Useful, but not the
-                      thing a "reservation date" label would promise. */}
-                  <Fact label="Reservation created">
-                    {chain.reservationDate ? (
-                      <span title="RESB-CRDAT. The maintenance order's creation date where the reservation is an order component.">
-                        {i08Date(chain.reservationDate)}
-                      </span>
-                    ) : (
-                      <Faint title="RESB-CRDAT. Empty where no repair order names this line's PR.">
-                        Not recorded
-                      </Faint>
-                    )}
                   </Fact>
                 </>
               )}
@@ -754,6 +766,36 @@ function RepairTimeline({ chain, stages }: { chain: RepairChain; stages: Timelin
           : { ...base, state: "missing", note: "Not recorded" }
     }
   })
+
+  // Where the repair began (8 Dec 2026): the reservation that took the unit
+  // off the machine and raised this line's PR. First, and only when there is
+  // one -- a line raised straight as a PR has no such step to miss. Done
+  // whether or not SAP dated it: the reservation is there, as an undated PO
+  // is still raised.
+  if (chain.reservation) {
+    const creator = registerCreatedBy(chain)
+    steps.unshift({
+      key: "reservation",
+      title: "Reservation created",
+      icon: Check,
+      state: "done",
+      when: chain.reservationDate ? i08Date(chain.reservationDate) : undefined,
+      evidence:
+        "SAP: the reservation (RESB-RSNUM) whose PR this is, created on RESB-CRDAT by RESB-USNAM. For an order component, CRDAT is the maintenance order's creation date.",
+      note: (
+        <>
+          Reservation <span className="font-mono">{chain.reservation}</span>
+          {creator && (
+            <>
+              {" "}
+              · created by {creator.name}
+              {creator.detail && ` (${creator.detail})`}
+            </>
+          )}
+        </>
+      ),
+    })
+  }
 
   const closed = chain.lineStatus === "CLOSED"
   const received = closed && chain.qtyUnderRepair === 0
