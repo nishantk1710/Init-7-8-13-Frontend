@@ -688,10 +688,10 @@ export function RepairRegisterTable({
                             person, and that desk is the only name the line
                             has. */}
                         <PersonCell
-                          person={prRaisedBy(c.raisedBy)}
+                          person={prRaisedBy(c.raisedBy, c.raisedByName)}
                           purchase={false}
                           emptyTitle="SAP sent no user on this requisition (EBAN.ERNAM)."
-                          knownTitle="Who keyed the requisition in (EBAN.ERNAM), as SAP holds it. Not necessarily who wanted the part."
+                          knownTitle="Who keyed the requisition in (EBAN.ERNAM), named from SAP's user master. Not necessarily who wanted the part."
                         />
                       </Cell>
                       <Cell wrap>

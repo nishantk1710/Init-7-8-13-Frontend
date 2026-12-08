@@ -147,6 +147,9 @@ export type ApiRepairChain = {
   flagged?: boolean | null
   /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */
   raisedBy?: string | null
+  /** That user's name from SAP's user master (UserDetailsSet); null where
+   *  SAP names no such user (8-Dec-2026). */
+  raisedByName?: string | null
   /** RESB.USNAM — who created the reservation: Created by on a line raised
    *  directly in SAP. Null for ever on a new purchase (7-Dec-2026). */
   reservedBy?: string | null
@@ -170,6 +173,8 @@ export type ApiRepairChain = {
   reservationItem?: string | null
   /** EKKO.ERNAM: who created the PO, as the code SAP holds (8-Dec-2026). */
   poCreatedBy?: string | null
+  /** That user's name, by the same rule as `raisedByName`. */
+  poCreatedByName?: string | null
 
   /** Null on the 455 lines whose purchase-order header is not in the extract. */
   vendor: string | null

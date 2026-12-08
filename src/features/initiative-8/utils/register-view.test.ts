@@ -66,10 +66,23 @@ describe("the register export", () => {
     expect(cell("Requester")).toBe("PLANT FITTER")
     expect(cell("Reservation created by")).toBe("Kagiso Kunderu")
     expect(cell("Reservation created by (SAP ID)")).toBe("KKUNDERU")
-    // ERNAM as SAP holds it: a code, no name (7-Dec-2026).
+    // No name from SAP's user master: the ID, in both columns.
     expect(cell("PR raised by")).toBe("6038084")
-    expect(REGISTER_CSV_HEADERS).not.toContain("PR raised by (SAP ID)")
+    expect(cell("PR raised by (SAP ID)")).toBe("6038084")
     expect(REGISTER_CSV_HEADERS).not.toContain("Requested by")
+  })
+
+  it("names the PR and PO creators from SAP's user master, with each ID beside (8-Dec-2026)", () => {
+    const named = {
+      raisedByName: "Chardon Links",
+      poCreatedBy: "BINCO",
+      poCreatedByName: "Bin Co",
+    } as Partial<RepairChain>
+    expect(cell("PR raised by", named)).toBe("Chardon Links")
+    expect(cell("PR raised by (SAP ID)", named)).toBe("6038084")
+    expect(cell("PO created by", named)).toBe("Bin Co")
+    expect(cell("PO created by (SAP ID)", named)).toBe("BINCO")
+    expect(cell("PO created by")).toBe("")
   })
 
   it("falls back to the ID where SAP knows no name for the user", () => {
@@ -184,7 +197,8 @@ describe("Requester and Created by", () => {
     expect(registerCreatedBy(line)).toEqual({ name: "KKUNDERU", detail: null })
   })
 
-  it("PR raised by is the ERNAM code alone", () => {
+  it("PR raised by: the name with the ERNAM code beneath, or the code alone", () => {
+    expect(prRaisedBy(" 6038084 ", "Chardon Links")).toEqual({ name: "Chardon Links", detail: "6038084" })
     expect(prRaisedBy(" 6038084 ")).toEqual({ name: "6038084", detail: null })
     expect(prRaisedBy(undefined)).toBeNull()
   })

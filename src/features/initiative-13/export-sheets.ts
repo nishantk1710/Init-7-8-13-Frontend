@@ -252,9 +252,11 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "MRP type",
       "PO",
       "PR",
-      // EBAN-BADAT and EBAN-ERNAM (the code as SAP holds it), as on screen (8 Dec 2026).
+      // EBAN-BADAT and EBAN-ERNAM: the user's name where SAP's user master
+      // has one, else the ID, with the ID on its own beside it (8 Dec 2026).
       "PR created on",
       "PR created by",
+      "PR created by (SAP user)",
       "Reservation",
       "Ordered qty",
       "Received qty",
@@ -263,6 +265,9 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "Latest receipt",
       "Expected delivery",
       "Procurement",
+      // EKKO-ERNAM, by the same rule as PR created by (8 Dec 2026).
+      "PO created by",
+      "PO created by (SAP user)",
     ],
     rows: rows.map((r) => [
       r.material,
@@ -272,6 +277,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       reservation(r.poNumber, r.poItem),
       reservation(r.prNumber, r.prItem),
       r.prCreatedOn ?? null,
+      r.prCreatedByName ?? r.prCreatedBy ?? null,
       r.prCreatedBy ?? null,
       reservation(r.reservationNumber, r.reservationItem),
       r.orderedQuantity,
@@ -281,6 +287,8 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       r.latestGrDate,
       r.expectedDeliveryDate,
       PROCUREMENT_STATUS_LABELS[r.procurementStatus] ?? r.procurementStatus,
+      r.poCreatedByName ?? r.poCreatedBy ?? null,
+      r.poCreatedBy ?? null,
     ]),
   }
 }

@@ -26,6 +26,7 @@ import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn, formatQuantity } from "@/lib/utils"
 import { formatApiDate } from "@/lib/api/format"
 import { EMPTY_LABEL } from "@/features/initiative-13/utils/empty-labels"
+import { sapRequester } from "@/features/initiative-13/utils/sap-requester"
 
 const PROCUREMENT_TONE: Record<ProcurementStatus, DisplayTone> = {
   OPEN: "primary",
@@ -223,14 +224,10 @@ export function UtilizationLedgerTable({
                     />
                   </TableCell>
                   <TableCell className="whitespace-normal">
-                    {/* The ERNAM code as SAP holds it, no name (8 Dec 2026):
-                        SAP is to send the names, as on Initiative 8. */}
-                    <PrFact
-                      hasPr={Boolean(entry.prNumber)}
-                      value={entry.prCreatedBy ?? null}
-                      mono
-                      title="The SAP user who keyed the requisition in (EBAN-ERNAM). Not necessarily who wanted the part."
-                    />
+                    {/* The name from SAP's user master with the ERNAM code
+                        beneath, as Created by on the Reservations tab (8 Dec
+                        2026); the code alone where SAP names no such user. */}
+                    <PrCreatorCell entry={entry} />
                   </TableCell>
                   {/* The quantity sits on top only when something arrived:
                       underneath, the date cell already says "No PO yet" or
@@ -286,6 +283,22 @@ export function UtilizationLedgerTable({
  * none -- "No PR" on a line no requisition is behind, "Not recorded" where
  * the PR has no value for it.
  */
+function PrCreatorCell({ entry }: { entry: UtilisationLedgerEntry }) {
+  const user = entry.prNumber ? sapRequester({ createdBy: entry.prCreatedBy, createdByName: entry.prCreatedByName }) : null
+  if (!user) {
+    return <PrFact hasPr={Boolean(entry.prNumber)} value={null} title="" />
+  }
+  return (
+    <span
+      className="flex flex-col gap-0.5"
+      title="The SAP user who keyed the requisition in (EBAN-ERNAM), named from SAP's user master. Not necessarily who wanted the part."
+    >
+      <span className="text-[13px] [overflow-wrap:anywhere]">{user.name}</span>
+      {user.sapId ? <span className="font-mono text-[11px] text-muted-foreground">{user.sapId}</span> : null}
+    </span>
+  )
+}
+
 function PrFact({
   hasPr,
   value,

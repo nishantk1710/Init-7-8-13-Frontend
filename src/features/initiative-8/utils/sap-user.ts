@@ -10,11 +10,11 @@
  *   has one, but on a new purchase it is usually a desk (REP, GINCO, OAR)
  *   rather than a person.
  *
- * The backend names USNAM from a map built from the reservation extract
- * (`app/shared/sap_user_names.py`); a user it does not know keeps the ID — a
- * made-up name is worse than a number. ERNAM is shown as the code alone since
- * 7-Dec-2026: that map knew a PR user only if they had also raised a
- * reservation, and SAP is to send ERNAM's own name.
+ * The backend names every one of them -- USNAM, and the ERNAM of the PR and of
+ * the PO -- from SAP's user master, UserDetailsSet (8-Dec-2026; the
+ * reservation extract's NAME_TEXT only for a user that set lacks), in
+ * `app/shared/sap_user_names.py`. A user it does not know keeps the ID — a
+ * made-up name is worse than a number.
  *
  * Kept apart from Initiative 13's `sap-requester.ts` on purpose, as the two
  * `column-sources.ts` are: these are I08's screens, and a shared helper would
@@ -79,19 +79,16 @@ export function registerCreatedBy(c: PeopleInput): Person | null {
 }
 
 /**
- * PR raised by: EBAN.ERNAM exactly as SAP holds it, a code with no name
- * (user, 7-Dec-2026). SAP is to send ERNAM's own name; until then a name
- * borrowed from the reservation extract would cover only some users.
+ * PR raised by: EBAN.ERNAM, shown as Created by is -- the name from SAP's
+ * user master with the ID beneath, or the ID alone where SAP names no such
+ * user (a desk such as REP or GINCO, often) (8-Dec-2026).
  */
-export function prRaisedBy(raisedBy?: string | null): Person | null {
-  const id = raisedBy?.trim()
-  return id ? { name: id, detail: null } : null
+export function prRaisedBy(raisedBy?: string | null, name?: string | null): Person | null {
+  const sap = sapUser(raisedBy, name)
+  return sap ? { name: sap.name, detail: sap.sapId } : null
 }
 
-/**
- * PO created by: EKKO.ERNAM exactly as SAP holds it, a code with no name --
- * the same rule as PR raised by (8-Dec-2026).
- */
+/** PO created by: EKKO.ERNAM, by the same rule as PR raised by (8-Dec-2026). */
 export const poCreatedBy = prRaisedBy
 
 /**

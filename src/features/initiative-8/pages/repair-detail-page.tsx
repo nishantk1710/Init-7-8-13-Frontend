@@ -311,8 +311,8 @@ export function RepairDetailPage({
               </Fact>
               <Fact label="PR raised by">
                 <PersonFact
-                  person={prRaisedBy(chain.raisedBy)}
-                  title="SAP user who keyed the requisition in (EBAN-ERNAM), as SAP holds it. Not necessarily who wanted the part."
+                  person={prRaisedBy(chain.raisedBy, chain.raisedByName)}
+                  title="SAP user who keyed the requisition in (EBAN-ERNAM), named from SAP's user master. Not necessarily who wanted the part."
                   emptyTitle="SAP sent no user on this requisition (EBAN-ERNAM)."
                 />
               </Fact>
@@ -322,8 +322,8 @@ export function RepairDetailPage({
               <Fact label="PO created by">
                 {chain.repairPO ? (
                   <PersonFact
-                    person={poCreatedBy(chain.poCreatedBy)}
-                    title="SAP user who created the purchase order (EKKO-ERNAM), as SAP holds it."
+                    person={poCreatedBy(chain.poCreatedBy, chain.poCreatedByName)}
+                    title="SAP user who created the purchase order (EKKO-ERNAM), named from SAP's user master."
                     emptyTitle="SAP sent no user on this purchase order (EKKO-ERNAM), or its header is older than the extract."
                   />
                 ) : (

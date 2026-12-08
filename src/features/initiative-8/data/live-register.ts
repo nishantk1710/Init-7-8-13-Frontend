@@ -177,6 +177,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     sapDocType: row.sapDocType ?? undefined,
     flagged: row.flagged === true,
     raisedBy: row.raisedBy ?? undefined,
+    raisedByName: orUndefined(row.raisedByName),
     reservedBy: row.reservedBy ?? undefined,
     reservedByName: row.reservedByName ?? undefined,
     goodsRecipient: orUndefined(row.goodsRecipient),
@@ -187,6 +188,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     reservation: orUndefined(row.reservation),
     reservationItem: orUndefined(row.reservationItem),
     poCreatedBy: orUndefined(row.poCreatedBy),
+    poCreatedByName: orUndefined(row.poCreatedByName),
 
     vendor: orUndefined(row.vendor),
     vendorName: orUndefined(row.vendorName),
