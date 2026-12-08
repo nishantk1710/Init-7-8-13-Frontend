@@ -1,7 +1,7 @@
 "use client"
 
 // The Adoption Tracking page's status cards, in the Overview's KPI card style (PortfolioKpiCard: accent bar, icon chip,
-// (i) beside the title, the count with its unit, then a muted line). Blue (`action`), never the indigo primary. One count per block, from the backend's adoption summary (GET /recommendations/adoption/summary -- the
+// (i) beside the title, the count with its unit; what the card counts is in the (i), not under the count). Blue (`action`), never the indigo primary. One count per block, from the backend's adoption summary (GET /recommendations/adoption/summary -- the
 // same counts as the Overview's SAP adoption chart).
 //
 // * Adopted / Partially adopted / Not adopted -- the results SAP evidence decided. Partial is directional: SAP moved a
@@ -126,7 +126,8 @@ export function AdoptionStatusCards() {
           loading={loading}
           value={summary ? formatCount(card.count) : error ? "Not available" : "—"}
           suffix={summary ? "Materials" : undefined}
-          caption={error && !summary ? "Could not load the adoption counts." : card.hint}
+          // What the card counts is in its (i), headed by the same line -- the card itself shows only the count.
+          caption={error && !summary ? "Could not load the adoption counts." : undefined}
           captionMuted
           info={<AdoptionCardInfo title={card.label} hint={card.hint} how={card.how} tone={card.tone} />}
         />
