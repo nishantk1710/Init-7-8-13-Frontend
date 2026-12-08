@@ -64,8 +64,8 @@ describe("the register export", () => {
 
   it("exports Requester (WEMPF), Created by with its SAP ID, and the PR's ERNAM code", () => {
     expect(cell("Requester")).toBe("PLANT FITTER")
-    expect(cell("Created by")).toBe("Kagiso Kunderu")
-    expect(cell("Created by (SAP ID)")).toBe("KKUNDERU")
+    expect(cell("Reservation created by")).toBe("Kagiso Kunderu")
+    expect(cell("Reservation created by (SAP ID)")).toBe("KKUNDERU")
     // ERNAM as SAP holds it: a code, no name (7-Dec-2026).
     expect(cell("PR raised by")).toBe("6038084")
     expect(REGISTER_CSV_HEADERS).not.toContain("PR raised by (SAP ID)")
@@ -74,10 +74,10 @@ describe("the register export", () => {
 
   it("falls back to the ID where SAP knows no name for the user", () => {
     const where = { reservedByName: undefined }
-    expect(cell("Created by", where)).toBe("KKUNDERU")
+    expect(cell("Reservation created by", where)).toBe("KKUNDERU")
     // The ID column repeats it rather than leaving a hole in a column
     // somebody is about to filter on.
-    expect(cell("Created by (SAP ID)", where)).toBe("KKUNDERU")
+    expect(cell("Reservation created by (SAP ID)", where)).toBe("KKUNDERU")
   })
 
   it("on a line raised through the assistant: the typed requester and the signed-in user", () => {
@@ -88,9 +88,9 @@ describe("the register export", () => {
       createdByUserEmail: "mike@example.com",
     } as Partial<RepairChain>
     expect(cell("Requester", assistant)).toBe("Leon Boyce")
-    expect(cell("Created by", assistant)).toBe("Mike Smith")
+    expect(cell("Reservation created by", assistant)).toBe("Mike Smith")
     // The SAP user who keyed the reservation in stays in its own column.
-    expect(cell("Created by (SAP ID)", assistant)).toBe("KKUNDERU")
+    expect(cell("Reservation created by (SAP ID)", assistant)).toBe("KKUNDERU")
   })
 
   it("says NA on a new purchase, which no reservation raised", () => {
@@ -103,8 +103,8 @@ describe("the register export", () => {
       reservationDate: undefined,
     } as Partial<RepairChain>
     expect(cell("Requester", purchase)).toBe("NA")
-    expect(cell("Created by", purchase)).toBe("NA")
-    expect(cell("Created by (SAP ID)", purchase)).toBe("NA")
+    expect(cell("Reservation created by", purchase)).toBe("NA")
+    expect(cell("Reservation created by (SAP ID)", purchase)).toBe("NA")
     expect(cell("Reservation created", purchase)).toBe("NA")
     // ERNAM survives: every line is raised from a requisition, and on a new
     // purchase that desk is the only name the line has.
@@ -121,7 +121,7 @@ describe("the register export", () => {
     } as Partial<RepairChain>
     expect(cell("Reservation", direct)).toBe("NA")
     expect(cell("Requester", direct)).toBe("NA")
-    expect(cell("Created by", direct)).toBe("NA")
+    expect(cell("Reservation created by", direct)).toBe("NA")
     expect(cell("Reservation created", direct)).toBe("NA")
   })
 
@@ -134,7 +134,7 @@ describe("the register export", () => {
       createdByUser: "Mike Smith",
     } as Partial<RepairChain>
     expect(cell("Requester", assistant)).toBe("Leon Boyce")
-    expect(cell("Created by", assistant)).toBe("Mike Smith")
+    expect(cell("Reservation created by", assistant)).toBe("Mike Smith")
   })
 
   it("exports the reservation as RSNUM/RSPOS", () => {
@@ -153,8 +153,8 @@ describe("the register export", () => {
     // the new purchase above, and the reason these are two tests.
     const quiet = { reservedBy: undefined, reservedByName: undefined, goodsRecipient: undefined } as Partial<RepairChain>
     expect(cell("Requester", quiet)).toBe("")
-    expect(cell("Created by", quiet)).toBe("")
-    expect(cell("Created by (SAP ID)", quiet)).toBe("")
+    expect(cell("Reservation created by", quiet)).toBe("")
+    expect(cell("Reservation created by (SAP ID)", quiet)).toBe("")
   })
 
   it("writes Received or Closed in Days open on a closed line, as the register shows it", () => {

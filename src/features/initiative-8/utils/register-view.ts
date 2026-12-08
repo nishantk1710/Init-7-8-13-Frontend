@@ -81,8 +81,8 @@ export const REGISTER_CSV_HEADERS = [
   // "NA" means a line raised directly as a PR, which no reservation raised;
   // an empty cell means nothing was recorded (8-Dec-2026).
   "Requester",
-  "Created by",
-  "Created by (SAP ID)",
+  "Reservation created by",
+  "Reservation created by (SAP ID)",
   "PR raised by",
   // The two dates the detail page carries. They stay off the screen -- the
   // table is already wide, and Days open covers the PR date -- but a

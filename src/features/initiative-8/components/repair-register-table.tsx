@@ -527,7 +527,7 @@ export function RepairRegisterTable({
                       the "how it is going" columns, as Type and Repair PR are
                       -- they say what the row IS. */}
                   <Head wrap source="requester">Requester</Head>
-                  <Head wrap source="createdBy">Created by</Head>
+                  <Head wrap source="createdBy">Reservation created by</Head>
                   <Head wrap source="prRaisedBy">PR raised by</Head>
                   <Head source="plant">Plant</Head>
                   <Head source="vendor">Vendor</Head>
