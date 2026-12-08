@@ -113,6 +113,8 @@ function toLedgerEntry(raw: RawRecord): UtilisationLedgerEntry {
     reservationItem: str(raw.reservation_item),
     prNumber: str(raw.pr_number),
     prItem: str(raw.pr_item),
+    prCreatedOn: str(raw.pr_created_on),
+    prCreatedBy: str(raw.pr_created_by),
     poNumber: str(raw.po_number),
     poItem: str(raw.po_item),
     // Quantities, not counts: a null received quantity means no receipt was

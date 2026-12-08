@@ -10,7 +10,13 @@ import { Button } from "@/components/ui/button"
 import { TableBody, TableHeader, TableRow } from "@/components/ui/table"
 import { I08Cell as Cell, I08Head as Head } from "@/features/initiative-8/components/kit/table"
 import { InfoPopover, PopoverButton } from "@/features/initiative-8/components/kit/info-popover"
-import { FilterChips, MaterialCell, QuickViews, ResultsCard } from "@/features/initiative-8/components/kit/list"
+import {
+  ClearFiltersAction,
+  FilterChips,
+  MaterialCell,
+  QuickViews,
+  ResultsCard,
+} from "@/features/initiative-8/components/kit/list"
 import { Dot, I08Page } from "@/features/initiative-8/components/kit/page"
 import { StatusDot } from "@/features/initiative-8/components/kit/status"
 import { UrlSearchInput, UrlSelect, useUrlFilters, withSelected } from "@/features/initiative-8/components/url-filters"
@@ -289,9 +295,16 @@ export function RepairRegisterTable({
   const daysOpenOrder: "ascending" | "descending" | "none" =
     filters.sort === "daysOpen" ? "ascending" : filters.sort === "-daysOpen" ? "descending" : "none"
 
+  // Back to how the page opens: open lines, every type, plant, vendor and
+  // stage, no pill. Open / Closed included since 8 Dec 2026 -- the chips'
+  // "Clear all" left a Closed lines pick in place.
+  const filtersActive =
+    chips.length > 0 || Boolean(filters.view) || Boolean(filters.lineStatus && filters.lineStatus !== "open")
+
   function clearAll() {
     push({
       q: undefined,
+      lineStatus: undefined,
       lineType: undefined,
       sort: undefined,
       plant: undefined,
@@ -466,9 +479,10 @@ export function RepairRegisterTable({
             its chip, its clearAll key and `criticality` in RegisterFilters:
             the backend still accepts the parameter and still sends the
             facet. */}
+        <ClearFiltersAction active={filtersActive} onClear={clearAll} className="sm:ml-auto" />
       </div>
 
-      <FilterChips chips={chips} onRemove={(key) => push({ [key]: undefined })} onClear={clearAll} />
+      <FilterChips chips={chips} onRemove={(key) => push({ [key]: undefined })} />
 
       <ResultsCard pending={isPending}>
         {total === 0 ? (

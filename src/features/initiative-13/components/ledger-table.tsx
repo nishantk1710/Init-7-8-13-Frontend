@@ -24,6 +24,8 @@ import { ColumnHead } from "@/features/initiative-13/components/ui/column-head"
 import type { ProcurementStatus, UtilisationLedgerEntry } from "@/lib/api/i13"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn, formatQuantity } from "@/lib/utils"
+import { formatApiDate } from "@/lib/api/format"
+import { EMPTY_LABEL } from "@/features/initiative-13/utils/empty-labels"
 
 const PROCUREMENT_TONE: Record<ProcurementStatus, DisplayTone> = {
   OPEN: "primary",
@@ -149,7 +151,9 @@ export function UtilizationLedgerTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <DataTable className={FITTED_TABLE} widths={[5, 30, 20, 22, 23]} minWidth={820}>
+      {/* Details, Material, PO / PR, PR created on, PR created by, Received,
+          Procurement. The two PR columns joined on 8 Dec 2026. */}
+      <DataTable className={FITTED_TABLE} widths={[5, 24, 17, 11, 11, 18, 14]} minWidth={980}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-12">
@@ -157,6 +161,8 @@ export function UtilizationLedgerTable({
             </TableHead>
             <ColumnHead source="material">Material</ColumnHead>
             <ColumnHead source="poPr">PO / PR</ColumnHead>
+            <ColumnHead source="prCreatedOn">PR created on</ColumnHead>
+            <ColumnHead source="prCreatedBy">PR created by</ColumnHead>
             <ColumnHead source="received" note="Quantity received, with the goods-receipt date (EKBE-BUDAT) underneath">Received</ColumnHead>
             <ColumnHead source="procurement">Procurement</ColumnHead>
           </TableRow>
@@ -209,6 +215,23 @@ export function UtilizationLedgerTable({
                       )}
                     </div>
                   </TableCell>
+                  <TableCell className="whitespace-normal">
+                    <PrFact
+                      hasPr={Boolean(entry.prNumber)}
+                      value={entry.prCreatedOn ? formatApiDate(entry.prCreatedOn) : null}
+                      title="When the purchase requisition was raised (EBAN-BADAT)"
+                    />
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {/* The ERNAM code as SAP holds it, no name (8 Dec 2026):
+                        SAP is to send the names, as on Initiative 8. */}
+                    <PrFact
+                      hasPr={Boolean(entry.prNumber)}
+                      value={entry.prCreatedBy ?? null}
+                      mono
+                      title="The SAP user who keyed the requisition in (EBAN-ERNAM). Not necessarily who wanted the part."
+                    />
+                  </TableCell>
                   {/* The quantity sits on top only when something arrived:
                       underneath, the date cell already says "No PO yet" or
                       "Not delivered" -- a label where the backend recorded
@@ -227,7 +250,7 @@ export function UtilizationLedgerTable({
                 </TableRow>
                 <TableRow className="hover:bg-transparent">
                   <TableCell className="p-0" />
-                  <TableCell colSpan={4} className="p-0">
+                  <TableCell colSpan={6} className="p-0">
                     <div
                       className={cn(
                         "grid transition-[grid-template-rows] duration-300 ease-out",
@@ -255,5 +278,42 @@ export function UtilizationLedgerTable({
         </TableBody>
       </DataTable>
     </div>
+  )
+}
+
+/**
+ * A PR fact on a procurement line (8 Dec 2026): the value, or why there is
+ * none -- "No PR" on a line no requisition is behind, "Not recorded" where
+ * the PR has no value for it.
+ */
+function PrFact({
+  hasPr,
+  value,
+  title,
+  mono = false,
+}: {
+  hasPr: boolean
+  value: string | null
+  title: string
+  mono?: boolean
+}) {
+  if (!hasPr) {
+    return (
+      <span className="text-xs text-muted-foreground" title={EMPTY_LABEL.noPr.title}>
+        {EMPTY_LABEL.noPr.label}
+      </span>
+    )
+  }
+  if (!value) {
+    return (
+      <span className="text-xs text-muted-foreground" title={EMPTY_LABEL.notRecorded.title}>
+        {EMPTY_LABEL.notRecorded.label}
+      </span>
+    )
+  }
+  return (
+    <span className={cn("text-[13px] [overflow-wrap:anywhere]", mono && "font-mono text-[12px]")} title={title}>
+      {value}
+    </span>
   )
 }

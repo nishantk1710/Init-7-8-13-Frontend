@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { X } from "lucide-react"
+import { RotateCcw, X } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { cn, formatCount } from "@/lib/utils"
 
 /**
@@ -179,11 +180,9 @@ function Count({ value, inverted = false, accent = false }: { value: number; inv
 export function FilterChips({
   chips,
   onRemove,
-  onClear,
 }: {
   chips: { key: string; label: string }[]
   onRemove: (key: string) => void
-  onClear: () => void
 }) {
   if (chips.length === 0) return null
   return (
@@ -204,16 +203,41 @@ export function FilterChips({
           </button>
         </span>
       ))}
-      {chips.length > 1 && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="rounded-sm px-1 text-[13px] font-medium text-i08-link hover:underline"
-        >
-          Clear all
-        </button>
-      )}
     </div>
+  )
+}
+
+/**
+ * Clear filters, at the end of a filter bar (8 Dec 2026): the button
+ * Initiatives 7 and 13 have -- always there, outlined in the action blue,
+ * dimmed while there is nothing to clear. It replaced the chips' "Clear all",
+ * which only appeared once two filters were set.
+ */
+export function ClearFiltersAction({
+  active,
+  onClear,
+  className,
+}: {
+  /** Whether anything differs from how the page opens. */
+  active: boolean
+  onClear: () => void
+  className?: string
+}) {
+  return (
+    <Button
+      type="button"
+      size="lg"
+      variant="outline"
+      disabled={!active}
+      onClick={onClear}
+      className={cn(
+        "shrink-0 px-3.5 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action",
+        className,
+      )}
+    >
+      <RotateCcw className="size-4" />
+      Clear filters
+    </Button>
   )
 }
 

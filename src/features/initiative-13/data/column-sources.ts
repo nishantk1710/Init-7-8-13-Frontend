@@ -29,6 +29,8 @@ export const COLUMN_SOURCES = {
 
   // --- procurement lines
   poPr: "SAP: EKPO-EBELN / EBELP (PO / item) · EBAN-BANFN / BNFPO (PR / item)",
+  prCreatedOn: "SAP: EBAN-BADAT (requisition date)",
+  prCreatedBy: "SAP: EBAN-ERNAM (the SAP user who keyed the PR in), as the code SAP holds",
   received: "SAP: EKBE-MENGE, movement 101 less reversal 102 · date EKBE-BUDAT",
   procurement:
     "Calculated from SAP: received (EKBE) vs ordered (EKPO-MENGE); closed by EKPO-ELIKZ / LOEKZ; expected date EKET-EINDT",

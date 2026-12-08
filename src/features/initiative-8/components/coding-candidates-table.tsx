@@ -9,7 +9,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { InfoPopover } from "@/features/initiative-8/components/kit/info-popover"
-import { FilterChips, MaterialCell, QuickViews, ResultsCard } from "@/features/initiative-8/components/kit/list"
+import {
+  ClearFiltersAction,
+  FilterChips,
+  MaterialCell,
+  QuickViews,
+  ResultsCard,
+} from "@/features/initiative-8/components/kit/list"
 import { Dot, I08Page } from "@/features/initiative-8/components/kit/page"
 import { StatusDot } from "@/features/initiative-8/components/kit/status"
 import { I08Cell as Cell, I08Head as Head, columnTitle } from "@/features/initiative-8/components/kit/table"
@@ -488,10 +494,20 @@ export function CodingCandidatesTable({
           options={(["PO", "PR", "MOVEMENT"] as const).map((s) => ({ value: s, label: `Found in ${SOURCE_LABEL[s]}` }))}
           className="sm:w-48"
         />
+        {/* The verdict pills above count as a filter too: Clear filters
+            puts them back to All. */}
+        <ClearFiltersAction
+          active={chips.length > 0 || Boolean(verdict)}
+          onClear={() => {
+            clearAll()
+            setVerdict("")
+          }}
+          className="sm:ml-auto"
+        />
         <Button
           size="lg"
           variant="outline"
-          className="px-3.5 sm:ml-auto border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
+          className="px-3.5 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
           onClick={exportExcel}
           disabled={visible.length === 0}
         >
@@ -500,7 +516,7 @@ export function CodingCandidatesTable({
         </Button>
       </div>
 
-      <FilterChips chips={chips} onRemove={remove} onClear={clearAll} />
+      <FilterChips chips={chips} onRemove={remove} />
 
       <ResultsCard>
         {visible.length === 0 ? (
