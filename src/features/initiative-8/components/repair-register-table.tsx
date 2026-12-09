@@ -108,7 +108,6 @@ export const REGISTER_RETURN_KEY = "i08.register.lastHref"
 const VERDICT_CHOICES = [
   { value: "We disagree", label: "We disagree" },
   { value: "No concern", label: "No concern" },
-  { value: "Not enough to tell", label: "Not enough to tell" },
   { value: "Awaiting price", label: "Awaiting price" },
   { value: "NA", label: "NA (not judged)" },
 ] as const
@@ -1121,6 +1120,12 @@ function PersonCell({
  */
 function VerdictCell({ row }: { row: RepairChain }) {
   const verdict = row.verdict
+  // An EMPTY verdict is judged-but-undecidable (9-Dec-2026): the backend
+  // serves "" where SAP did not hold enough to reach a view. A dash, not a
+  // sentence, and never "No concern" -- that would claim a check that could
+  // not be made on 502 of 2,088 new purchases. The hover is the only place
+  // it is spelled out, and it says so plainly rather than inventing a result.
+  const undecidable = verdict === ""
   if (!verdict || verdict === "NA" || verdict === "Awaiting price") {
     return (
       <span
@@ -1128,16 +1133,20 @@ function VerdictCell({ row }: { row: RepairChain }) {
         title={
           verdict === "Awaiting price"
             ? "Captured, waiting for the purchase order to bring a price before it is judged"
-            : "No verdict: raised before the cutover, so it was never judged"
+            : undecidable
+              ? "Judged, but SAP did not hold enough on that day to reach a view"
+              : "No verdict: raised before the cutover, so it was never judged"
         }
       >
-        {verdict ?? "NA"}
+        {undecidable ? "—" : (verdict ?? "NA")}
       </span>
     )
   }
 
+  // Only "We disagree" and "No concern" reach here now: every other state was
+  // handled above. "Not enough to tell" used to be tinted here and no longer
+  // has a word to tint.
   const disagrees = verdict === "We disagree"
-  const unsure = verdict === "Not enough to tell"
   // The verdict only. WHY is the line's own page, which is where the TL put
   // it -- and the reason here is also mechanical: this table is fixed-layout,
   // so a headline sentence in a ~100px column wraps to four or five lines and
@@ -1148,8 +1157,7 @@ function VerdictCell({ row }: { row: RepairChain }) {
       className={cn(
         "inline-flex w-fit min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
         disagrees && "border-destructive/30 bg-destructive/10 text-destructive",
-        unsure && "border-border bg-muted-foreground/10 text-muted-foreground",
-        !disagrees && !unsure && "border-border bg-muted/40 text-muted-foreground",
+        !disagrees && "border-border bg-muted/40 text-muted-foreground",
       )}
       title={row.verdictHeadline ?? verdict}
     >
