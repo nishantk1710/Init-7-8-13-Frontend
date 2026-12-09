@@ -267,8 +267,18 @@ export function mapSummaryToRecommendation(row: ApiRecommendationSummary): Recom
   // compare, so the table (see isNotYetComputed in
   // recommendation-review-table.tsx) does not read a fabricated 0/0 "no
   // change" as if it were a genuine equal-value comparison.
+  // A row the backend blocked says why (e.g. no usage history); only a row with no reason keeps the generic line.
   const factors =
-    row.status === "NOT_EVALUABLE" ? [{ label: "Blocked", detail: "Not yet evaluated by the backend." }] : []
+    row.status === "NOT_EVALUABLE"
+      ? [
+          {
+            label: "Blocked",
+            detail: row.blocking_reason
+              ? blockingReasonText(row.blocking_reason, row.history_status)
+              : "Not yet evaluated by the backend.",
+          },
+        ]
+      : []
   return {
     id: row.recommendation_id,
     material: materialRefFor(row.material, row.description),
@@ -361,7 +371,7 @@ export function mapDetailToRecommendation(detail: ApiRecommendationDetail): Reco
   const lastTwelveMonthsUsage = history.slice(-12).reduce((sum, point) => sum + (toNumber(point.quantity) ?? 0), 0)
   const criticality = mapCriticality(detail.criticality.value)
   const factors: RecommendationFactor[] = detail.blocking_reason
-    ? [{ label: "Blocked", detail: blockingReasonText(detail.blocking_reason) }]
+    ? [{ label: "Blocked", detail: blockingReasonText(detail.blocking_reason, detail.demand.history_status) }]
     : []
 
   return {

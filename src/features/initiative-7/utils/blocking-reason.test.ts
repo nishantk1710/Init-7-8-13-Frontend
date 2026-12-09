@@ -24,3 +24,21 @@ describe("blockingReasonText", () => {
     expect(blockingReasonText("safety stock status=X, rop status=X")).toBe("safety stock status=X, rop status=X")
   })
 })
+
+describe("blockingReasonText: the history gate", () => {
+  it("words INSUFFICIENT_HISTORY for a COLD_START material", () => {
+    expect(blockingReasonText("INSUFFICIENT_HISTORY", "COLD_START")).toBe(
+      "This material does not have sufficient consumption history. OAR stock recommendations are not generated.",
+    )
+  })
+
+  it("uses the clearer no-history wording for a NO_HISTORY material", () => {
+    expect(blockingReasonText("INSUFFICIENT_HISTORY", "NO_HISTORY")).toBe(
+      "This material has no consumption history. OAR stock recommendations cannot be generated.",
+    )
+  })
+
+  it("words an unknown history status without guessing", () => {
+    expect(blockingReasonText("HISTORY_STATUS_UNKNOWN")).toMatch(/not known/)
+  })
+})

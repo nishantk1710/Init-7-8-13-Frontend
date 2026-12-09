@@ -113,6 +113,11 @@ export interface ApiRecommendationSummary {
   confidence: string | null
   /** ELIGIBLE / NOT_ELIGIBLE / UNKNOWN for an OAR row; absent from a backend that predates it. */
   conversion_eligibility?: string | null
+  /** Phase 3 SUFFICIENT / COLD_START / NO_HISTORY; independent of the conversion verdict and of whether a
+   * recommendation was made. Absent from a backend that predates it. */
+  history_status?: string | null
+  /** Why a NOT_EVALUABLE row has no recommended values (e.g. INSUFFICIENT_HISTORY); null when not blocked. */
+  blocking_reason?: string | null
   generated_at: string
   updated_at: string
   chain_index: number
