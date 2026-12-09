@@ -573,9 +573,13 @@ export async function fetchRecommendations(
   params: RecommendationListParams = {},
 ): Promise<RecommendationListResult> {
   const response = await apiFetch<ApiRecommendationListResponse>(recommendationListUrl(params))
+  // Cold-start materials (too little history to classify) are never shown. The backend already leaves them out;
+  // this drops any that still arrive, and takes them off the total so the pager stays right.
+  const mapped = response.items.map(mapSummaryToRecommendation)
+  const recommendations = mapped.filter((r) => r.demandPattern !== "Cold start")
   return {
-    recommendations: response.items.map(mapSummaryToRecommendation),
-    total: response.total,
+    recommendations,
+    total: Math.max(0, response.total - (mapped.length - recommendations.length)),
     page: response.page,
     pageSize: response.page_size,
   }
