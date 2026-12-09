@@ -429,7 +429,7 @@ export function DashboardFilters({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL_FILTER}>All</SelectItem>
-            {DEMAND_PATTERNS.filter((d) => d !== "Cold start" && !hiddenDemandPatterns.includes(d)).map((d) => (
+            {DEMAND_PATTERNS.filter((d) => !hiddenDemandPatterns.includes(d)).map((d) => (
               <SelectItem key={d} value={d}>
                 {d}
               </SelectItem>
