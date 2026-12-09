@@ -3,7 +3,7 @@ import type { ReservationLedgerRow } from "@/lib/api/i13"
 
 type RequiredByInput = Pick<
   ReservationLedgerRow,
-  "sessionId" | "planRecorded" | "plannedStart" | "plannedEnd" | "requirementDate" | "createdDate"
+  "sessionId" | "planRecorded" | "plannedStart" | "plannedEnd" | "requirementDate"
 >
 
 export type RequiredBy =
@@ -12,28 +12,16 @@ export type RequiredBy =
   | { kind: "none"; text: string; hint: string }
 
 /**
- * A requirement date somebody typed in SAP. SAP fills RESB-BDTER from the
- * reservation's created date (RESB-CRDAT, the base date), so one equal to it was
- * never typed -- true of every assistant reservation on prod (25 Nov 2026) and of
- * about half of the rest. With no created date to compare (a reservation SAP made
- * itself, e.g. the copper-concentrate production requirements 219937 / 829147),
- * nobody can be shown to have typed it, so it does not count (user, 26 Nov 2026).
- */
-export function sapRequiredTyped(row: RequiredByInput): boolean {
-  return Boolean(row.requirementDate && row.createdDate && row.requirementDate !== row.createdDate)
-}
-
-/**
- * The Reservations tab's Required by, as the table draws it and the export
- * writes it (agreed with the user, 26 Nov 2026):
+ * The Reservations tab's Required at, as the table draws it and the export
+ * writes it (user, 9 Dec 2026 -- replaces the 26 Nov rule that hid a SAP date
+ * equal to the created date):
  *
- *   1. a requirement date typed in SAP, for any reservation;
- *   2. otherwise, made through the assistant: its planned consumption window
- *      (or that it recorded no plan, or gave no window);
- *   3. otherwise, raised directly in SAP: Not recorded.
+ *   - made through the assistant: its planned consumption window (or that it
+ *     recorded no plan, or gave no window);
+ *   - raised directly in SAP (Non-AI): the requirement date (RESB-BDTER)
+ *     exactly as SAP holds it, or Not recorded when SAP sent none.
  */
 export function requiredBy(row: RequiredByInput): RequiredBy {
-  if (sapRequiredTyped(row)) return { kind: "sap", text: formatApiDate(row.requirementDate) }
   if (row.sessionId) {
     if (!row.planRecorded) {
       return {
@@ -47,10 +35,11 @@ export function requiredBy(row: RequiredByInput): RequiredBy {
     }
     return { kind: "plan", text: `${formatApiDate(row.plannedStart)} → ${formatApiDate(row.plannedEnd)}` }
   }
+  if (row.requirementDate) return { kind: "sap", text: formatApiDate(row.requirementDate) }
   return {
     kind: "none",
     text: "Not recorded",
-    hint: "Raised directly in SAP (Non-AI) with no requirement date typed in (SAP's pre-filled one left as it was, or a reservation SAP made itself), so nobody recorded when it is needed.",
+    hint: "Raised directly in SAP (Non-AI); SAP sent no requirement date (RESB-BDTER) for this reservation.",
   }
 }
 

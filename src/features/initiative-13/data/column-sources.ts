@@ -18,7 +18,7 @@ export const COLUMN_SOURCES = {
   required: "SAP: RESB-BDTER (requirement date)",
   created: "SAP: RESB-CRDAT (the date the reservation was created)",
   requiredBy:
-    "SAP: RESB-BDTER (requirement date) when typed in, i.e. different from RESB-CRDAT (the base date it is pre-filled from) · otherwise Spares AI: the planned consumption window captured in the assistant",
+    "Spares AI: the planned consumption window captured in the assistant · Non-AI: SAP RESB-BDTER (requirement date), as SAP holds it",
   reservedQty: "SAP: RESB-BDMNG (requirement quantity)",
   issuedOnReservation:
     "SAP: MSEG-MENGE, movements 201/261 less reversals 202/262, matched on MSEG-RSNUM/RSPOS · date MKPF-BUDAT",
@@ -28,7 +28,7 @@ export const COLUMN_SOURCES = {
   requester:
     "Spares AI: the Requester box of the assistant session the reservation's item text names · Non-AI: SAP RESB-WEMPF (goods recipient), as typed",
   createdBy:
-    "Spares AI: the user signed in when the assistant ran (sign-in name and e-mail) · Non-AI, or before real sign-in: SAP RKPF-USNAM (the user who created the reservation), named from RESB NAME_TEXT",
+    "SAP: RESB-USNAM (the SAP user who created the reservation, for assistant and Non-AI alike), named from SAP's user master (UserDetailsSet), the user ID beneath",
 
   // --- procurement lines
   poPr: "SAP: EKPO-EBELN / EBELP (PO / item) · EBAN-BANFN / BNFPO (PR / item)",

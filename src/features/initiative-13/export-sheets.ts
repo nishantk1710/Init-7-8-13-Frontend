@@ -187,10 +187,9 @@ export async function exportReservationLedgerSheet(
       "Plant",
       "MRP type",
       "Reservation",
-      // The screen's column since 8 Dec 2026 (RESB-CRDAT); Required by stays
-      // here, where a spreadsheet has the width for both.
-      "Created",
-      "Required by",
+      // As the screen (9 Dec 2026): RESB-CRDAT, then the assistant's window or RESB-BDTER.
+      "Created at",
+      "Required at",
       "SAP requirement date",
       "Qty",
       "Issued qty",
@@ -220,9 +219,9 @@ export async function exportReservationLedgerSheet(
       r.sgtxt,
       // Assistant: its Requester box. Non-AI: RESB-WEMPF as typed in SAP (as the table shows it).
       reservationRequester(r).text,
-      // Assistant: who was signed in (else the SAP user). Non-AI: RKPF-USNAM by SAP's name for them.
+      // RESB-USNAM by SAP's name for them (UserDetailsSet), assistant and Non-AI alike.
       reservationCreatedBy(r)?.name ?? null,
-      // RKPF-USNAM as SAP holds it, on every row (an assistant reservation is keyed in by someone too).
+      // RESB-USNAM as SAP holds it, on every row.
       r.createdBy ?? null,
     ]),
   }
