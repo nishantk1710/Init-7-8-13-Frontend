@@ -317,6 +317,20 @@ export interface RepairChain {
   verdictFindings?: RepairVerdictFinding[]
   // (RepairVerdictFinding is declared below, beside the other row-level shapes.)
 
+  /**
+   * What this decision would have avoided spending, where we disagree with it
+   * (9-Dec-2026). The whole purchase on "enough on the shelf"; the excess only
+   * on "repair dearer than new". Absent on every other line.
+   *
+   * Avoided cost, not money recovered — the purchase happened. The column is
+   * worded to match.
+   *
+   * Carries no currency, because the two figures behind it do not: the unit
+   * price is the order's, the new price is the plant's. Shown per line and
+   * never totalled.
+   */
+  verdictAvoidedValue?: number
+
   /** The shelf, the order book and the prices as they stood the day the line
    *  was raised (9-Dec-2026). Absent on a line that was never judged — raised
    *  before the cutover, or not yet captured. */

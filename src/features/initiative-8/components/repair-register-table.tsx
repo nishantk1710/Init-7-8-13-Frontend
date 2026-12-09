@@ -31,7 +31,7 @@ import {
   type RegisterFilters,
 } from "@/features/initiative-8/data/live-register"
 import type { RegisterLineType, RepairChain } from "@/features/initiative-8/types/repair"
-import { i08Date, plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import { i08Date, i08Quantity, plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
 import { DECLARATION_DISPLAY } from "@/features/initiative-8/utils/declaration"
 import {
@@ -155,7 +155,11 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // same day, with the table's floor raised to make room rather than squeezing.
 // Session joined after Reservation on 8-Dec-2026 (the assistant session behind
 // an AI reservation), and Reservation widened for RSNUM/RSPOS.
-const DEFAULT_WIDTHS = [14, 9, 12, 10, 11, 7, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
+// "Would have avoided" joined after AI / Non-AI on 9-Dec-2026. These are
+// relative weights, normalised against their own total, so one more entry
+// shrinks the rest in proportion -- but there must be exactly one per column
+// or every <col> from the new one rightwards lines up against the wrong cell.
+const DEFAULT_WIDTHS = [14, 9, 12, 10, 11, 7, 9, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
 const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
 
 /**
@@ -180,7 +184,7 @@ const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 1
 // Raised in step with it (7 of 133.5) so every other column keeps the
 // pixel width it had: this table is fixed-layout, and taking the space
 // off its neighbours clips them rather than shrinking them.
-const BASE_MIN_WIDTH_PX = 1831
+const BASE_MIN_WIDTH_PX = 1961
 const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
@@ -657,6 +661,12 @@ export function RepairRegisterTable({
                   <Head source="reservation">Reservation</Head>
                   <Head wrap source="session">Session / Verdict</Head>
                   <Head wrap source="assistantUse">AI / Non-AI</Head>
+                  {/* Beside the verdict it belongs to. Only a line we disagree
+                      with carries one, so most rows are blank -- which is the
+                      answer, not a gap. */}
+                  <Head right wrap source="avoidedValue">
+                    Would have avoided
+                  </Head>
                   {/* The people, as Initiative 13 shows them (7-Dec-2026):
                       Requester (who the unit is for) and Created by (who
                       raised the reservation), then the PR's typist. All before
@@ -782,6 +792,9 @@ export function RepairRegisterTable({
                       </Cell>
                       <Cell>
                         <AssistantUseTag use={c.assistantUse} />
+                      </Cell>
+                      <Cell right>
+                        <AvoidedValueCell row={c} />
                       </Cell>
                       <Cell wrap>
                         <PersonCell
@@ -1141,6 +1154,32 @@ function VerdictCell({ row }: { row: RepairChain }) {
       title={row.verdictHeadline ?? verdict}
     >
       {verdict}
+    </span>
+  )
+}
+
+/**
+ * What a decision we disagree with would have avoided spending (9-Dec-2026).
+ *
+ * The whole purchase where the shelf could have met it; the excess only where
+ * a repair cost more than a replacement. Blank everywhere else, including on
+ * a line we disagree with for a reason nobody can put a figure on.
+ *
+ * NO CURRENCY SYMBOL, deliberately. The two prices behind the figure are not
+ * in the same currency -- the order's is the vendor's, SAP's is the plant's --
+ * and nothing converts. Printing "R" over that would be inventing a fact. The
+ * hover says what the number is; the column is never totalled.
+ */
+function AvoidedValueCell({ row }: { row: RepairChain }) {
+  if (row.verdictAvoidedValue === undefined) {
+    return <span className="text-muted-foreground">—</span>
+  }
+  return (
+    <span
+      className="text-[12.5px] font-semibold whitespace-nowrap text-foreground"
+      title="What this decision would have avoided spending. Avoided cost, not money recovered — the purchase went ahead. No currency is applied: the prices behind it are not all in one."
+    >
+      {i08Quantity(row.verdictAvoidedValue)}
     </span>
   )
 }

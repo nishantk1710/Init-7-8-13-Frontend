@@ -167,6 +167,15 @@ describe("toRepairChain", () => {
       expect(chain.verdictFigures?.poDatingKnown).toBe(true)
     })
 
+    it("carries what the decision would have avoided", () => {
+      const chain = toRepairChain(apiRow({ verdictAvoidedValue: "1800.00" }))
+      expect(chain.verdictAvoidedValue).toBe(1800)
+    })
+
+    it("leaves it out on a line we do not disagree with", () => {
+      expect(toRepairChain(apiRow({ verdictAvoidedValue: null })).verdictAvoidedValue).toBeUndefined()
+    })
+
     it("carries no figures for a line that was never judged", () => {
       expect(toRepairChain(apiRow()).verdictFigures).toBeUndefined()
     })

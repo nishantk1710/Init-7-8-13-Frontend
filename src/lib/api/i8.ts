@@ -177,6 +177,11 @@ export type ApiRepairChain = {
       note?: string | null
     } | null
   }> | null
+  /** What a questioned decision would have avoided spending (9-Dec-2026), on
+   *  the two rules that name a cost. Null on every other line. Carries NO
+   *  currency, because the figures behind it do not — see `repairCostCurrency`
+   *  for the same problem. Shown per line, never totalled. */
+  verdictAvoidedValue?: string | null
   /** The day's figures the verdict rests on (9-Dec-2026): the shelf, the order
    *  book and the prices as they stood when the line was raised. Written once
    *  and never recomputed — the verdict is an opinion, these are a record.

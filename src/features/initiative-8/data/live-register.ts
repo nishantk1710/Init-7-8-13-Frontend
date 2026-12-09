@@ -227,6 +227,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     verdictRules: row.verdictRules ?? undefined,
     verdictFindings: verdictFindingsOf(row),
     verdictFigures: verdictFiguresOf(row),
+    verdictAvoidedValue: toNumber(row.verdictAvoidedValue),
     verdictCaptured: row.verdictCaptured ?? undefined,
     verdictPriceChecked: row.verdictPriceChecked ?? undefined,
     raisedBy: row.raisedBy ?? undefined,
