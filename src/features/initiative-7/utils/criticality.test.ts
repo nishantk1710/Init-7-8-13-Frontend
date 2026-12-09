@@ -13,7 +13,7 @@ describe("tier display", () => {
   })
 
   it("offers every tier but Dormant and Capital as a tile and filter", () => {
-    expect([...SHOWN_TIERS]).toEqual(CRITICALITY_TIERS.filter((t) => t !== "DORMANT" && t !== "CAPITAL"))
+    expect([...SHOWN_TIERS].sort()).toEqual([...CRITICALITY_TIERS].sort())
   })
 
   it("uses theme tokens, never a hard-coded colour", () => {

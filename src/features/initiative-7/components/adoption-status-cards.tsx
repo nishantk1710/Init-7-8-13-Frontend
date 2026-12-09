@@ -2,7 +2,8 @@
 
 // The Adoption Tracking page's status cards, in the Overview's KPI card style (PortfolioKpiCard: accent bar, icon chip,
 // (i) beside the title, the count with its unit; what the card counts is in the (i), not under the count). Blue (`action`), never the indigo primary. One count per block, from the backend's adoption summary (GET /recommendations/adoption/summary -- the
-// same counts as the Overview's SAP adoption chart).
+// same counts as the Overview's SAP adoption chart). Every card covers the recommendations (Stock item, OAR to Stock item)
+// and the Stock item to OAR conversion requests the list's Stock item to OAR tab shows.
 //
 // * Adopted / Partially adopted / Not adopted -- the results SAP evidence decided. Partial is directional: SAP moved a
 //   value the way the recommendation asked, without reaching the approved value. Not adopted is decided only once the
@@ -51,8 +52,9 @@ export function adoptionCards(counts: AdoptionCardCounts): {
       tone: "success",
       icon: <CheckCircle2 className="size-3.5" />,
       how: [
-        "Each night SAP's current values are read for every approved recommendation handed to SAP.",
+        "Each night SAP's current values are read for every approved recommendation and Stock item to OAR request handed to SAP.",
         "Counted when SAP holds the approved reorder point and max stock (and, for OAR to Stock item, a Min-Max MRP type).",
+        "For Stock item to OAR, counted when SAP holds an OAR MRP type.",
       ],
     },
     {
@@ -87,8 +89,8 @@ export function adoptionCards(counts: AdoptionCardCounts): {
       tone: "neutral",
       icon: <Clock className="size-3.5" />,
       how: [
-        "Approved by every role and handed to SAP, with no SAP result yet.",
-        "Recommendations still in the approval chain, returned or rejected are not counted here.",
+        "Approved by every role and handed to SAP, with no SAP result yet. Stock item to OAR requests included.",
+        "Recommendations or requests still in the approval chain, returned or rejected are not counted here.",
       ],
     },
     {
@@ -98,7 +100,10 @@ export function adoptionCards(counts: AdoptionCardCounts): {
       hint: "Not reviewed by anyone yet",
       tone: "action",
       icon: <Eye className="size-3.5" />,
-      how: ["Recommendations nobody has reviewed yet: not approved, adjusted, returned, held or rejected."],
+      how: [
+        "Recommendations nobody has reviewed yet: not approved, adjusted, returned, held or rejected.",
+        "Stock items recommended for OAR that nobody has raised a Convert to OAR request for yet.",
+      ],
     },
   ]
 }

@@ -74,6 +74,8 @@ const CRITICALITY_TIER_TEXT: Record<Criticality, string> = {
   High: "text-warning",
   Medium: "text-accent-foreground",
   Low: "text-muted-foreground",
+  Dormant: "text-muted-foreground",
+  Capital: "text-muted-foreground",
 }
 
 const STATUS_TEXT: Record<string, string> = {
@@ -306,6 +308,8 @@ function PeriodMaterials({ report }: { report: ApiQuarterlyReport }) {
     generatedTo: `${dayAfter(period_end)}T00:00:00`,
     // The newest recommendation of each material within the period, as the report's own counts use.
     latestInPeriod: true,
+    // The report's own list: once the report is final, as it stood at the quarter's end.
+    reportQuarter: report.metadata.quarter,
     // Only what SAP has adopted (the reconciliation's ADOPTED result), not every recommendation generated.
     adoptedInSap: true,
     ...statusOption.query,
@@ -489,6 +493,8 @@ function PeriodStockComparison({ report }: { report: ApiQuarterlyReport }) {
     generatedTo: `${dayAfter(period_end)}T00:00:00`,
     // The newest recommendation of each material within the period, as the report's own counts use.
     latestInPeriod: true,
+    // The report's own list: once the report is final, as it stood at the quarter's end.
+    reportQuarter: report.metadata.quarter,
     search: query || undefined,
     // Only OAR materials the conversion rule allows to move to Min-Max, with a recommended value: the same set as the OAR card.
     // Everything else is on the Recommendations page, which the link below leads to.

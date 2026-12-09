@@ -51,6 +51,8 @@ const CRITICALITY_RAW_TIER: Partial<Record<Criticality, string>> = {
   Critical: "CRITICAL",
   High: "IMPACT",
   Medium: "INSURANCE",
+  Dormant: "DORMANT",
+  Capital: "CAPITAL",
 }
 
 // Every figure on this page comes from a backend SQL aggregate over the whole filtered set. Nothing

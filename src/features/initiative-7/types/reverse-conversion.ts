@@ -60,13 +60,15 @@ export const REVERSE_LEAD_TIME_BUCKETS: readonly { code: string; label: string }
   { code: "unknown", label: "Unknown" },
 ]
 
-/** Criticality filter options: the five tiers the system knows, plus "unknown" (none recorded). */
+/** Criticality filter options: the seven tiers the system knows, plus "unknown" (none recorded). */
 export const REVERSE_CRITICALITY_OPTIONS: readonly { code: string; label: string }[] = [
   { code: "CRITICAL", label: "CRITICAL" },
   { code: "IMPACT", label: "IMPACT" },
   { code: "INSURANCE", label: "INSURANCE" },
   { code: "NORMAL", label: "NORMAL" },
   { code: "OBSOLETE", label: "OBSOLETE" },
+  { code: "DORMANT", label: "DORMANT" },
+  { code: "CAPITAL", label: "CAPITAL" },
   { code: "unknown", label: "Unknown" },
 ]
 

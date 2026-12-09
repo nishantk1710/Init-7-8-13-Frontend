@@ -4,6 +4,7 @@
 // from before monthly reports were removed) is not listed.
 
 import { landingQuarters } from "@/features/initiative-7/utils/quarterly-snapshot"
+import type { QuarterPeriods } from "@/features/initiative-7/services/i7-api"
 
 /** "Q4 2026" is a report quarter; anything else ("Oct 2026") is not. */
 export function isQuarterLabel(label: string): boolean {
@@ -16,31 +17,21 @@ export function landingReports(generated: string[]): string[] {
   return landingQuarters(generated.filter(isQuarterLabel))
 }
 
-/**
- * The report quarter a day falls in, on the I07 PIPELINE CYCLE (the backend's `reporting/period.py`), not the calendar:
- * each quarter runs from one quarterly run date to the day before the next, starting in December.
- *
- *   Q1 <Y> = 1 Dec <Y-1> - end Feb <Y>, Q2 = 1 Mar - 31 May, Q3 = 1 Jun - 31 Aug, Q4 = 1 Sep - 30 Nov
- *
- * so 5 Dec 2026 is in Q1 2027 (the run of 1 December 2026).
- */
-export function quarterOf(day: Date): { quarter: number; year: number } {
-  const month = day.getMonth() + 1
-  if (month === 12) return { quarter: 1, year: day.getFullYear() + 1 }
-  return { quarter: Math.floor(month / 3) + 1, year: day.getFullYear() }
+// Which months a quarter covers is the backend's to say (GET /reports/quarterly/periods, built from its quarterly run
+// settings). Nothing here computes a quarter from a date.
+
+/** "Generate Q4 2026 report (1 Sep 2026 – 30 Nov 2026)" when the backend has said which quarter closed last; the
+ * generic wording otherwise. The quarter always comes from GET /reports/quarterly/periods -- never computed here. */
+export function generateLatestLabel(periods: QuarterPeriods | null): string {
+  const latest = periods?.items.find((item) => item.quarter === periods.latestClosed)
+  if (!latest) return "Generate latest closed quarter"
+  return `Generate ${latest.quarter} report (${formatPeriodDay(latest.periodStart)} – ${formatPeriodDay(latest.periodEnd)})`
 }
 
-/** The quarter `day` falls in and the ones before it, newest first: ["Q1 2027", "Q4 2026", ...]. */
-export function recentQuarters(day: Date, count: number): string[] {
-  let { quarter, year } = quarterOf(day)
-  const out: string[] = []
-  for (let i = 0; i < count; i++) {
-    out.push(`Q${quarter} ${year}`)
-    quarter -= 1
-    if (quarter < 1) {
-      quarter = 4
-      year -= 1
-    }
-  }
-  return out
+const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+/** "2026-09-01" -> "1 Sep 2026", read as a calendar date (no time zone shift). */
+function formatPeriodDay(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number)
+  return `${day} ${MONTH_ABBREVIATIONS[month - 1]} ${year}`
 }

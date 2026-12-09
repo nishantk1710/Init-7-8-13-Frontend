@@ -6,6 +6,8 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
+  Landmark,
+  Moon,
   RefreshCw,
   RotateCcw,
   Shield,
@@ -85,7 +87,7 @@ export function CriticalityBrowser() {
 
   const counts = data?.classificationCounts ?? null
   const choices: { value: CriticalityClassification | null; label: string; count?: number }[] = [
-    { value: null, label: "OAR and Non-OAR", count: counts?.total },
+    { value: null, label: "All", count: counts?.total },
     { value: "OAR", label: CLASSIFICATION_LABEL.OAR, count: counts?.oar },
     { value: "NON_OAR", label: CLASSIFICATION_LABEL.NON_OAR, count: counts?.nonOar },
   ]
@@ -153,7 +155,7 @@ export function CriticalityBrowser() {
           }}
         >
           <SelectTrigger className="h-8 w-full sm:w-48" aria-label="OAR or Non-OAR">
-            <SelectValue placeholder="OAR and Non-OAR">
+            <SelectValue placeholder="All">
               {(v: string) => choices.find((c) => (c.value ?? ALL) === v)?.label ?? v}
             </SelectValue>
           </SelectTrigger>
@@ -314,12 +316,14 @@ export function TierBadge({ tier }: { tier: CriticalityTier | null }) {
   )
 }
 
-/** One card per tier in SHOWN_TIERS (Dormant and Capital are not shown; see SHOWN_TIERS). */
+/** One card per tier in SHOWN_TIERS (all seven tiers). */
 const TIER_CARDS: { tier: (typeof SHOWN_TIERS)[number]; tone: Tone; icon: ReactNode }[] = [
   { tier: "CRITICAL", tone: "danger", icon: <AlertOctagon className="size-3.5" /> },
   { tier: "IMPACT", tone: "warning", icon: <Zap className="size-3.5" /> },
   { tier: "INSURANCE", tone: "action", icon: <Shield className="size-3.5" /> },
   { tier: "NORMAL", tone: "success", icon: <CheckCircle2 className="size-3.5" /> },
+  { tier: "DORMANT", tone: "info", icon: <Moon className="size-3.5" /> },
+  { tier: "CAPITAL", tone: "neutral", icon: <Landmark className="size-3.5" /> },
   { tier: "OBSOLETE", tone: "neutral", icon: <Archive className="size-3.5" /> },
 ]
 
@@ -327,7 +331,7 @@ const TIER_CARDS: { tier: (typeof SHOWN_TIERS)[number]; tone: Tone; icon: ReactN
 function TierCards({ byTier }: { byTier: CriticalityMaterialsPage["byTier"] | null }) {
   const counts = new Map(byTier?.map(({ criticality, count }) => [criticality, count]))
   return (
-    <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-5" aria-label="Materials per criticality">
+    <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 md:grid-cols-4 xl:grid-cols-7" aria-label="Materials per criticality">
       {TIER_CARDS.map(({ tier, tone, icon }) => (
         <PortfolioKpiCard
           key={tier}
