@@ -1,19 +1,21 @@
 /**
- * Requester and Created by on the Reservations tab (user, 7 Dec 2026):
+ * Requester and Created by on the Reservations tab (user, 9 Dec 2026):
  *
  *                  Requester                         Created by
- *   Assistant      the name typed in its Requester   who was signed in when the
- *                  box (who the part is for)         assistant ran; until real
- *                                                    sign-in, the SAP user
- *   Non-AI         RESB-WEMPF, as typed in SAP       RKPF-USNAM, the SAP user
+ *   Assistant      the name typed in its Requester   RESB-USNAM, the SAP user who
+ *                  box (who the part is for)         created it (and typed the
+ *                                                    session ID into its item text)
+ *   Non-AI         RESB-WEMPF, as typed in SAP       RESB-USNAM, the SAP user
+ *
+ * Created by is named from SAP's user master (UserDetailsSet) by the backend.
  */
 
 /**
  * The SAP user who created a reservation, as a person reads it.
  *
  * RESB-USNAM (`createdBy`) is an ID such as `KKUNDERU`. The backend adds the
- * name SAP gives that user (RESB NAME_TEXT, `createdByName`), taken from any
- * reservation the same user created. With a name, the name leads and the ID
+ * name SAP gives that user (`createdByName`): SAP's user master
+ * (UserDetailsSet), else the NAME_TEXT on any reservation the same user created. With a name, the name leads and the ID
  * goes underneath; without one, the ID is all there is.
  *
  * `null` when SAP sent no user at all (a reservation made through the MII
@@ -31,30 +33,23 @@ export function sapRequester(row: {
 }
 
 export type ReservationCreatedBy = {
-  kind: "signedIn" | "sap"
+  kind: "sap"
   name: string
-  /** The line underneath: the e-mail of a signed-in user, the ID of a SAP user. */
+  /** The line underneath: the SAP user ID, when SAP's user master names the user. */
   detail: string | null
 }
 
 /**
- * Created by. An assistant reservation: whoever was signed in when the
- * assistant ran (the backend sends them only for a real sign-in). Otherwise,
- * and for every Non-AI reservation, the SAP user who keyed it in (RKPF-USNAM).
- * `null` when there is neither.
+ * Created by, for every reservation (user, 9 Dec 2026): the SAP user who
+ * created it (RESB-USNAM), by the name SAP's user master (UserDetailsSet) gives
+ * them, with the ID underneath. For an assistant reservation that is whoever
+ * keyed it into SAP with the session ID in its item text -- not who was signed
+ * in to Spares AI. `null` when SAP sent no user.
  */
 export function reservationCreatedBy(row: {
-  sessionId?: string | null
-  createdByUser?: string | null
-  createdByUserEmail?: string | null
   createdBy?: string | null
   createdByName?: string | null
 }): ReservationCreatedBy | null {
-  const user = row.sessionId ? row.createdByUser?.trim() : undefined
-  if (user) {
-    const email = row.createdByUserEmail?.trim() || null
-    return { kind: "signedIn", name: user, detail: email && email !== user ? email : null }
-  }
   const sap = sapRequester(row)
   return sap ? { kind: "sap", name: sap.name, detail: sap.sapId } : null
 }

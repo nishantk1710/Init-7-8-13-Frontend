@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useState } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { TriangleAlert } from "lucide-react"
 
@@ -209,16 +209,20 @@ export function UtilizationLedgerTable({
                     </div>
                   </TableCell>
                   <TableCell>
+                    {/* Each number led by its type (user, 9 Dec 2026): the
+                        column holds both, so a bare number was ambiguous. */}
                     <div className="flex flex-col items-start gap-1">
                       {entry.poNumber ? (
-                        <DocNo number={entry.poNumber} item={entry.poItem} />
+                        <DocLabel kind="PO">
+                          <DocNo number={entry.poNumber} item={entry.poItem} />
+                        </DocLabel>
                       ) : (
                         <span className="text-xs text-muted-foreground">No PO yet</span>
                       )}
                       {entry.prNumber && (
-                        <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                          PR <DocNo number={entry.prNumber} item={entry.prItem} />
-                        </span>
+                        <DocLabel kind="PR">
+                          <DocNo number={entry.prNumber} item={entry.prItem} />
+                        </DocLabel>
                       )}
                     </div>
                   </TableCell>
@@ -282,6 +286,16 @@ export function UtilizationLedgerTable({
         </TableBody>
       </DataTable>
     </div>
+  )
+}
+
+/** A document number led by its type, PO or PR, in the same weight for both. */
+function DocLabel({ kind, children }: { kind: "PO" | "PR"; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="w-6 text-[11px] font-semibold text-muted-foreground">{kind}</span>
+      {children}
+    </span>
   )
 }
 

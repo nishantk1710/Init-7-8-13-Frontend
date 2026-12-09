@@ -44,25 +44,21 @@ describe("reservationRequester", () => {
   })
 })
 
-describe("reservationCreatedBy", () => {
+describe("reservationCreatedBy (user, 9 Dec 2026): the SAP user (RESB-USNAM) for every reservation", () => {
   const sap = { createdBy: "KKUNDERU", createdByName: "Krishnapradeep Kunderu" }
 
-  it("an assistant reservation: whoever was signed in, with their e-mail underneath", () => {
-    expect(
-      reservationCreatedBy({ sessionId: "S1", createdByUser: "Mike Smith", createdByUserEmail: "mike@example.com", ...sap })
-    ).toEqual({ kind: "signedIn", name: "Mike Smith", detail: "mike@example.com" })
+  it("an assistant reservation: the SAP user who keyed it in, never the Spares AI sign-in", () => {
+    // The row still carries the Spares AI sign-in; Created by ignores it.
+    const assistantRow = { sessionId: "S1", createdByUser: "Mike Smith", createdByUserEmail: "mike@example.com", ...sap }
+    expect(reservationCreatedBy(assistantRow)).toEqual({ kind: "sap", name: "Krishnapradeep Kunderu", detail: "KKUNDERU" })
   })
 
-  it("falls back to the SAP user until there is a real sign-in", () => {
-    expect(reservationCreatedBy({ sessionId: "S1", createdByUser: null, ...sap })).toEqual({
-      kind: "sap",
-      name: "Krishnapradeep Kunderu",
-      detail: "KKUNDERU",
-    })
+  it("a Non-AI reservation: the SAP user, by their UserDetailsSet name with the ID underneath", () => {
+    expect(reservationCreatedBy(sap)).toEqual({ kind: "sap", name: "Krishnapradeep Kunderu", detail: "KKUNDERU" })
   })
 
-  it("a Non-AI reservation is always the SAP user, and null when SAP sent none", () => {
-    expect(reservationCreatedBy({ createdByUser: "Mike Smith", ...sap })).toMatchObject({ kind: "sap", name: "Krishnapradeep Kunderu" })
+  it("the ID alone when SAP names no such user, and null when SAP sent no user", () => {
+    expect(reservationCreatedBy({ createdBy: "5121286" })).toEqual({ kind: "sap", name: "5121286", detail: null })
     expect(reservationCreatedBy({})).toBeNull()
   })
 })
