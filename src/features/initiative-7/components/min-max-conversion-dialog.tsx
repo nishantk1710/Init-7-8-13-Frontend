@@ -36,7 +36,17 @@ function figureCell(value: number | null) {
 }
 
 /** The list for one view. Mounted only while the dialog is open. */
-function MaterialList({ view, generatedFrom, generatedTo }: { view: View; generatedFrom: string; generatedTo: string }) {
+function MaterialList({
+  view,
+  generatedFrom,
+  generatedTo,
+  quarter,
+}: {
+  view: View
+  generatedFrom: string
+  generatedTo: string
+  quarter: string
+}) {
   const [page, setPage] = useState(1)
   const { data, total, loading } = useLiveRecommendations({
     sort: "generated_at",
@@ -52,6 +62,8 @@ function MaterialList({ view, generatedFrom, generatedTo }: { view: View; genera
     generatedFrom,
     generatedTo,
     latestInPeriod: true,
+    // The report's own list: once the report is final, as it stood at the quarter's end.
+    reportQuarter: quarter,
   })
   const state = pagedTableView(loading, data)
   if (state === "skeleton") return <LoadingSpinner label="Loading materials" className="h-48 w-full" />
@@ -131,7 +143,7 @@ function MaterialList({ view, generatedFrom, generatedTo }: { view: View; genera
 }
 
 /** The body of the dialog: the switch and the list. A different view is a different list, so it starts again on its first page. */
-function Body({ generatedFrom, generatedTo }: { generatedFrom: string; generatedTo: string }) {
+function Body({ generatedFrom, generatedTo, quarter }: { generatedFrom: string; generatedTo: string; quarter: string }) {
   const [view, setView] = useState<View>("converted")
   return (
     <div className="flex flex-col gap-3">
@@ -149,7 +161,7 @@ function Body({ generatedFrom, generatedTo }: { generatedFrom: string; generated
           </Button>
         ))}
       </div>
-      <MaterialList key={view} view={view} generatedFrom={generatedFrom} generatedTo={generatedTo} />
+      <MaterialList key={view} view={view} generatedFrom={generatedFrom} generatedTo={generatedTo} quarter={quarter} />
     </div>
   )
 }
@@ -179,7 +191,7 @@ export function MinMaxConversionDialog({
             recommended value has been worked out. Approval alone is not a move.
           </DialogDescription>
         </DialogHeader>
-        {open && <Body generatedFrom={generatedFrom} generatedTo={generatedTo} />}
+        {open && <Body generatedFrom={generatedFrom} generatedTo={generatedTo} quarter={periodLabel} />}
       </DialogContent>
     </Dialog>
   )

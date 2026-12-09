@@ -37,6 +37,8 @@ import type {
   ApiGenerationStatusResponse,
   ApiQuarterlyReport,
   ApiQuarterlyReportListResponse,
+  ApiQuarterPeriod,
+  ApiQuarterPeriodsResponse,
   ApiRecommendationDetail,
   ApiRecommendationListResponse,
   ApiRecommendationSummary,
@@ -133,6 +135,8 @@ const CRITICALITY_MAP: Record<string, Criticality> = {
   INSURANCE: "Medium",
   NORMAL: "Low",
   OBSOLETE: "Low",
+  DORMANT: "Dormant",
+  CAPITAL: "Capital",
 }
 
 /** `Recommendation.criticality` is a non-optional field shared with the
@@ -508,6 +512,18 @@ export interface RecommendationListParams {
   /** The quarterly report's rule: the newest recommendation of each material-plant generated WITHIN generatedFrom /
    * generatedTo, not the newest overall -- so a later (manual) run never removes a material from a closed period. */
   latestInPeriod?: boolean
+  /** A quarterly report's own list ("Q4 2026"): read from GET /reports/quarterly/{quarter}/materials instead of the
+   * live list. For a FINAL report that is the list saved with it, as it stood at the quarter's end -- an approval or SAP
+   * adoption after the quarter closed never changes it. For a report still in progress the backend reads it live. */
+  reportQuarter?: string
+}
+
+/** The URL a list request goes to: a report's own materials, or the live Recommendations list. */
+export function recommendationListUrl(params: RecommendationListParams): string {
+  const path = params.reportQuarter
+    ? `${I7_BASE}/reports/quarterly/${encodeURIComponent(params.reportQuarter)}/materials`
+    : `${I7_BASE}/recommendations`
+  return `${path}${toQueryString(params)}`
 }
 
 export interface RecommendationListResult {
@@ -556,9 +572,7 @@ function toQueryString(params: RecommendationListParams): string {
 export async function fetchRecommendations(
   params: RecommendationListParams = {},
 ): Promise<RecommendationListResult> {
-  const response = await apiFetch<ApiRecommendationListResponse>(
-    `${I7_BASE}/recommendations${toQueryString(params)}`,
-  )
+  const response = await apiFetch<ApiRecommendationListResponse>(recommendationListUrl(params))
   return {
     recommendations: response.items.map(mapSummaryToRecommendation),
     total: response.total,
@@ -991,6 +1005,43 @@ export async function fetchQuarterlyReports(limit = 20): Promise<{ items: Quarte
     })),
     total: response.total,
   }
+}
+
+/** One report quarter with its dates, as the picker and the generate button show it. */
+export interface QuarterPeriod {
+  quarter: string
+  periodStart: string
+  periodEnd: string
+  closed: boolean
+}
+
+export interface QuarterPeriods {
+  current: string
+  latestClosed: string
+  items: QuarterPeriod[]
+}
+
+/** Wire -> camelCase for GET /reports/quarterly/periods. */
+export function mapQuarterPeriods(response: ApiQuarterPeriodsResponse): QuarterPeriods {
+  return {
+    current: response.current,
+    latestClosed: response.latest_closed,
+    items: response.items.map((item: ApiQuarterPeriod) => ({
+      quarter: item.quarter,
+      periodStart: item.period_start,
+      periodEnd: item.period_end,
+      closed: item.closed,
+    })),
+  }
+}
+
+/** GET /reports/quarterly/periods -- the report quarters, newest first, on the backend's pipeline cycle. The backend
+ * builds them from its quarterly run settings, so the UI never hard-codes which months a quarter covers. */
+export async function fetchQuarterPeriods(count = 6): Promise<QuarterPeriods> {
+  const response = await apiFetch<ApiQuarterPeriodsResponse>(
+    `${I7_BASE}/reports/quarterly/periods?count=${encodeURIComponent(String(count))}`,
+  )
+  return mapQuarterPeriods(response)
 }
 
 /** GET /reports/quarterly/{quarter} -- the full 14-section report body.

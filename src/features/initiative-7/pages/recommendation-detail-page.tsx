@@ -34,6 +34,8 @@ const CRITICALITY_CODE: Record<Criticality, string> = {
   High: "B",
   Medium: "C",
   Low: "D",
+  Dormant: "DOR",
+  Capital: "CAP",
 }
 
 function NotFoundView({ recommendationId }: { recommendationId: string }) {

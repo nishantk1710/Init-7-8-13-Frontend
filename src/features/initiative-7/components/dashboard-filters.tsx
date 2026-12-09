@@ -40,6 +40,8 @@ export const CRITICALITY_TIER_LABEL: Record<Criticality, string> = {
   High: "IMPACT",
   Medium: "INSURANCE",
   Low: "NORMAL",
+  Dormant: "DORMANT",
+  Capital: "CAPITAL",
 }
 
 const RISK_LEVELS: RiskLevel[] = ["critical", "high", "medium", "low"]

@@ -589,6 +589,22 @@ export interface ApiQuarterlyReportListResponse {
   total: number
 }
 
+/** One report quarter, as GET /reports/quarterly/periods returns it (app/schemas/i7/reports.py QuarterPeriod). */
+export interface ApiQuarterPeriod {
+  quarter: string
+  period_start: string
+  period_end: string
+  closed: boolean
+}
+
+/** GET /reports/quarterly/periods: the quarters on the backend's pipeline cycle (built from its quarterly run
+ * settings), newest first. The UI never computes a quarter itself. */
+export interface ApiQuarterPeriodsResponse {
+  current: string
+  latest_closed: string
+  items: ApiQuarterPeriod[]
+}
+
 export interface ApiGenerationStatusResponse {
   quarter: string
   status: ApiGenerationStatus

@@ -18,6 +18,8 @@ export const CRITICALITY_CODE: Record<Criticality, string> = {
   High: "B",
   Medium: "C",
   Low: "D",
+  Dormant: "DOR",
+  Capital: "CAP",
 }
 
 /** XYZ class from the demand pattern: X = smooth, Y = predictable-but-sparse, Z = erratic. */

@@ -72,14 +72,9 @@ import type { Criticality } from "@/features/initiative-7/types/inventory"
 import { hasRealCircuit } from "@/features/initiative-7/utils/circuit"
 import { pagedTableView } from "@/features/initiative-7/utils/paged-table-state"
 import { SNAPSHOT_CAPTION, SNAPSHOT_QUARTER } from "@/features/initiative-7/utils/quarterly-snapshot"
-import { landingReports, recentQuarters } from "@/features/initiative-7/utils/report-period"
+import { generateLatestLabel, landingReports } from "@/features/initiative-7/utils/report-period"
+import { useQuarterPeriods } from "@/features/initiative-7/hooks/use-quarter-periods"
 
-/** Every quarter this UI lets someone generate a report for -- the current one and the five before it, newest first,
- * on the pipeline cycle (Q1 = 1 Dec - end Feb; see `quarterOf`). There is no backend "list valid quarters" endpoint
- * (only already-generated ones), so this is a small client-side convenience list, not read from the wire. */
-function candidateQuarters(): string[] {
-  return recentQuarters(new Date(), 6)
-}
 /** Text-color-only treatment for the material table's Crit. column, keyed on
  * the app's mapped Criticality (not the raw ZMM065 tier), applied as plain
  * colored text rather than a tinted badge to match the reference table's
@@ -89,6 +84,8 @@ const CRITICALITY_TIER_TEXT_COLOR: Record<Criticality, string> = {
   High: "text-warning",
   Medium: "text-accent-foreground",
   Low: "text-muted-foreground",
+  Dormant: "text-muted-foreground",
+  Capital: "text-muted-foreground",
 }
 
 /** Text-color-only treatment for the material table's Status column, keyed
@@ -167,9 +164,10 @@ const PDF_TABLE_SIZE = 100
 const CHART_SAMPLE_SIZE = 200
 
 export function QuarterlyReportsWorkspace() {
-  const quarters = candidateQuarters()
+  const { data: quarterPeriods } = useQuarterPeriods()
   const { data: existingReports, refetch: refetchReportsList } = useQuarterlyReports(50)
-  const [selectedQuarter, setSelectedQuarter] = useState<string>(quarters[0] ?? "")
+  // Set when a report is opened from the landing grid; nothing is selected (or computed) before that.
+  const [selectedQuarter, setSelectedQuarter] = useState<string>("")
   const [tab, setTab] = useState<GenerationTab>("landing")
   const [materialsPage, setMaterialsPage] = useState(1)
   // Q2 2026 is a fixed snapshot with its own view; there is no generated report to fetch for it.
@@ -238,6 +236,8 @@ export function QuarterlyReportsWorkspace() {
         generatedFrom: `${report.metadata.period_start}T00:00:00`,
         generatedTo: `${dayAfter(report.metadata.period_end)}T00:00:00`,
         latestInPeriod: true,
+        // The report's own lists: once it is final, as they stood at the quarter's end.
+        reportQuarter: report.metadata.quarter,
       } as const
       const [eligible, adopted] = await Promise.all([
         fetchRecommendations({ ...period, type: "oar", conversionEligibility: "ELIGIBLE", hasRecommended: true }),
@@ -359,6 +359,7 @@ export function QuarterlyReportsWorkspace() {
                   generatedFrom: `${report.metadata.period_start}T00:00:00`,
                   generatedTo: `${dayAfter(report.metadata.period_end)}T00:00:00`,
                   latestInPeriod: true,
+                  reportQuarter: report.metadata.quarter,
                 }
               : {}),
           }
@@ -435,6 +436,7 @@ export function QuarterlyReportsWorkspace() {
         <QuarterlyLandingGrid
           quarters={landingReports((existingReports ?? []).map((r) => r.quarter))}
           existingReports={existingReports ?? []}
+          generateLabel={generateLatestLabel(quarterPeriods)}
           onView={openReport}
           onGenerateLatest={handleGenerateLatest}
           generating={generatingLatest}
@@ -817,6 +819,7 @@ function GenerateReportButton({
 function QuarterlyLandingGrid({
   quarters,
   existingReports,
+  generateLabel,
   onView,
   onGenerateLatest,
   generating,
@@ -824,13 +827,13 @@ function QuarterlyLandingGrid({
 }: {
   quarters: string[]
   existingReports: QuarterlyReportListRow[]
+  generateLabel: string
   onView: (quarter: string) => void
   onGenerateLatest: () => void
   generating: boolean
   generateError: string | null
 }) {
   const byQuarter = new Map(existingReports.map((r) => [r.quarter, r]))
-  const generateLabel = "Generate latest closed quarter"
 
   if (quarters.length === 0) {
     return (

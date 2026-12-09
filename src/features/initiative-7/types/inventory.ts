@@ -32,9 +32,9 @@ export const CIRCUITS: Circuit[] = [
   "Flotation",
 ]
 
-export type Criticality = "Low" | "Medium" | "High" | "Critical"
+export type Criticality = "Low" | "Medium" | "High" | "Critical" | "Dormant" | "Capital"
 
-export const CRITICALITIES: Criticality[] = ["Low", "Medium", "High", "Critical"]
+export const CRITICALITIES: Criticality[] = ["Low", "Medium", "High", "Critical", "Dormant", "Capital"]
 
 export type DemandPattern =
   | "Smooth"
