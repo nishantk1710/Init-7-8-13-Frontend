@@ -1362,3 +1362,27 @@ describe("fetchLastRebuilt (the Inventory Planning header's date and time)", () 
     expect(await fetchLastRebuilt()).toBeNull()
   })
 })
+
+describe("a list row the history gate blocked says why", () => {
+  it("shows the no-history wording for a NO_HISTORY row, whatever its conversion verdict", () => {
+    const rec = mapSummaryToRecommendation(
+      summaryFixture({
+        status: "NOT_EVALUABLE",
+        history_status: "NO_HISTORY",
+        blocking_reason: "INSUFFICIENT_HISTORY",
+        conversion_eligibility: "ELIGIBLE",
+      }),
+    )
+    expect(rec.factors).toEqual([
+      {
+        label: "Blocked",
+        detail: "This material has no consumption history. OAR stock recommendations cannot be generated.",
+      },
+    ])
+  })
+
+  it("keeps the generic line for a NOT_EVALUABLE row that carries no reason", () => {
+    const rec = mapSummaryToRecommendation(summaryFixture({ status: "NOT_EVALUABLE" }))
+    expect(rec.factors).toEqual([{ label: "Blocked", detail: "Not yet evaluated by the backend." }])
+  })
+})

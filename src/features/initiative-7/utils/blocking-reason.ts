@@ -15,11 +15,23 @@ const PLAIN_REASONS: Record<string, string> = {
     "None of the similar materials qualified, so Min-Max values could not be estimated and there is nothing to convert.",
   NOT_EVALUABLE_INSUFFICIENT_NEIGHBOURS:
     "Too few similar materials were found to estimate Min-Max values reliably, so there is nothing to convert.",
+  // The history gate: only a material with sufficient usage history is given OAR stock values.
+  INSUFFICIENT_HISTORY:
+    "This material does not have sufficient consumption history. OAR stock recommendations are not generated.",
+  HISTORY_STATUS_UNKNOWN:
+    "The consumption history of this material is not known. OAR stock recommendations are not generated.",
   SERVICE_LEVEL_UNSET:
     "The service level for this criticality has not been signed off, so Min-Max values could not be calculated.",
 }
 
-/** The reason in plain words when the code is a known one, else the code as the backend wrote it. */
-export function blockingReasonText(reason: string): string {
-  return PLAIN_REASONS[reason.trim()] ?? reason
+/** A NO_HISTORY material has no usage at all, which the generic insufficient-history wording understates. */
+export const NO_HISTORY_REASON =
+  "This material has no consumption history. OAR stock recommendations cannot be generated."
+
+/** The reason in plain words when the code is a known one, else the code as the backend wrote it.
+ * ``historyStatus`` only sharpens INSUFFICIENT_HISTORY for a NO_HISTORY material. */
+export function blockingReasonText(reason: string, historyStatus?: string | null): string {
+  const code = reason.trim()
+  if (code === "INSUFFICIENT_HISTORY" && historyStatus === "NO_HISTORY") return NO_HISTORY_REASON
+  return PLAIN_REASONS[code] ?? reason
 }
