@@ -19,6 +19,8 @@ import {
 import type { UsagePattern } from "@/lib/api/i13"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn, formatCount, formatQuantity } from "@/lib/utils"
+import { unitFor } from "@/features/initiative-13/utils/quantity-unit"
+import { Qty } from "@/features/initiative-13/components/ui/qty"
 
 const BAND_TONE = { FAST: "healthy", SLOW: "caution", NON_MOVING: "urgent" } as const
 const BAND_LABEL = { FAST: "Fast", SLOW: "Slow", NON_MOVING: "Non-moving" } as const
@@ -145,12 +147,12 @@ function UsageCard({
           ) : (
             <span className={cn("text-base font-semibold whitespace-nowrap tabular-nums", row.stockOnHand === 0 ? "text-destructive" : "text-foreground")}>
               {formatQuantity(row.stockOnHand)}
-              {row.unit && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
+              {unitFor(row.stockOnHand, row.unit) && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
             </span>
           )}
         </Cell>
         <Cell label="Issued" className="md:text-right">
-          <span className="text-lg font-semibold whitespace-nowrap tabular-nums text-foreground">{formatQuantity(row.issuedQuantityTotal)}</span>
+          <Qty value={row.issuedQuantityTotal} unit={row.unit} className="text-lg font-semibold text-foreground" />
         </Cell>
         <Cell label="Last issue" className="md:text-right">
           <span className="text-sm font-semibold text-foreground">{row.lastIssueMonth ?? "Never"}</span>

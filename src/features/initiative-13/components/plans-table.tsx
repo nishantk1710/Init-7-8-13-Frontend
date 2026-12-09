@@ -22,7 +22,8 @@ import { MaterialName } from "@/components/shared/material-name"
 import { PersonName } from "@/components/shared/person-name"
 import { ownerLabel } from "@/features/initiative-13/utils/owner-label"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
-import { formatQuantity } from "@/lib/utils"
+import { Qty } from "@/features/initiative-13/components/ui/qty"
+import { quantityText } from "@/features/initiative-13/utils/quantity-unit"
 
 /**
  * Consumption plans captured through the assistant — FR-4's record.
@@ -90,7 +91,7 @@ export function PlansTable({ plans }: { plans: ConsumptionPlan[] }) {
                 {/* Rendered as the string the backend sent. A planned quantity
                     round-tripped through a JS number is not the number that was
                     recorded, and this one is read by a compliance engine. */}
-                <span className="whitespace-nowrap tabular-nums">{formatQuantity(plan.plannedQuantity)}</span>
+                <Qty value={plan.plannedQuantity} unit={plan.unit} />
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {plan.windowStart || plan.windowEnd ? (
@@ -200,7 +201,7 @@ function PlanOutcomeCells({ plan }: { plan: ConsumptionPlan }) {
           <EmptyValue kind="noReservationYet" />
         ) : (
           <div className="flex flex-col items-end gap-0.5">
-            <span className="whitespace-nowrap tabular-nums">{formatQuantity(plan.issuedQuantity)}</span>
+            <Qty value={plan.issuedQuantity} unit={plan.unit} />
             <span className="text-[11px] text-muted-foreground" title={reservations.join(", ")}>
               on {reservations.length === 1 ? reservations[0] : `${reservations.length} reservations`}
             </span>
@@ -216,7 +217,7 @@ function PlanOutcomeCells({ plan }: { plan: ConsumptionPlan }) {
           {variance !== null && variance !== undefined && Number(variance) !== 0 && (
             <span className="text-[11px] whitespace-nowrap text-muted-foreground">
               {Number(variance) > 0 ? "+" : ""}
-              {formatQuantity(variance)}
+              {quantityText(variance, plan.unit)}
             </span>
           )}
         </div>

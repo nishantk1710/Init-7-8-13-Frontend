@@ -9,6 +9,8 @@ import { DataTable, FITTED_TABLE } from "@/features/initiative-13/components/ui/
 import { reservationCreatedBy, reservationRequester } from "@/features/initiative-13/utils/sap-requester"
 import { requiredBy } from "@/features/initiative-13/utils/required-by"
 import { DocNo } from "@/features/initiative-13/components/ui/doc-no"
+import { Qty } from "@/features/initiative-13/components/ui/qty"
+import { quantityText } from "@/features/initiative-13/utils/quantity-unit"
 import { StatusPill } from "@/features/initiative-13/components/ui/status-pill"
 import type { DisplayTone } from "@/features/initiative-13/utils/oar-display"
 import { issuedUnknownReason, lifecycleView } from "@/features/initiative-13/utils/reservation-lifecycle"
@@ -22,10 +24,11 @@ import { ColumnHead } from "@/features/initiative-13/components/ui/column-head"
 import { formatApiDate } from "@/lib/api/format"
 import type { ReservationLedgerRow } from "@/lib/api/i13"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
-import { cn, formatCount, formatQuantity } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 
-function qty(value: number | null) {
-  return value === null ? <EmptyValue kind="notRecorded" /> : <span className="whitespace-nowrap tabular-nums">{formatQuantity(value)}</span>
+/** A quantity in the material's base unit (MARA-MEINS); a bare 0 for zero. */
+function qty(value: number | null, unit: string | null | undefined) {
+  return value === null ? <EmptyValue kind="notRecorded" /> : <Qty value={value} unit={unit} />
 }
 
 /** The lifecycle view's own tones, in the pills' vocabulary. */
@@ -70,23 +73,39 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
   }
 
   return (
-    <DataTable className={FITTED_TABLE} widths={[15, 9, 9, 10, 6, 9, 11, 11, 10, 10]} minWidth={1200}>
+    <DataTable className={FITTED_TABLE} widths={[14, 8, 8, 9, 11, 10, 7, 11, 9, 13]} minWidth={1200}>
       <TableHeader>
         <TableRow>
-          <ColumnHead source="material" className="w-[15%]">Material</ColumnHead>
-          <ColumnHead source="reservation" className="w-[9%]">Reservation</ColumnHead>
-          {/* Created at and Required at side by side (user, 9 Dec 2026). */}
-          <ColumnHead source="created" note="When the reservation was created in SAP (RESB-CRDAT)" className="w-[9%]">
+          <ColumnHead source="material" className="w-[14%]">Material</ColumnHead>
+          <ColumnHead source="reservation" className="w-[8%]">Reservation</ColumnHead>
+          {/* Column order (user, 9 Dec 2026): who and when first, then quantity,
+              stage, issue and session. Required at stays beside Created at. */}
+          <ColumnHead source="created" note="When the reservation was created in SAP (RESB-CRDAT)" className="w-[8%]">
             Created at
           </ColumnHead>
           <ColumnHead
             source="requiredBy"
             note="Assistant: the planned consumption window. Non-AI: SAP's requirement date (RESB-BDTER), as SAP holds it."
-            className="w-[10%]"
+            className="w-[9%]"
           >
             Required at
           </ColumnHead>
-          <ColumnHead source="reservedQty" className="w-[6%] text-right">Qty</ColumnHead>
+          <ColumnHead
+            className="w-[11%]"
+            source="createdBy"
+            note="The SAP user who created the reservation (RESB-USNAM), named from SAP's user master (UserDetailsSet), with the user ID underneath. For an assistant reservation, whoever keyed it into SAP with the session ID in its item text."
+          >
+            Created by
+          </ColumnHead>
+          <ColumnHead
+            className="w-[10%]"
+            source="requester"
+            note="Who the part is for. Assistant: the name typed in its Requester box. Non-AI: SAP's goods recipient (RESB-WEMPF), exactly as typed in SAP; free text, so it can be a name, a user ID, a role or a place."
+          >
+            Requester
+          </ColumnHead>
+          <ColumnHead source="reservedQty" className="w-[7%] text-right">Qty</ColumnHead>
+          <ColumnHead source="stage" note="How far the reservation has got: Reserved → PR raised → PO raised → Received → Issued" className="w-[11%] !pl-5">Stage</ColumnHead>
           <ColumnHead
             source="issuedOnReservation"
             className="w-[9%] text-right"
@@ -94,20 +113,7 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
           >
             Issued
           </ColumnHead>
-          <ColumnHead source="stage" note="How far the reservation has got: Reserved → PR raised → PO raised → Received → Issued" className="w-[11%] !pl-5">Stage</ColumnHead>
-          <ColumnHead source="sessionItemText">Session (item text)</ColumnHead>
-          <ColumnHead
-            source="requester"
-            note="Who the part is for. Assistant: the name typed in its Requester box. Non-AI: SAP's goods recipient (RESB-WEMPF), exactly as typed in SAP; free text, so it can be a name, a user ID, a role or a place."
-          >
-            Requester
-          </ColumnHead>
-          <ColumnHead
-            source="createdBy"
-            note="The SAP user who created the reservation (RESB-USNAM), named from SAP's user master (UserDetailsSet), with the user ID underneath. For an assistant reservation, whoever keyed it into SAP with the session ID in its item text."
-          >
-            Created by
-          </ColumnHead>
+          <ColumnHead className="w-[13%]" source="sessionItemText">Session (item text)</ColumnHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -143,14 +149,20 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
             <TableCell className="whitespace-normal">
               <RequiredAtCell row={row} />
             </TableCell>
-            <TableCell className="text-right font-semibold text-foreground">{qty(row.reservationQuantity)}</TableCell>
-            <IssuedCell row={row} />
+            <TableCell className="whitespace-normal">
+              <CreatedByCell row={row} />
+            </TableCell>
+            <TableCell className="whitespace-normal">
+              <RequesterCell row={row} />
+            </TableCell>
+            <TableCell className="text-right font-semibold text-foreground">{qty(row.reservationQuantity, row.unit)}</TableCell>
             <TableCell className="!pl-5">
               <div className="flex flex-col items-start gap-1">
                 <LifecyclePill status={row.lifecycleStatus} />
                 <OwnProcurement row={row} />
               </div>
             </TableCell>
+            <IssuedCell row={row} />
             <TableCell>
               {row.sessionId ? (
                 <Link
@@ -177,12 +189,6 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
                   )}
                 </div>
               )}
-            </TableCell>
-            <TableCell className="whitespace-normal">
-              <RequesterCell row={row} />
-            </TableCell>
-            <TableCell className="whitespace-normal">
-              <CreatedByCell row={row} />
             </TableCell>
           </TableRow>
         ))}
@@ -297,7 +303,7 @@ function IssuedCell({ row }: { row: ReservationLedgerRow }) {
   return (
     <TableCell className="text-right">
       <div className="flex flex-col items-end gap-0.5">
-        <span className="font-semibold tabular-nums text-foreground">{qty(row.issuedQuantity)}</span>
+        <span className="font-semibold tabular-nums text-foreground">{qty(row.issuedQuantity, row.unit)}</span>
         {row.lastIssueDate ? (
           <span className="whitespace-nowrap text-xs text-muted-foreground">{formatApiDate(row.lastIssueDate)}</span>
         ) : (
@@ -332,7 +338,7 @@ function OwnProcurement({ row }: { row: ReservationLedgerRow }) {
       </span>
       {received > 0 && (
         <span className="whitespace-nowrap">
-          {formatCount(received)} received{row.lastGrDate ? ` · ${formatApiDate(row.lastGrDate)}` : ""}
+          {quantityText(received, row.unit)} received{row.lastGrDate ? ` · ${formatApiDate(row.lastGrDate)}` : ""}
         </span>
       )}
     </div>

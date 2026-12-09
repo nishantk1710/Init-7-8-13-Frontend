@@ -140,6 +140,8 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
       "Received qty",
       "Issued qty",
       "Not issued qty",
+      // MARA-MEINS: the unit every quantity on the row is in (9 Dec 2026).
+      "Unit",
       "First receipt",
       "Last receipt",
       "Days since receipt",
@@ -155,6 +157,7 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
       r.receivedQuantity,
       r.issuedQuantity,
       r.outstandingQuantity,
+      r.unit ?? null,
       r.firstGrDate,
       r.lastGrDate,
       r.daysSinceGr,
@@ -193,6 +196,8 @@ export async function exportReservationLedgerSheet(
       "SAP requirement date",
       "Qty",
       "Issued qty",
+      // MARA-MEINS: the unit every quantity on the row is in (9 Dec 2026).
+      "Unit",
       "Last issue",
       "Stage",
       "Session",
@@ -212,6 +217,7 @@ export async function exportReservationLedgerSheet(
       r.requirementDate,
       r.reservationQuantity,
       r.issuedQuantity,
+      r.unit ?? null,
       r.lastIssueDate,
       lifecycleView(r.lifecycleStatus).label,
       // As the screen says it: Non-AI when no assistant session is behind it.
@@ -261,6 +267,8 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "Ordered qty",
       "Received qty",
       "Issued qty",
+      // MARA-MEINS: the unit every quantity on the row is in (9 Dec 2026).
+      "Unit",
       "First receipt",
       "Latest receipt",
       "Expected delivery",
@@ -283,6 +291,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       r.orderedQuantity,
       r.receivedQuantity,
       r.issuedQuantity,
+      r.unit ?? null,
       r.firstGrDate,
       r.latestGrDate,
       r.expectedDeliveryDate,
@@ -359,6 +368,8 @@ export async function exportCapturedPlansSheet(filters: LedgerFilters = {}): Pro
       "MRP type",
       "Purpose",
       "Required qty",
+      // MARA-MEINS: the unit every quantity on the row is in (9 Dec 2026).
+      "Unit",
       "Window start",
       "Window end",
       "Issued qty",
@@ -375,6 +386,7 @@ export async function exportCapturedPlansSheet(filters: LedgerFilters = {}): Pro
       r.mrpType ?? null,
       r.purpose,
       r.plannedQuantity,
+      r.unit ?? null,
       r.windowStart,
       r.windowEnd,
       r.acquiredVsPlanStatus === "NO_RESERVATION" ? null : (r.issuedQuantity ?? null),

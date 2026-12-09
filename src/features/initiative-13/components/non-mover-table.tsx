@@ -18,6 +18,7 @@ import { NEVER_ISSUED, nonMoverRowsToCsv } from "@/features/initiative-13/utils/
 import { formatApiDate } from "@/lib/api/format"
 import type { WatchMetric } from "@/lib/api/i13"
 import { downloadExcel, formatCount, formatQuantity } from "@/lib/utils"
+import { unitFor } from "@/features/initiative-13/utils/quantity-unit"
 import { MaterialName } from "@/components/shared/material-name"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
@@ -124,7 +125,7 @@ export function NonMoverTable({
                 {row.stockOnHand !== null ? (
                   <span className="whitespace-nowrap">
                     <span className="font-semibold tabular-nums">{formatQuantity(row.stockOnHand)}</span>
-                    {row.unit && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
+                    {unitFor(row.stockOnHand, row.unit) && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
                   </span>
                 ) : (
                   <EmptyValue kind="noStockRecord" />

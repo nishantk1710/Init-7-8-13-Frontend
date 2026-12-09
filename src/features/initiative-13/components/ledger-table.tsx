@@ -9,6 +9,7 @@ import { deliveryStatusFromProcurement, PROCUREMENT_STATUS_LABELS } from "@/feat
 import { EmptyState } from "@/components/shared/empty-state"
 import { DataTable, RowToggle, FITTED_TABLE } from "@/features/initiative-13/components/ui/data-table"
 import { DocNo } from "@/features/initiative-13/components/ui/doc-no"
+import { Qty } from "@/features/initiative-13/components/ui/qty"
 import { StatusPill } from "@/features/initiative-13/components/ui/status-pill"
 import { Stepper } from "@/features/initiative-13/components/ui/stepper-dots"
 import {
@@ -47,9 +48,9 @@ function reservationHref(entry: UtilisationLedgerEntry): string {
 }
 
 /** The quantity drawn on top of the Received cell; nothing when there is none to show. */
-function QuantityLead({ value }: { value: number | null }) {
+function QuantityLead({ value, unit }: { value: number | null; unit: string | null | undefined }) {
   if (!value) return null
-  return <span className="font-semibold whitespace-nowrap tabular-nums text-foreground">{formatQuantity(value)}</span>
+  return <Qty value={value} unit={unit} className="font-semibold text-foreground" />
 }
 
 /**
@@ -58,12 +59,24 @@ function QuantityLead({ value }: { value: number | null }) {
  * up to the assistant's Open PO. A line ordering nothing (a contract) or with
  * no quantity sent falls back to the received quantity alone.
  */
-function ReceivedLead({ received, ordered }: { received: number | null; ordered: number | null }) {
-  if (!ordered) return <QuantityLead value={received} />
+function ReceivedLead({
+  received,
+  ordered,
+  unit,
+}: {
+  received: number | null
+  ordered: number | null
+  unit: string | null | undefined
+}) {
+  if (!ordered) return <QuantityLead value={received} unit={unit} />
+  // One unit at the end: "4 of 10 EA" -- both counts are in it.
   return (
     <span className="whitespace-nowrap tabular-nums" title="Received of ordered (EKPO-MENGE)">
       <span className="font-semibold text-foreground">{formatQuantity(received ?? 0)}</span>
-      <span className="text-muted-foreground"> of {formatQuantity(ordered)}</span>
+      <span className="text-muted-foreground">
+        {" "}
+        of <Qty value={ordered} unit={unit} />
+      </span>
     </span>
   )
 }
@@ -248,7 +261,8 @@ export function UtilizationLedgerTable({
                   <DeliveredOnCell
                     status={deliveryOf(entry)}
                     receivedQuantity={entry.receivedQuantity}
-                    lead={<ReceivedLead received={entry.receivedQuantity} ordered={entry.orderedQuantity} />}
+                    unit={entry.unit}
+                    lead={<ReceivedLead received={entry.receivedQuantity} ordered={entry.orderedQuantity} unit={entry.unit} />}
                   />
                   <TableCell>
                     <StatusPill tone={PROCUREMENT_TONE[entry.procurementStatus]} className="h-auto py-0.5 leading-tight whitespace-normal">

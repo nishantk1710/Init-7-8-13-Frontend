@@ -9,6 +9,7 @@ import {
   DELIVERY_STATE_LABELS,
   type DeliveryStatus,
 } from "@/features/initiative-13/utils/delivery-status"
+import { quantityText } from "@/features/initiative-13/utils/quantity-unit"
 import { cn, formatQuantity } from "@/lib/utils"
 
 /** Hover text naming the SAP field, so the cell itself can stay short. */
@@ -37,12 +38,15 @@ export function DeliveredOnCell({
   status,
   receivedQuantity,
   orderedQuantity,
+  unit,
   lead,
 }: {
   status: DeliveryStatus
   receivedQuantity: number | null
   /** Shown as "5 of 10" when known; the lines view does not receive it. */
   orderedQuantity?: number | null
+  /** The material's base unit (MARA-MEINS), drawn after a non-zero quantity. */
+  unit?: string | null
   /** Drawn above the date -- the received quantity, where the table folds it into this cell. */
   lead?: ReactNode
 }) {
@@ -67,7 +71,7 @@ export function DeliveredOnCell({
           )}
           <StatusBadge>
             {DELIVERY_STATE_LABELS[status.state]}
-            {received > 0 ? ` · ${formatQuantity(received)} received` : ""}
+            {received > 0 ? ` · ${quantityText(received, unit)} received` : ""}
           </StatusBadge>
         </div>
       </TableCell>
@@ -97,8 +101,8 @@ export function DeliveredOnCell({
     : `Received ${formatApiDate(status.date)}`
   const received = receivedQuantity ?? 0
   const partialDetail = orderedQuantity
-    ? `${formatQuantity(received)} of ${formatQuantity(orderedQuantity)}`
-    : `${formatQuantity(received)} received`
+    ? `${formatQuantity(received)} of ${quantityText(orderedQuantity, unit)}`
+    : `${quantityText(received, unit)} received`
 
   return (
     <TableCell title={title}>

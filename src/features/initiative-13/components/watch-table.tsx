@@ -21,6 +21,7 @@ import { ColumnHead } from "@/features/initiative-13/components/ui/column-head"
 import { formatApiDate } from "@/lib/api/format"
 import type { AcquiredVsPlanStatus, AgingBand, WatchMetric } from "@/lib/api/i13"
 import { cn, formatCount } from "@/lib/utils"
+import { quantityText } from "@/features/initiative-13/utils/quantity-unit"
 import { MaterialName } from "@/components/shared/material-name"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
@@ -92,7 +93,7 @@ export function grNotIssuedHover(m: WatchMetric): string {
   const when = m.grNotIssuedRelevantGrDate ? ` (received ${formatApiDate(m.grNotIssuedRelevantGrDate)})` : ""
   const quantities =
     received !== null && issued !== null && left !== null
-      ? ` Across this material's PO lines still holding stock: ${formatCount(received)} received, ${formatCount(issued)} issued, ${formatCount(left)} still in store.`
+      ? ` Across this material's PO lines still holding stock: ${quantityText(received, m.unit)} received, ${quantityText(issued, m.unit)} issued, ${quantityText(left, m.unit)} still in store.`
       : ""
   return `Days since the oldest goods receipt still not issued${when}, not the latest one.${quantities} Each PO line is listed on the GR not issued tab.`
 }
@@ -152,7 +153,7 @@ export function WatchTable({ metrics }: { metrics: WatchMetric[] }) {
                 </TableCell>
                 <TableCell className="text-right text-foreground">
                   <span className="font-semibold tabular-nums">{formatCount(m.consumptionCount12m)}</span>{" "}
-                  <span className="text-muted-foreground">({formatCount(m.consumedQty12m ?? 0)} qty)</span>
+                  <span className="text-muted-foreground">({quantityText(m.consumedQty12m ?? 0, m.unit)} qty)</span>
                 </TableCell>
                 <TableCell className="text-right text-foreground">
                   {m.inventoryTurns !== null ? (
@@ -178,10 +179,10 @@ export function WatchTable({ metrics }: { metrics: WatchMetric[] }) {
                   </StatusPill>
                   {m.acquiredVsPlanStatus !== "NO_PLAN" && (
                     <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      planned {formatCount(m.plannedQuantity ?? 0)} ·{" "}
+                      planned {quantityText(m.plannedQuantity ?? 0, m.unit)} ·{" "}
                       {m.acquiredVsPlanStatus === "NO_RESERVATION"
                         ? "no reservation yet"
-                        : `issued ${formatCount(m.issuedQuantity ?? 0)}`}
+                        : `issued ${quantityText(m.issuedQuantity ?? 0, m.unit)}`}
                     </div>
                   )}
                 </TableCell>
