@@ -750,9 +750,43 @@ describe("registerRowsToCsv", () => {
       toRepairChain(apiRow({ stockOnHand: null, reorderPoint: null, criticality: null })),
     ])
     const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
-    expect(cell("Stock on hand")).toBe("")
-    expect(cell("Reorder point")).toBe("")
     expect(cell("Criticality")).toBe("")
+  })
+
+  describe("the shelf as it stood when the line was raised (9-Dec-2026)", () => {
+    const cell = (row: (string | number)[], header: string) =>
+      row[REGISTER_CSV_HEADERS.indexOf(header)]
+
+    it("writes the figures down from the day, not today's", () => {
+      const [row] = registerRowsToCsv([
+        toRepairChain(
+          apiRow({
+            stockOnHand: "99.000",
+            reorderPoint: "99.000",
+            verdictFigures: { stockOnDay: "4.000", reorderPoint: "2.000" },
+          }),
+        ),
+      ])
+      expect(cell(row, "Stock on hand when raised")).toBe("4.000")
+      expect(cell(row, "Reorder point when raised")).toBe("2.000")
+    })
+
+    it("says NA where we were not reading when the line was raised", () => {
+      const [row] = registerRowsToCsv([toRepairChain(apiRow({ stockOnHand: "99.000" }))])
+      expect(cell(row, "Stock on hand when raised")).toBe("NA")
+      expect(cell(row, "Reorder point when raised")).toBe("NA")
+    })
+
+    it("tells a part with no reorder point from a line we never read", () => {
+      // Different answers. "NA" is we were not looking; "Not planned" is we
+      // looked and SAP holds no reorder point for that part -- which is most
+      // of the series.
+      const [row] = registerRowsToCsv([
+        toRepairChain(apiRow({ verdictFigures: { stockOnDay: "4.000", reorderPoint: null } })),
+      ])
+      expect(cell(row, "Stock on hand when raised")).toBe("4.000")
+      expect(cell(row, "Reorder point when raised")).toBe("Not planned")
+    })
   })
 
   it("carries the overdue status and the lead-time verdict", () => {
@@ -813,7 +847,7 @@ describe("registerRowsToCsv", () => {
     expect(at("Repair status")).toBeLessThan(at("Declaration status"))
     // Not "Repair PR": it names the row, so it sits second, beside the
     // material -- not among the reference columns at the end.
-    for (const reference of ["Criticality", "Stock on hand", "Reorder point", "Repair PO"]) {
+    for (const reference of ["Criticality", "Repair PO"]) {
       expect(at(reference)).toBeGreaterThan(at("Declared at"))
     }
   })

@@ -112,8 +112,13 @@ export const REGISTER_CSV_HEADERS = [
   "Declared by",
   "Declared at",
   "Criticality",
-  "Stock on hand",
-  "Reorder point",
+  // The shelf as it stood when the line was raised, read and written down
+  // then (9-Dec-2026). These used to carry TODAY's MARD and MARC -- the same
+  // number on every row of a part, whatever the row's date -- which read like
+  // the row's own history and was not. SAP keeps no history for either, so a
+  // line raised before this environment started reading them says NA.
+  "Stock on hand when raised",
+  "Reorder point when raised",
   // Not "Repair PR" again: that is the second column now, the one naming the
   // row, and two columns of the same name make `indexOf` a coin toss for
   // anyone reading the file by its headers. The PO keeps its place here.
@@ -163,6 +168,23 @@ function personColumns(c: RepairChain): string[] {
   ]
 }
 
+/**
+ * One of the day's figures, or the word that says why it is missing.
+ *
+ * Two different blanks, deliberately kept apart. `NA` means we were not
+ * reading when this line was raised, and never will be for it. `Not planned`
+ * means we have the row and SAP simply holds no reorder point for that part,
+ * which is most of the series -- printing NA for both would read as "we do
+ * not know" when the answer is "there isn't one".
+ */
+function dayFigure(c: RepairChain, field: "stockOnDay" | "reorderPoint"): string {
+  const figures = c.verdictFigures
+  if (!figures) return "NA"
+  const value = figures[field]
+  if (value === undefined) return field === "reorderPoint" ? "Not planned" : "NA"
+  return value
+}
+
 export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] {
   return chains.map((c) => {
     const requested = isPrOnly(c)
@@ -206,8 +228,8 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       c.declaredBy ?? "",
       c.declaredAt ?? "",
       c.criticality ?? "",
-      c.stockOnHand ?? "",
-      c.reorderPoint ?? "",
+      dayFigure(c, "stockOnDay"),
+      dayFigure(c, "reorderPoint"),
       documentLabel(c.repairPO),
       c.raisedAt,
     ]
