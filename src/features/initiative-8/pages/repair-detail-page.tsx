@@ -25,7 +25,11 @@ import { Actor, StatusDot } from "@/features/initiative-8/components/kit/status"
 import { REGISTER_RETURN_KEY } from "@/features/initiative-8/components/repair-register-table"
 import { REGISTER_PATH } from "@/features/initiative-8/data/live-register"
 import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-detail"
-import type { RepairChain } from "@/features/initiative-8/types/repair"
+import type {
+  RepairChain,
+  RepairVerdictFigures,
+  RepairVerdictTable,
+} from "@/features/initiative-8/types/repair"
 import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import {
   NO_RESERVATION_TITLE,
@@ -48,7 +52,7 @@ import {
   isRepairOverdue,
   vendorLabel,
 } from "@/features/initiative-8/utils/status"
-import type { MaterialHistoryRow, RegisterSignal } from "@/features/initiative-8/data/live-repair-detail"
+import type { MaterialHistoryRow } from "@/features/initiative-8/data/live-repair-detail"
 import { cn, formatMoney } from "@/lib/utils"
 
 export type RepairDetailPageProps = {
@@ -61,7 +65,6 @@ export type RepairDetailPageProps = {
     chain: RepairChain
     timeline: TimelineEvent[]
     history?: MaterialHistoryRow[]
-    signals?: RegisterSignal[]
   }
   /** Set when the fetch failed. Rendered as a failure, never as "not found". */
   loadError?: string | null
@@ -432,7 +435,6 @@ export function RepairDetailPage({
       </div>
 
       <WhatWeWouldHaveSaid row={chain} />
-      <WhatTheRegisterNoticed signals={detail.signals ?? []} />
       <MaterialHistory rows={detail.history ?? []} material={chain.material.materialCode} />
     </I08Page>
   )
@@ -462,6 +464,124 @@ export function RepairDetailPage({
  * worth keeping: that card is about the PART at this plant, this one is about
  * THIS decision on the day it was taken. Same shape, different question.
  */
+/**
+ * The documents a finding was reached from (9-Dec-2026).
+ *
+ * The TL's ruling: "14 already ordered, across 2 line(s)" could be believed or
+ * disbelieved and never checked. These are the orders, so a reader can take a
+ * row into SAP and look at it.
+ *
+ * Every cell is formatted by the backend. Nothing here works a figure out --
+ * a screen that recomputed a total would be a second place for it to be
+ * wrong, and the one underneath is summed from the rows above it.
+ */
+function VerdictWorking({ table }: { table: RepairVerdictTable }) {
+  if (table.rows.length === 0) return null
+
+  return (
+    <div className="mt-2.5 border-t border-foreground/10 pt-2.5">
+      {/* Scrolls rather than wraps: six columns of document numbers and dates
+          squeezed into a phone width turn every row into four lines. */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse text-[12.5px]">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              {table.columns.map((column) => (
+                <th key={column} className="pr-3 pb-1 font-medium whitespace-nowrap">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((cells, index) => (
+              <tr key={`${cells[0]}-${index}`} className="border-t border-foreground/10">
+                {cells.map((cell, cellIndex) => (
+                  <td
+                    key={cellIndex}
+                    className={
+                      cellIndex === 0
+                        ? "py-1 pr-3 font-medium whitespace-nowrap text-foreground"
+                        : "py-1 pr-3 text-foreground"
+                    }
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {table.total ? (
+        <p className="mt-1.5 text-[12.5px] font-semibold text-foreground">{table.total}</p>
+      ) : null}
+      {table.note ? (
+        <p className="mt-1 text-[12.5px] text-muted-foreground">{table.note}</p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The shelf and the order book as they stood the day the line was raised.
+ *
+ * These were stored from the first day the verdict existed and shown nowhere,
+ * so the card could say "we disagree" without ever saying what it had looked
+ * at (9-Dec-2026). They are a record, not an opinion: a rule change rewrites
+ * the verdict over them and never touches them.
+ */
+function TheDaysFigures({ figures }: { figures: RepairVerdictFigures }) {
+  const cells: Array<{ label: string; value: string; note?: string }> = [
+    {
+      label: "On the shelf",
+      value: i08Quantity(figures.stockOnDay),
+      note: figures.stockIsFloor
+        ? "The movement history ran out, so this is a floor, not a count"
+        : figures.stockConditionUnknown
+          ? "Damaged units on the shelf and no valuation type in SAP, so how many were usable cannot be known"
+          : undefined,
+    },
+    {
+      label: "Reorder point",
+      value: i08Quantity(figures.reorderPoint),
+      note: figures.reorderPoint ? undefined : "This part is not planned to one",
+    },
+    {
+      label: "Already on order",
+      value: figures.poDatingKnown
+        ? `${i08Quantity(figures.openPoOnDay)}${
+            figures.openPoLines ? ` on ${plural(figures.openPoLines, "line")}` : ""
+          }`
+        : "Unknown",
+      note: figures.poDatingKnown
+        ? figures.openPoAll && figures.openPoAll !== figures.openPoOnDay
+          ? `${i08Quantity(figures.openPoAll)} was open in all; the rest was late or had no promised date`
+          : undefined
+        : "No order line of this part carried a creation date",
+    },
+  ]
+
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-muted/30 px-4 py-3">
+      <p className="text-[12.5px] font-semibold text-foreground">
+        {figures.day ? `What we looked at, as at ${i08Date(figures.day)}` : "What we looked at"}
+      </p>
+      <div className="mt-2 grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
+        {cells.map((cell) => (
+          <div key={cell.label}>
+            <p className="text-[12px] text-muted-foreground">{cell.label}</p>
+            <p className="text-[14px] font-semibold text-foreground">{cell.value}</p>
+            {cell.note ? (
+              <p className="mt-0.5 text-[11.5px] text-muted-foreground">{cell.note}</p>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
   const verdict = row.verdict
   if (!verdict || verdict === "Non-AI" || verdict === "NA") return null
@@ -485,7 +605,26 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
         ) : null}
       </div>
 
-      {findings.length === 0 ? (
+      {row.verdictFigures ? <TheDaysFigures figures={row.verdictFigures} /> : null}
+
+      {verdict === "Awaiting price" ? (
+        /* NOT the green tick. This line has not been judged yet -- its
+           purchase order has not brought a price -- and a clean result is a
+           thing we have not reached, not a thing we found. The figures above
+           are real and are shown; the verdict over them is not. Caught
+           9-Dec-2026, when those figures went on the card and sat directly
+           above a tick saying nothing argued against the line. */
+        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 px-4 py-3">
+          <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <p className="text-[14px] font-semibold text-foreground">{verdict}</p>
+            <p className="mt-0.5 text-[13px] text-foreground">
+              The figures above were taken down on the day. This line is waiting for its purchase
+              order to bring a price before it is judged against what a new one costs.
+            </p>
+          </div>
+        </div>
+      ) : findings.length === 0 ? (
         <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-i08-good-border bg-i08-good-tint px-4 py-3">
           <CircleCheck className="mt-0.5 size-4 shrink-0 text-i08-good-ink" aria-hidden="true" />
           <div>
@@ -536,6 +675,7 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
                       ))}
                     </ul>
                   )}
+                  {finding.table ? <VerdictWorking table={finding.table} /> : null}
                 </div>
               </div>
             </div>
@@ -551,52 +691,6 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
           a new one costs.
         </p>
       ) : null}
-    </Card>
-  )
-}
-
-function WhatTheRegisterNoticed({ signals }: { signals: RegisterSignal[] }) {
-  return (
-    <Card className="mt-4 px-5 pt-4.5 pb-5">
-      <h2 className="text-[15.5px] font-semibold text-foreground">What the register noticed</h2>
-      {signals.length === 0 ? (
-        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-i08-good-border bg-i08-good-tint px-4 py-3">
-          <CircleCheck className="mt-0.5 size-4 shrink-0 text-i08-good-ink" aria-hidden="true" />
-          <div>
-            <p className="text-[14px] font-semibold text-i08-good-ink">Nothing to query on this line</p>
-            <p className="mt-0.5 text-[13px] text-foreground">
-              No earlier request for this part is still waiting, and no repair of it is past its
-              promised date.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-col gap-2.5">
-          {signals.map((signal) => (
-            <div
-              key={signal.code}
-              className="rounded-lg border border-i08-warn-border bg-i08-warn-tint px-4 py-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-i08-warn-ink" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-i08-warn-ink">{signal.headline}</p>
-                  <p className="mt-0.5 text-[13px] text-foreground">{signal.detail}</p>
-                  {signal.evidence.length > 0 && (
-                    <ul className="mt-2.5 border-t border-foreground/10 pt-2.5 text-[12.5px] text-muted-foreground">
-                      {signal.evidence.map((line) => (
-                        <li key={line} className="mt-1 first:mt-0">
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </Card>
   )
 }

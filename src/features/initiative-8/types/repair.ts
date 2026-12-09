@@ -97,6 +97,70 @@ export interface RepairVerdictFinding {
   detail: string
   /** The documents and figures it rests on. */
   evidence: string[]
+  /**
+   * The documents themselves, as a table (9-Dec-2026).
+   *
+   * The TL's ruling: a finding reading "14 already ordered, across 2 line(s)"
+   * could be believed or disbelieved and never checked. This names the orders,
+   * their dates and what each one counted, so a reader can take a row into
+   * SAP and look.
+   *
+   * Already formatted by the backend, cells and all. Nothing here works a
+   * figure out, so there is one place a figure can be wrong. Absent where the
+   * rule had no documents to show, and on every finding judged before the
+   * working existed.
+   */
+  table?: RepairVerdictTable
+}
+
+/** The documents under one finding. `total` is summed from the rows above it,
+ *  never quoted from elsewhere: a reader adds the column up and the line
+ *  underneath has to agree with their arithmetic. */
+export interface RepairVerdictTable {
+  columns: string[]
+  rows: string[][]
+  /** The figure the rule fired on, as the rows add up to it. */
+  total?: string
+  /** What was left out, and why — never silence. */
+  note?: string
+}
+
+/**
+ * The day's figures a verdict rests on (9-Dec-2026).
+ *
+ * Stored from the day the line was first seen and never recomputed, including
+ * when a rule changes and the verdict over them is redone. The verdict is an
+ * opinion; these are a record of what was on the shelf.
+ *
+ * Quantities arrive as SAP stores them, to three decimal places, so they are
+ * formatted before they are shown.
+ */
+export interface RepairVerdictFigures {
+  /** The day judged on. */
+  day?: string
+  /** `RESB_CRDAT` or `EBAN_BADAT` — which document dated it. */
+  dayBasis?: string
+  stockOnDay?: string
+  /** The rewind ran out of movements and stopped at zero: a floor, not a
+   *  measurement, and the page has to say so. */
+  stockIsFloor?: boolean
+  /** Damaged units on the shelf today and no valuation type in MSEG, so how
+   *  many of the rebuilt units were serviceable cannot be known. */
+  stockConditionUnknown?: boolean
+  /** MARC-MINBE, only where it is maintained. Absent means the part is not
+   *  planned to one — not that it is zero. */
+  reorderPoint?: string
+  /** Supply that could be relied on: ordered, undelivered, still inside the
+   *  date the vendor promised. */
+  openPoOnDay?: string
+  openPoLines?: number
+  /** Everything still open, late and undated included. */
+  openPoAll?: string
+  /** False when no PO line of the part could be dated, so open supply is
+   *  unknown rather than nil. */
+  poDatingKnown?: boolean
+  lineValue?: string
+  newPrice?: string
 }
 
 /**
@@ -253,6 +317,11 @@ export interface RepairChain {
   verdictFindings?: RepairVerdictFinding[]
   // (RepairVerdictFinding is declared below, beside the other row-level shapes.)
 
+  /** The shelf, the order book and the prices as they stood the day the line
+   *  was raised (9-Dec-2026). Absent on a line that was never judged — raised
+   *  before the cutover, or not yet captured. */
+  verdictFigures?: RepairVerdictFigures
+
   /** `Captured` where the shelf was read within the hour of the line being
    *  raised; `Rebuilt` where it was worked back from today's figures. The
    *  detail page says which, so an inference is never read as a record. */
@@ -261,13 +330,6 @@ export interface RepairChain {
   /** False on a repair judged without ever getting a price — the page says so
    *  rather than implying the check passed. */
   verdictPriceChecked?: boolean
-
-  /**
-   * The register noticed something about this part at this plant; the detail
-   * page says what. Absent means no — from an older backend, and on the great
-   * majority of rows, which is the normal answer rather than a gap.
-   */
-  flagged?: boolean
 
   /**
    * EBAN.ERNAM — who keyed the requisition in. Often a desk (REP, GINCO) on a

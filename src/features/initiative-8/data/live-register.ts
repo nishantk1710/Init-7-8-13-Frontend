@@ -57,6 +57,8 @@ import type {
   DeclarationCondition,
   RepairChain,
   RepairStatus,
+  RepairVerdictFigures,
+  RepairVerdictFinding,
 } from "@/features/initiative-8/types/repair"
 import {
   DECLARATION_STATUSES,
@@ -133,6 +135,48 @@ function lineKindOf(row: ApiRepairChain): RepairChain["lineKind"] {
 }
 
 /** One API row as the `RepairChain` every Initiative 8 component already takes. */
+/** The findings, with the working under each one carried across. The API
+ *  nulls what it has nothing for; the domain shape leaves it out. */
+function verdictFindingsOf(row: ApiRepairChain): RepairVerdictFinding[] | undefined {
+  if (!row.verdictFindings) return undefined
+  return row.verdictFindings.map((f) => ({
+    code: f.code,
+    headline: f.headline,
+    detail: f.detail,
+    evidence: f.evidence,
+    table: f.table
+      ? {
+          columns: f.table.columns,
+          rows: f.table.rows,
+          total: orUndefined(f.table.total),
+          note: orUndefined(f.table.note),
+        }
+      : undefined,
+  }))
+}
+
+/** The day's figures behind the verdict (9-Dec-2026). */
+function verdictFiguresOf(row: ApiRepairChain): RepairVerdictFigures | undefined {
+  const f = row.verdictFigures
+  if (!f) return undefined
+  return {
+    day: orUndefined(f.day),
+    dayBasis: orUndefined(f.dayBasis),
+    stockOnDay: orUndefined(f.stockOnDay),
+    stockIsFloor: f.stockIsFloor === true,
+    stockConditionUnknown: f.stockConditionUnknown === true,
+    reorderPoint: orUndefined(f.reorderPoint),
+    openPoOnDay: orUndefined(f.openPoOnDay),
+    openPoLines: orUndefined(f.openPoLines),
+    openPoAll: orUndefined(f.openPoAll),
+    // Absent means yes: a backend that does not send it is one where every
+    // line could be dated, which is the ordinary case.
+    poDatingKnown: f.poDatingKnown !== false,
+    lineValue: orUndefined(f.lineValue),
+    newPrice: orUndefined(f.newPrice),
+  }
+}
+
 export function toRepairChain(row: ApiRepairChain): RepairChain {
   return {
     id: row.id,
@@ -181,10 +225,10 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     verdict: row.verdict ?? undefined,
     verdictHeadline: row.verdictHeadline ?? undefined,
     verdictRules: row.verdictRules ?? undefined,
-    verdictFindings: row.verdictFindings ?? undefined,
+    verdictFindings: verdictFindingsOf(row),
+    verdictFigures: verdictFiguresOf(row),
     verdictCaptured: row.verdictCaptured ?? undefined,
     verdictPriceChecked: row.verdictPriceChecked ?? undefined,
-    flagged: row.flagged === true,
     raisedBy: row.raisedBy ?? undefined,
     raisedByName: orUndefined(row.raisedByName),
     reservedBy: row.reservedBy ?? undefined,
@@ -586,6 +630,20 @@ export type RegisterFilters = {
    */
   assistantUse?: string
   /**
+   * The word the Session / Verdict column shows (9-Dec-2026): `We disagree`,
+   * `No concern`, `Not enough to tell`, `Awaiting price` or `NA`. Absent
+   * means every verdict.
+   *
+   * Beside `assistantUse` rather than folded into it: that one asks WHETHER
+   * the assistant was used, this one asks what we made of the decision, and
+   * a reader wanting the questioned lines was having to read all twelve
+   * thousand rows to find them.
+   *
+   * A line the assistant raised shows its session ID rather than a word, so
+   * it matches none of these -- `assistantUse=AI` is the filter for those.
+   */
+  verdict?: string
+  /**
    * `daysOpen` or `-daysOpen`. Absent keeps the default order.
    *
    * The server sorts, not the browser: the register is paged, so sorting the
@@ -603,7 +661,6 @@ export const REGISTER_VIEWS = [
   { value: "undeclared", label: "Not declared" },
   { value: "atVendor", label: "At vendor" },
   { value: "notOrdered", label: "No PO yet" },
-  { value: "needsLook", label: "Needs a look" },
 ] as const
 
 /**
@@ -627,12 +684,6 @@ export function registerViewChoices(
   return REGISTER_VIEWS.flatMap((view) => {
     const count = viewCounts[view.value === "" ? "all" : view.value]
     if (count === undefined) return []
-    // Hidden at zero unless it is the selected view: with the unified
-    // register off there is nothing for the signals to read, and an empty
-    // pill invites a click that can only disappoint.
-    if (screen && view.value === "needsLook" && screen.selected !== view.value && count === 0) {
-      return []
-    }
     if (
       screen &&
       view.value === "notOrdered" &&
@@ -697,6 +748,7 @@ const TEXT_FILTERS = [
   "lineStatus",
   "lineType",
   "assistantUse",
+  "verdict",
   "sort",
 ] as const
 
@@ -754,6 +806,7 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     lineStatus: filters.lineStatus,
     lineType: filters.lineType,
     assistantUse: filters.assistantUse,
+    verdict: filters.verdict,
     sort: filters.sort,
   }
 }

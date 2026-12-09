@@ -90,6 +90,30 @@ export function repairHref(chain: Pick<RepairChain, "id">): string {
 export const REGISTER_RETURN_KEY = "i08.register.lastHref"
 
 /**
+ * What the Verdict filter offers, worst news first (9-Dec-2026).
+ *
+ * The words themselves, because the backend filters on the word it serves --
+ * there is no code behind the Verdict column to send instead, and inventing
+ * one here would need the same list kept in step on both sides anyway. The
+ * backend holds the matching tuple (`VERDICT_FILTER_WORDS`) and matches
+ * case-insensitively, so this list and a hand-typed URL both work.
+ *
+ * "We disagree" leads because it is the only entry anyone opens this filter
+ * to find; the rest are there so a reader can see what was checked and
+ * cleared, not just what was questioned.
+ *
+ * No entry for a line the assistant raised: its column shows a session ID,
+ * not a word. The AI / Non-AI filter beside this one finds those.
+ */
+const VERDICT_CHOICES = [
+  { value: "We disagree", label: "We disagree" },
+  { value: "No concern", label: "No concern" },
+  { value: "Not enough to tell", label: "Not enough to tell" },
+  { value: "Awaiting price", label: "Awaiting price" },
+  { value: "NA", label: "NA (not judged)" },
+] as const
+
+/**
  * The columns that are off by default, behind the "+" at the end of the header.
  *
  * "Repair PR" and "Repair PO" left on 23-Nov-2026. The PR is now a column of
@@ -286,6 +310,7 @@ export function RepairRegisterTable({
       key: "assistantUse",
       label: filters.assistantUse === "AI" ? "AI" : "Non-AI",
     },
+    filters.verdict && { key: "verdict", label: `Verdict: ${filters.verdict}` },
     filters.lineType && {
       key: "lineType",
       label: filters.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
@@ -342,6 +367,7 @@ export function RepairRegisterTable({
       lineStatus: undefined,
       lineType: undefined,
       assistantUse: undefined,
+      verdict: undefined,
       sort: undefined,
       plant: undefined,
       vendor: undefined,
@@ -502,6 +528,23 @@ export function RepairRegisterTable({
             { value: "Non-AI", label: "Non-AI" },
           ]}
           className="sm:w-44"
+        />
+        {/*
+          The verdict itself, beside the AI / Non-AI tag it was split from.
+          "We disagree" is the whole reason it exists: the column arrived on
+          8-Dec-2026 and the only way to reach the questioned lines was to
+          page through twelve thousand rows looking for a red chip.
+
+          The server filters, over every matching row and before the page is
+          cut -- narrowing the 25 rows a page holds would have been a filter
+          that agreed with itself and nothing else.
+        */}
+        <UrlSelect
+          value={filters.verdict ?? ""}
+          onChange={(value) => push({ verdict: value })}
+          allLabel="All verdicts"
+          options={[...VERDICT_CHOICES]}
+          className="sm:w-52"
         />
         <UrlSelect
           value={filters.plant ?? ""}
@@ -682,14 +725,6 @@ export function RepairRegisterTable({
                             ) : undefined
                           }
                         />
-                        {c.flagged && (
-                          <span
-                            className="mt-1 inline-flex max-w-[260px] items-center gap-1 rounded-md border border-i08-warn-border bg-i08-warn-tint px-1.5 py-0.5 text-[11.5px] leading-snug font-semibold text-i08-warn-ink"
-                            title="The register noticed something about this part. Open the line to see what."
-                          >
-                            Needs a look
-                          </span>
-                        )}
                       </Cell>
                       <Cell>
                         <LineTypeTag lineType={c.lineType} />

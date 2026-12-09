@@ -99,6 +99,79 @@ describe("toRepairChain", () => {
     expect(chain.qtyUnderRepair).toBe(1)
   })
 
+  describe("the verdict's working and figures (9-Dec-2026)", () => {
+    it("carries the documents a finding was reached from", () => {
+      const chain = toRepairChain(
+        apiRow({
+          verdictFindings: [
+            {
+              code: "SUPPLY_ON_ORDER",
+              headline: "Enough was already on order that day",
+              detail: "14 already ordered",
+              evidence: ["Open purchase-order quantity rebuilt as at 2026-11-05"],
+              table: {
+                columns: ["Purchase order", "Counted"],
+                rows: [["4500000001/10", "10"]],
+                total: "14 counted across 2 line(s)",
+                note: null,
+              },
+            },
+          ],
+        }),
+      )
+
+      const table = chain.verdictFindings?.[0].table
+      expect(table?.rows).toEqual([["4500000001/10", "10"]])
+      expect(table?.total).toBe("14 counted across 2 line(s)")
+      // null on the wire, absent in the domain -- the page tests for presence.
+      expect(table?.note).toBeUndefined()
+    })
+
+    it("leaves the working out where the rule had no documents to show", () => {
+      const chain = toRepairChain(
+        apiRow({
+          verdictFindings: [
+            { code: "DEARER_THAN_NEW", headline: "h", detail: "d", evidence: [], table: null },
+          ],
+        }),
+      )
+      expect(chain.verdictFindings?.[0].table).toBeUndefined()
+    })
+
+    it("carries the day's figures, which were stored and never shown", () => {
+      const chain = toRepairChain(
+        apiRow({
+          verdictFigures: {
+            day: "2026-11-05",
+            dayBasis: "EBAN_BADAT",
+            stockOnDay: "4.000",
+            stockIsFloor: false,
+            reorderPoint: null,
+            openPoOnDay: "14.000",
+            openPoLines: 2,
+            poDatingKnown: true,
+          },
+        }),
+      )
+
+      expect(chain.verdictFigures?.stockOnDay).toBe("4.000")
+      expect(chain.verdictFigures?.openPoLines).toBe(2)
+      // Absent, not zero: the part is not planned to a reorder point.
+      expect(chain.verdictFigures?.reorderPoint).toBeUndefined()
+    })
+
+    it("reads a missing poDatingKnown as yes, not as unknown", () => {
+      // A backend that does not send it is one where every line could be
+      // dated. Defaulting the other way would print "Unknown" on every row.
+      const chain = toRepairChain(apiRow({ verdictFigures: { stockOnDay: "1.000" } }))
+      expect(chain.verdictFigures?.poDatingKnown).toBe(true)
+    })
+
+    it("carries no figures for a line that was never judged", () => {
+      expect(toRepairChain(apiRow()).verdictFigures).toBeUndefined()
+    })
+  })
+
   it("keeps a missing repair cost as undefined, never as R 0.00", () => {
     // A zero would render as a free repair. No price on the line is "not
     // known", and the detail page says so.

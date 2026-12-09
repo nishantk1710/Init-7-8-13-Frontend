@@ -161,21 +161,46 @@ export type ApiRepairChain = {
   verdictHeadline?: string | null
   /** The rules that fired, for filtering without opening the findings. */
   verdictRules?: string[] | null
-  /** Headline, detail and evidence per finding — the line's own page. */
+  /** Headline, detail, evidence and the working per finding — the line's own
+   *  page. `table` carries the documents the finding was reached from
+   *  (9-Dec-2026), already formatted; null where the rule had none to show and
+   *  on every finding written before that date. */
   verdictFindings?: Array<{
     code: string
     headline: string
     detail: string
     evidence: string[]
+    table?: {
+      columns: string[]
+      rows: string[][]
+      total?: string | null
+      note?: string | null
+    } | null
   }> | null
+  /** The day's figures the verdict rests on (9-Dec-2026): the shelf, the order
+   *  book and the prices as they stood when the line was raised. Written once
+   *  and never recomputed — the verdict is an opinion, these are a record.
+   *  Quantities arrive as SAP stores them, to three decimal places. */
+  verdictFigures?: {
+    day?: string | null
+    dayBasis?: string | null
+    stockOnDay?: string | null
+    stockIsFloor?: boolean | null
+    stockConditionUnknown?: boolean | null
+    reorderPoint?: string | null
+    openPoOnDay?: string | null
+    openPoLines?: number | null
+    openPoAll?: string | null
+    poDatingKnown?: boolean | null
+    lineValue?: string | null
+    newPrice?: string | null
+  } | null
   /** `Captured` where the shelf was read within the hour of the line being
    *  raised, `Rebuilt` where it was worked back from today's figures. Shown so
    *  an inference is never read as a record. */
   verdictCaptured?: string | null
   /** False on a repair judged without ever getting a price. */
   verdictPriceChecked?: boolean | null
-  /** Whether the register noticed something about this part (1-Dec-2026). */
-  flagged?: boolean | null
   /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */
   raisedBy?: string | null
   /** That user's name from SAP's user master (UserDetailsSet); null where
@@ -407,9 +432,6 @@ export type ApiRegisterViewCounts = {
   /** PR rows (PR raised, no PO yet) among the filtered lines; 0 while
    *  the backend does not serve them. Absent on an older backend. */
   notOrdered?: number
-  /** Rows whose part the register noticed something about (1-Dec-2026).
-   *  Absent on an older backend; 0 while the unified register is off. */
-  needsLook?: number
 }
 
 export type ApiUniverseItem = {
@@ -482,14 +504,6 @@ export type ApiLifecycleStage = {
   daysSince: number | null
 }
 
-/** One thing the register noticed about a part (1-Dec-2026). */
-export type ApiRegisterSignal = {
-  code: string
-  headline: string
-  detail: string
-  evidence?: string[]
-}
-
 /** One earlier repair or purchase of the same material (1-Dec-2026). */
 export type ApiMaterialHistoryItem = {
   raisedAt: string | null
@@ -508,8 +522,6 @@ export type ApiRepairDetail = {
   timeline: ApiLifecycleStage[]
   /** Newest first. Absent from a backend older than the panel. */
   materialHistory?: ApiMaterialHistoryItem[]
-  /** Empty is the normal answer: nothing is wrong, not nothing was checked. */
-  signals?: ApiRegisterSignal[]
 }
 
 export type ApiUniverseDetail = {
@@ -749,6 +761,15 @@ export type RegisterQuery = {
    * (9-Dec-2026). Omitted means both. `AI` matches nothing today.
    */
   assistantUse?: string
+  /**
+   * The word the Session / Verdict column shows (9-Dec-2026): `We disagree`,
+   * `No concern`, `Not enough to tell`, `Awaiting price` or `NA`. Matched
+   * case-insensitively; omitted means every verdict.
+   *
+   * A line the assistant raised shows its session ID rather than a word and
+   * matches none of these -- `assistantUse=AI` is the filter for those.
+   */
+  verdict?: string
   /** `daysOpen` or `-daysOpen` (the minus is descending). Omitted keeps the
    *  default order: PO rows, then PRs. */
   sort?: string
