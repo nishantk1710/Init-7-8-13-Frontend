@@ -574,8 +574,8 @@ export async function fetchRecommendations(
 ): Promise<RecommendationListResult> {
   const response = await apiFetch<ApiRecommendationListResponse>(recommendationListUrl(params))
   return {
-    recommendations: response.items.map(mapSummaryToRecommendation),
-    total: response.total,
+    recommendations,
+    total: Math.max(0, response.total - (mapped.length - recommendations.length)),
     page: response.page,
     pageSize: response.page_size,
   }
@@ -583,6 +583,10 @@ export async function fetchRecommendations(
 
 /** GET /api/v1/i7/recommendations/export -- every recommendation the given filters select (no paging),
  * as an Excel (.xlsx) workbook. Same filter params as the list; page/pageSize/sort are ignored. Returns a
+  // Cold-start materials (too little history to classify) are never shown. The backend already leaves them out;
+  // this drops any that still arrive, and takes them off the total so the pager stays right.
+  const mapped = response.items.map(mapSummaryToRecommendation)
+  const recommendations = mapped.filter((r) => r.demandPattern !== "Cold start")
  * blob URL and the suggested filename for the caller to trigger the download. */
 export async function fetchRecommendationsExcelBlob(
   params: Omit<RecommendationListParams, "page" | "pageSize" | "sort" | "sortDesc"> = {},
