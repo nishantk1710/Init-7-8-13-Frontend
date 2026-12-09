@@ -13,6 +13,8 @@ import {
 import { ColumnHead } from "@/features/initiative-13/components/ui/column-head"
 import type { MonthlyConsumption, UsagePattern } from "@/lib/api/i13"
 import { formatCount, formatQuantity } from "@/lib/utils"
+import { unitFor } from "@/features/initiative-13/utils/quantity-unit"
+import { Qty } from "@/features/initiative-13/components/ui/qty"
 import { MaterialName } from "@/components/shared/material-name"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
@@ -88,7 +90,7 @@ export function UsagePatternTable({ rows }: { rows: UsagePattern[] }) {
               ) : (
                 <span className="whitespace-nowrap">
                   <span className="tabular-nums">{formatQuantity(row.stockOnHand)}</span>
-                  {row.unit && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
+                  {unitFor(row.stockOnHand, row.unit) && <span className="ml-1 text-xs font-normal text-muted-foreground">{row.unit}</span>}
                 </span>
               )}
             </TableCell>
@@ -102,7 +104,7 @@ export function UsagePatternTable({ rows }: { rows: UsagePattern[] }) {
             <TableCell>
               <MonthBars months={row.months} />
             </TableCell>
-            <TableCell className="text-right text-foreground"><span className="whitespace-nowrap tabular-nums">{formatQuantity(row.issuedQuantityTotal)}</span></TableCell>
+            <TableCell className="text-right text-foreground"><Qty value={row.issuedQuantityTotal} unit={row.unit} /></TableCell>
             <TableCell className="text-right text-foreground">
               {row.activeMonths} / {row.months.length}
             </TableCell>

@@ -148,6 +148,8 @@ export type PlanVsIssuedRow = {
   plant: string
   /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
   mrpType?: string | null
+  /** MARA-MEINS, the material's base unit: what the row's quantities are counted in. */
+  unit?: string | null
   /** `number/item`. A plan's may be empty: no reservation stands for it yet. */
   reservations: string[]
   sessionId: string | null
@@ -211,6 +213,8 @@ export interface UtilisationLedgerEntry {
   plant: string
   /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
   mrpType?: string | null
+  /** MARA-MEINS, the material's base unit: what the row's quantities are counted in. */
+  unit?: string | null
 
   reservationNumber: string | null
   reservationItem: string | null
@@ -483,6 +487,8 @@ export interface ConsumptionPlan {
   plant: string
   /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
   mrpType?: string | null
+  /** MARA-MEINS, the material's base unit: what the row's quantities are counted in. */
+  unit?: string | null
   purpose: string
   plannedQuantity: string
   windowStart: string | null
@@ -691,6 +697,8 @@ export interface GrniEntry {
   plant: string
   /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
   mrpType?: string | null
+  /** MARA-MEINS, the material's base unit: what the row's quantities are counted in. */
+  unit?: string | null
   materialScope: MaterialScope
   prNumber: string | null
   prItem: string | null
@@ -782,6 +790,8 @@ export interface ReservationLedgerRow {
   plant: string
   /** The MRP type SAP holds on MARC for the material and plant (the backend sends it as-is). */
   mrpType?: string | null
+  /** MARA-MEINS, the material's base unit: what the row's quantities are counted in. */
+  unit?: string | null
   reservationQuantity: number | null
   requirementDate: string | null
   prNumber: string | null

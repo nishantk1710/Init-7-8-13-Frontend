@@ -28,7 +28,8 @@ import {
 } from "@/features/initiative-13/utils/status-labels"
 import { SegmentedTabs } from "@/features/initiative-13/components/ui/segmented-tabs"
 import { ToolbarRow } from "@/features/initiative-13/components/ui/oar-scope"
-import { downloadExcel, formatCount, formatQuantity } from "@/lib/utils"
+import { downloadExcel, formatCount } from "@/lib/utils"
+import { Qty } from "@/features/initiative-13/components/ui/qty"
 import { MaterialName } from "@/components/shared/material-name"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
@@ -211,8 +212,8 @@ function PlanVsIssuedSection({
                     <ReservationLinks reservations={r.reservations} />
                   </TableCell>
                   {/* The backend's quantity strings, without the trailing ".000"; real fractions kept. */}
-                  <TableCell className="text-right text-foreground"><span className="whitespace-nowrap tabular-nums">{formatQuantity(r.plannedQuantity)}</span></TableCell>
-                  <TableCell className="text-right text-foreground"><span className="whitespace-nowrap tabular-nums">{formatQuantity(r.issuedQuantity)}</span></TableCell>
+                  <TableCell className="text-right text-foreground"><Qty value={r.plannedQuantity} unit={r.unit} /></TableCell>
+                  <TableCell className="text-right text-foreground"><Qty value={r.issuedQuantity} unit={r.unit} /></TableCell>
                   <TableCell>
                     <div
                       className="flex flex-wrap items-center gap-1"
