@@ -30,7 +30,7 @@ import type {
   RepairVerdictFigures,
   RepairVerdictTable,
 } from "@/features/initiative-8/types/repair"
-import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import { conditionLabel, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import {
   NO_RESERVATION_TITLE,
   NO_USER_TEXT,
@@ -428,7 +428,10 @@ export function RepairDetailPage({
                   plural(chain.newUnitLeadTimeDays, "day")
                 )}
               </Fact>
-              <Fact label="Criticality">{chain.criticality ? humanize(chain.criticality) : <Faint>Not rated</Faint>}</Fact>
+              {/* No Criticality here since 10-Dec-2026, ruled off the screen.
+                  It left the register's filters on 7-Dec and this was the last
+                  place it still showed. The field is still served and still in
+                  the export -- only the fact is gone. */}
             </dl>
           </Card>
         </div>
