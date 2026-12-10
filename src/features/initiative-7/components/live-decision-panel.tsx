@@ -19,6 +19,7 @@
 
 "use client"
 
+import { formatApiDateTime } from "@/lib/api/format"
 import { useId, useState } from "react"
 import { CircleCheck, CircleX, Pause, Play, RotateCcw, Send, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
@@ -507,7 +508,7 @@ export function LiveDecisionHistory({ recommendationId, reloadKey }: { recommend
               {actorLabel(entry)} ({entry.actor_role}) —{entry.action.replace(/_/g, " ").toLowerCase()}
             </span>
             <span className="text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
-              {new Date(entry.timestamp).toLocaleString()}
+              {formatApiDateTime(entry.timestamp)}
             </span>
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">

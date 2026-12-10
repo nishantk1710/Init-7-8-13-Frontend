@@ -148,7 +148,12 @@ function RequestRow({ request: r }: { request: ApiRequestSummary }) {
         {r.skippedCount > 0 && <Chip tone="warn">{r.skippedCount} no session</Chip>}
       </span>
       <time dateTime={r.issuedAt} className="text-sm text-muted-foreground tabular-nums max-md:hidden">
-        {new Date(r.issuedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+        {new Date(r.issuedAt).toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+          timeZone: "Africa/Johannesburg",
+        })}
       </time>
       <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
     </Link>
