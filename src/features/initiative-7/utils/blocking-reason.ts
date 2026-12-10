@@ -18,6 +18,8 @@ const PLAIN_REASONS: Record<string, string> = {
   // The history gate: only a material with sufficient usage history is given OAR stock values.
   INSUFFICIENT_HISTORY:
     "This material does not have sufficient consumption history. OAR stock recommendations are not generated.",
+  INCOMPLETE_HISTORY_WINDOW:
+    "A month in this material's recent history is missing or incomplete in the SAP data, so its history cannot be assessed. OAR stock recommendations are not generated until the data is corrected.",
   HISTORY_STATUS_UNKNOWN:
     "The consumption history of this material is not known. OAR stock recommendations are not generated.",
   SERVICE_LEVEL_UNSET:

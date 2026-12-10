@@ -41,10 +41,8 @@ export type DemandPattern =
   | "Erratic"
   | "Lumpy"
   | "Intermittent"
-  /** Too little history to classify (the backend's UNCLASSIFIED: under the
-   * history gate, so OAR similarity handles the material instead). */
-  | "Cold start"
-  /** The backend sent no demand class at all, or one this app does not know. */
+  /** The backend's UNCLASSIFIED: the demand pattern could not be classified (too little demand in the last 24 months),
+   * or no demand class was sent at all, or one this app does not know. Not the history status COLD_START. */
   | "Unclassified"
 
 /** How a recommendation was worked out: OAR (sized from similar materials),
@@ -57,7 +55,7 @@ export const DEMAND_PATTERNS: DemandPattern[] = [
   "Erratic",
   "Lumpy",
   "Intermittent",
-  "Cold start",
+  "Unclassified",
 ]
 
 export const DEMAND_PATTERN_NOTE: Record<DemandPattern, string> = {
@@ -65,8 +63,7 @@ export const DEMAND_PATTERN_NOTE: Record<DemandPattern, string> = {
   Erratic: "frequent withdrawals with high variability in quantity",
   Lumpy: "infrequent withdrawals with high variability in quantity — the hardest pattern to forecast",
   Intermittent: "sporadic, low-volume withdrawals separated by long gaps",
-  "Cold start": "too little consumption history to classify — sized from similar materials (OAR)",
-  Unclassified: "no demand class available",
+  Unclassified: "demand pattern could not be classified — too little demand in the last 24 months",
 }
 
 export type RecommendationStatus =

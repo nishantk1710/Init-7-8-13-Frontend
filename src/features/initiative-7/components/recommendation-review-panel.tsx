@@ -28,7 +28,6 @@ export const DEMAND_CODE: Record<DemandPattern, string> = {
   Intermittent: "Y",
   Erratic: "Z",
   Lumpy: "Z",
-  "Cold start": "—",
   Unclassified: "—",
 }
 

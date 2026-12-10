@@ -162,9 +162,10 @@ const DEMAND_MAP: Record<string, DemandPattern> = {
   ERRATIC: "Erratic",
   LUMPY: "Lumpy",
   INTERMITTENT: "Intermittent",
-  // Under the backend's history gate: nothing to classify, so OAR similarity
-  // sizes it. Not "Intermittent" -- that is a claim about demand it never made.
-  UNCLASSIFIED: "Cold start",
+  // The backend could not classify the demand pattern (too little demand in the last 24 months). Not "Intermittent" --
+  // that is a claim about demand it never made -- and not "cold start": that is the history status (COLD_START), a
+  // separate fact about the material that this label does not state.
+  UNCLASSIFIED: "Unclassified",
 }
 
 /** The backend's OAR / DECLINING / NORMAL as the display words. An absent value

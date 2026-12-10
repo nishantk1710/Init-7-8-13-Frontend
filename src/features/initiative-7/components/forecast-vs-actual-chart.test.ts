@@ -47,7 +47,7 @@ function render(recommendations: Recommendation[]) {
 
 describe("hasNoForecast", () => {
   it("is true for one cold-start material", () => {
-    expect(hasNoForecast([rec({ demandPattern: "Cold start" })])).toBe(true)
+    expect(hasNoForecast([rec({ demandPattern: "Unclassified" })])).toBe(true)
   })
 
   it("is true for one OAR material even when its demand pattern is something else", () => {
@@ -59,7 +59,7 @@ describe("hasNoForecast", () => {
   })
 
   it("is false when several materials are in view (the flat line is a portfolio figure)", () => {
-    expect(hasNoForecast([rec({ demandPattern: "Cold start" }), rec({ id: "REC-2" })])).toBe(false)
+    expect(hasNoForecast([rec({ demandPattern: "Unclassified" }), rec({ id: "REC-2" })])).toBe(false)
   })
 })
 
@@ -171,7 +171,7 @@ describe("aggregateConsumption", () => {
 })
 
 describe("the chart for a material with no forecast", () => {
-  const markup = render([rec({ demandPattern: "Cold start", oarColdStart: OAR_GUIDANCE })])
+  const markup = render([rec({ demandPattern: "Unclassified", oarColdStart: OAR_GUIDANCE })])
 
   it("says there is no forecast and why", () => {
     expect(markup).toContain("There is no forecast for this material")
