@@ -373,7 +373,7 @@ export function RepairDetailPage({
               {/* AFNAM is the department code on a repair PR and a desk tag
                   (REP, GINCO, OAR) on a new-buy one, so the label changes with
                   the row rather than calling a desk a department. */}
-              <Fact label={isPurchase ? "Raised for" : "Department"} wide>
+              <Fact label={isPurchase ? "Raised for" : "Department"} wrap>
                 {chain.requester ? (
                   <span title={requesterText(chain)}>
                     <span className="font-mono text-[13.5px]">{chain.requester}</span>
@@ -384,7 +384,10 @@ export function RepairDetailPage({
                 )}
               </Fact>
               <Fact label={requested ? "PR raised on" : "Open since"}>{chain.poIssuedAt ?? chain.raisedAt}</Fact>
-              <Fact label="Under repair">{i08Quantity(chain.qtyUnderRepair)}</Fact>
+              {/* Usable and damaged have to land on ONE row -- they are read
+                  against each other. "Under repair" sat between them and the
+                  pair fell across two rows, so it moved below them
+                  (10-Dec-2026). */}
               {stockSplit ? (
                 // Usable and damaged, as the assistant shows them, when the
                 // backend knows the split; the total alone when it does not.
@@ -401,6 +404,7 @@ export function RepairDetailPage({
                   {chain.stockOnHand !== undefined ? i08Quantity(chain.stockOnHand) : <Faint>Not recorded</Faint>}
                 </Fact>
               )}
+              <Fact label="Under repair">{i08Quantity(chain.qtyUnderRepair)}</Fact>
               <Fact label="Reorder point">
                 {chain.reorderPoint !== undefined ? i08Quantity(chain.reorderPoint) : <Faint>Not recorded</Faint>}
               </Fact>
@@ -868,12 +872,20 @@ function PersonFact({
   )
 }
 
-/** One fact. `wide` spans the card and wraps, for a value too long to cut. */
-function Fact({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
+/**
+ * One fact. `wrap` lets a long value run onto a second line instead of being
+ * cut.
+ *
+ * It used to span both columns to do that, which left a hole beside it in the
+ * grid -- very visible on a short value like "GINCO", where half a row sat
+ * empty for no reason (10-Dec-2026). Wrapping inside its own column says the
+ * same thing and keeps every row full.
+ */
+function Fact({ label, wrap = false, children }: { label: string; wrap?: boolean; children: ReactNode }) {
   return (
-    <div className={cn("min-w-0", wide && "col-span-2")}>
+    <div className="min-w-0">
       <dt className="text-[12.5px] text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-0.5 text-[14.5px] font-medium text-foreground", wide ? "break-words" : "truncate")}>
+      <dd className={cn("mt-0.5 text-[14.5px] font-medium text-foreground", wrap ? "break-words" : "truncate")}>
         {children}
       </dd>
     </div>
