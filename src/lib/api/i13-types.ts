@@ -372,6 +372,9 @@ export interface ReclassificationCandidate {
  * append-only audit trail and a `sessionId`. FR-9 and FRS §9 acceptance
  * criterion 6 describe this one.
  */
+export const OWNER_SOURCES = ["SAP_CREATOR", "ASSISTANT", "GOODS_RECIPIENT", "NONE"] as const
+export type OwnerSource = (typeof OWNER_SOURCES)[number]
+
 export interface ActException {
   exceptionId: string
   exceptionType: ActExceptionType
@@ -390,6 +393,16 @@ export interface ActException {
   ledgerEntryId: string | null
 
   ownerRequesterId: string | null
+  /**
+   * Where the owner came from (11 Dec 2026): `SAP_CREATOR` (the reservation's creator, RKPF-USNAM),
+   * `ASSISTANT`, `GOODS_RECIPIENT` (RESB-WEMPF), or `NONE` -- nobody, so it went straight to the HOD.
+   * Null on an exception from before then.
+   */
+  ownerSource?: OwnerSource | null
+  /** The owner's name as SAP gives it, for a SAP user ID. */
+  ownerName?: string | null
+  /** Whether a notification to the owner reaches anybody. Null with no owner. */
+  ownerReachable?: boolean | null
 
   detectedAt: string
   requesterDueAt: string | null

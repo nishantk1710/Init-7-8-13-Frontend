@@ -99,11 +99,11 @@ export const EXCEPTION_STATUS_LABEL: Record<ActExceptionStatus, string> = {
 
 /** One-line explanation of each status, for tooltips. */
 export const EXCEPTION_STATUS_HINT: Record<ActExceptionStatus, string> = {
-  OPEN: "No requester could be identified, so nobody is assigned and it cannot escalate",
+  OPEN: "No owner could be identified and the plant has no HOD to send it to, so nobody is assigned yet",
   AWAITING_REQUESTER:
-    "A requester was identified (the assistant user, or else the SAP goods recipient) and we are waiting for their reason",
+    "An owner was identified (whoever created the reservation in SAP, else the assistant's requester, else the SAP goods recipient) and we are waiting for their reason",
   ESCALATED:
-    "No reason given within 5 days, so it moved to the plant's HOD; routing stays pending until an HOD is set up for the plant",
+    "With the plant's HOD: no reason was given within 5 days, or nobody in SAP could be asked; routing stays pending until an HOD is set up for the plant",
   CONFIRMED: "The requester gave a reason",
   RESOLVED: "Closed: the condition that raised it no longer holds",
 }

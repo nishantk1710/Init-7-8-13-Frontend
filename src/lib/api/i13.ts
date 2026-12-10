@@ -46,6 +46,7 @@ import {
   PLAN_VS_ISSUED_STATUSES,
   PROCUREMENT_STATUSES,
   ROUTING_STATUSES,
+  OWNER_SOURCES,
   type ActException,
   type ActExceptionDetail,
   type ActExceptionEvent,
@@ -231,6 +232,9 @@ function toActException(raw: RawRecord): ActException {
     ledgerEntryId: str(raw.ledger_entry_id),
 
     ownerRequesterId: str(raw.owner_requester_id),
+    ownerSource: raw.owner_source ? oneOf(raw.owner_source as string, OWNER_SOURCES, "NONE") : null,
+    ownerName: str(raw.owner_name),
+    ownerReachable: typeof raw.owner_reachable === "boolean" ? raw.owner_reachable : null,
 
     detectedAt: String(raw.detected_at ?? ""),
     requesterDueAt: str(raw.requester_due_at),
