@@ -130,8 +130,8 @@ describe("cold-start (OAR) recommendations show what the backend did not send as
     })
 
   it("does not call an unclassified material Intermittent", () => {
-    expect(mapDetailToRecommendation(oarDetail()).demandPattern).toBe("Cold start")
-    expect(mapSummaryToRecommendation(summaryFixture({ demand_class: "UNCLASSIFIED" })).demandPattern).toBe("Cold start")
+    expect(mapDetailToRecommendation(oarDetail()).demandPattern).toBe("Unclassified")
+    expect(mapSummaryToRecommendation(summaryFixture({ demand_class: "UNCLASSIFIED" })).demandPattern).toBe("Unclassified")
   })
 
   it("keeps a missing or unknown demand class distinct from a real one", () => {

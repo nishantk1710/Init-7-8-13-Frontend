@@ -42,3 +42,11 @@ describe("blockingReasonText: the history gate", () => {
     expect(blockingReasonText("HISTORY_STATUS_UNKNOWN")).toMatch(/not known/)
   })
 })
+
+describe("blockingReasonText: an incomplete history window", () => {
+  it("says the SAP data is missing a month, not that the material lacks history", () => {
+    const text = blockingReasonText("INCOMPLETE_HISTORY_WINDOW")
+    expect(text).toMatch(/missing or incomplete/)
+    expect(text).not.toMatch(/no consumption history/)
+  })
+})

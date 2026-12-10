@@ -26,7 +26,7 @@ export const DEMAND_CLASS_FOR_PATTERN: Partial<Record<DemandPattern, string>> = 
   Erratic: "ERRATIC",
   Lumpy: "LUMPY",
   Intermittent: "INTERMITTENT",
-  "Cold start": "UNCLASSIFIED",
+  Unclassified: "UNCLASSIFIED",
 }
 
 /** The Recommendations page starts on OAR and has no "All": it lists OAR materials or stock items, and

@@ -33,12 +33,8 @@ export const DEMAND_PATTERN_INFO: Record<DemandPattern, PatternInfo> = {
     example: [0, 0, 30, 0, 0, 25],
     tone: "danger",
   },
-  "Cold start": {
-    definition: "Not enough usage history is available, so estimates are based on similar materials.",
-    tone: "neutral",
-  },
   Unclassified: {
-    definition: "No demand pattern is available for this material.",
+    definition: "There is not enough recent demand (the last 24 months) to work out a demand pattern for this material.",
     tone: "neutral",
   },
 }

@@ -58,7 +58,7 @@ function ForecastTooltip({ active, payload, label }: TooltipContentProps) {
 export function hasNoForecast(recommendations: Recommendation[]): boolean {
   if (recommendations.length !== 1) return false
   const [only] = recommendations
-  return only.oarColdStart != null || only.demandPattern === "Cold start"
+  return only.oarColdStart != null || only.demandPattern === "Unclassified"
 }
 
 export interface ChartPoint {
