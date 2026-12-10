@@ -57,6 +57,20 @@ function LinkageBreakdown({ counts, total }: { counts: Record<string, number>; t
 const PATH = "/oar-utilization/ledger"
 
 /**
+ * The served data was built before created dates were stored (the backend
+ * says so on a filtered request), so a created-date range matches nothing
+ * however wide it is. Said, rather than shown as an empty table.
+ */
+function CreatedDatesPending() {
+  return (
+    <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
+      Created dates arrive with the next data refresh. Until then the created-date filter finds nothing — clear it to
+      see every line.
+    </p>
+  )
+}
+
+/**
  * The Utilization Ledger (FR-5).
  *
  * An async server component, and async only so it can fetch — the same split
@@ -106,6 +120,9 @@ function ViewToggle({ searchParams, active }: { searchParams: I13SearchParams; a
   const base = new URLSearchParams()
   if (searchParams.plant) base.set("plant", searchParams.plant)
   if (searchParams.material) base.set("material", searchParams.material)
+  // The created range means the same on both tabs: when the item was created in SAP.
+  if (searchParams.createdFrom) base.set("createdFrom", searchParams.createdFrom)
+  if (searchParams.createdTo) base.set("createdTo", searchParams.createdTo)
   const reservations = base.toString()
   const lines = new URLSearchParams(base)
   lines.set("view", "lines")
@@ -157,6 +174,8 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           reservationStatus: searchParams.reservationStatus,
           issued: searchParams.issued,
           origin: searchParams.origin,
+          createdFrom: searchParams.createdFrom,
+          createdTo: searchParams.createdTo,
         },
         { page, pageSize: DEFAULT_PAGE_SIZE }
       ),
@@ -177,7 +196,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           meta={<DataUpdatedNote />}
           subtitle={
             sessionLabel ??
-            "Every OAR reservation item, newest reservation number first, with the assistant session its item text (SGTXT) names — the link from a reservation back to the advice given for it."
+            "Every OAR reservation item, newest created first, with the assistant session its item text (SGTXT) names — the link from a reservation back to the advice given for it."
           }
           actions={
             <SheetExport
@@ -191,6 +210,8 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
                 reservationStatus: searchParams.reservationStatus,
                 issued: searchParams.issued,
                 origin: searchParams.origin,
+                createdFrom: searchParams.createdFrom,
+                createdTo: searchParams.createdTo,
               }}
             />
           }
@@ -218,10 +239,12 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           <ViewToggle searchParams={searchParams} active="reservations" />
           <I13UrlFilters
             className="flex-1"
-            fields={["plant", "material", "reservation", "origin", "reservationStatus", "issued"]}
+            fields={["plant", "material", "reservation", "origin", "reservationStatus", "issued", "created"]}
             plants={live?.plantOptions}
           />
         </ToolbarRow>
+
+        {live?.createdDatesMissing && <CreatedDatesPending />}
 
         {live === null ? (
           <LoadFailure what="reservation ledger" message={loadError} />
@@ -265,6 +288,8 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
         deliveryStatus: searchParams.deliveryStatus,
         document: searchParams.document,
         reservationCreated: searchParams.reservationCreated,
+        createdFrom: searchParams.createdFrom,
+        createdTo: searchParams.createdTo,
       },
       { page, pageSize: DEFAULT_PAGE_SIZE }
     )
@@ -296,6 +321,8 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
                 deliveryStatus: searchParams.deliveryStatus,
                 document: searchParams.document,
                 reservationCreated: searchParams.reservationCreated,
+                createdFrom: searchParams.createdFrom,
+                createdTo: searchParams.createdTo,
               }}
             />
           }
@@ -329,15 +356,17 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
           <ViewToggle searchParams={searchParams} active="lines" />
           <I13UrlFilters
             className="flex-1"
-            fields={["plant", "material", "document", "deliveryStatus", "reservationCreated"]}
+            fields={["plant", "material", "document", "deliveryStatus", "reservationCreated", "created"]}
             plants={live?.plantOptions}
           />
         </ToolbarRow>
 
+        {live?.createdDatesMissing && <CreatedDatesPending />}
+
         <p className="text-sm text-muted-foreground">
           Stock bought for this material, as SAP recorded it: PR, PO and goods receipt. SAP records goods issues
           against reservations, not PO lines, so what was issued is on the Reservations tab. A line raised by a
-          reservation links to it.
+          reservation links to it. A line&apos;s created date is its PR&apos;s, or its PO&apos;s when no PR was raised.
         </p>
 
         {live === null ? (

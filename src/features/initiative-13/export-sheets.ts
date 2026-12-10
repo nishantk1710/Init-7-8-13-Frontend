@@ -14,7 +14,9 @@ import type {
   ActExceptionFilters,
   LedgerFilters,
   ProcurementLedgerFilters,
+  ReservationLedgerFilters,
 } from "@/features/initiative-13/data/live-loaders"
+import { createdRangeQuery } from "@/features/initiative-13/utils/created-range"
 import { PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
 import { requiredByText } from "@/features/initiative-13/utils/required-by"
 import { aiQuery, lifecycleView, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
@@ -139,9 +141,7 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
 }
 
 /** Ledger, Reservations tab: the first `EXPORT_ROW_LIMIT` reservation items, newest first. */
-export async function exportReservationLedgerSheet(
-  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string; origin?: string } = {}
-): Promise<Sheet> {
+export async function exportReservationLedgerSheet(filters: ReservationLedgerFilters = {}): Promise<Sheet> {
   const number = filters.reservation?.trim()
   const { rows, total } = await fetchUpTo(
     (limit, offset) =>
@@ -151,6 +151,7 @@ export async function exportReservationLedgerSheet(
         reservationNumber: number ? (/^\d+$/.test(number) ? number.replace(/^0+(?=\d)/, "") : number) : undefined,
         lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
         ai: aiQuery(filters.origin),
+        ...createdRangeQuery(filters.createdFrom, filters.createdTo),
         limit,
         offset,
       }),
@@ -219,6 +220,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
         document: filters.document || undefined,
         hasReservation:
           filters.reservationCreated === "yes" ? true : filters.reservationCreated === "no" ? false : undefined,
+        ...createdRangeQuery(filters.createdFrom, filters.createdTo),
         limit,
         offset,
       }),
