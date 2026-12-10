@@ -14,6 +14,7 @@ import { ExportButton } from "@/features/initiative-13/components/export-button"
 import { DataTable } from "@/features/initiative-13/components/ui/data-table"
 import type { WatchFilters } from "@/features/initiative-13/data/live-loaders"
 import { exportNonMoverRows } from "@/features/initiative-13/export-actions"
+import { datedFilename } from "@/features/initiative-13/export-fetch"
 import { NEVER_ISSUED, nonMoverRowsToCsv } from "@/features/initiative-13/utils/dashboard-transforms"
 import { formatApiDate } from "@/lib/api/format"
 import type { WatchMetric } from "@/lib/api/i13"
@@ -77,11 +78,14 @@ export function NonMoverTable({
   filters: WatchFilters
 }) {
   async function exportExcel() {
-    downloadExcel(
-      "i13-non-movers.xlsx",
+    const { rows: all, total: matched } = await exportNonMoverRows(filters)
+    const built = await downloadExcel(
+      datedFilename("i13-non-movers.xlsx"),
       ["Material", "Plant", "MRP type", "Last issued", "Stock on hand", "Unit"],
-      nonMoverRowsToCsv(await exportNonMoverRows(filters))
+      nonMoverRowsToCsv(all)
     )
+    if (!built) throw new Error("The workbook could not be built")
+    return { exported: all.length, total: matched }
   }
 
   if (rows.length === 0 && !total) {
@@ -100,7 +104,7 @@ export function NonMoverTable({
           <span className="font-semibold text-foreground">{formatCount(total ?? rows.length)}</span> non-moving position
           {(total ?? rows.length) === 1 ? "" : "s"}
         </p>
-        <ExportButton label="Export Excel" onExport={exportExcel} />
+        <ExportButton total={total} onExport={exportExcel} />
       </div>
       <DataTable widths={[40, 16, 22, 22]} minWidth={640}>
         <TableHeader>

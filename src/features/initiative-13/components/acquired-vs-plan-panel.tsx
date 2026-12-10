@@ -17,6 +17,7 @@ import { ExportButton } from "@/features/initiative-13/components/export-button"
 import { I13UrlFilters } from "@/features/initiative-13/components/url-filters"
 import type { PlanVsIssuedFilters } from "@/features/initiative-13/data/live-loaders"
 import { exportPlanVsIssuedRows } from "@/features/initiative-13/export-actions"
+import { datedFilename } from "@/features/initiative-13/export-fetch"
 import type { PlanVsIssuedRow } from "@/lib/api/i13"
 import { formatApiDate } from "@/lib/api/format"
 import { planVsIssuedRowsToCsv } from "@/features/initiative-13/utils/dashboard-transforms"
@@ -135,8 +136,9 @@ function PlanVsIssuedSection({
   empty: string
 }) {
   async function exportExcel() {
-    downloadExcel(
-      `i13-acquired-vs-required-${withOverdue ? "assistant" : "sap"}.xlsx`,
+    const { rows: all, total: matched } = await exportPlanVsIssuedRows(filters)
+    const built = await downloadExcel(
+      datedFilename(`i13-acquired-vs-required-${withOverdue ? "assistant" : "sap"}.xlsx`),
       [
         "Source",
         "Material",
@@ -149,8 +151,10 @@ function PlanVsIssuedSection({
         "Required by",
         ...(withOverdue ? ["Overdue"] : []),
       ],
-      planVsIssuedRowsToCsv(await exportPlanVsIssuedRows(filters)).map((row) => (withOverdue ? row : row.slice(0, -1)))
+      planVsIssuedRowsToCsv(all).map((row) => (withOverdue ? row : row.slice(0, -1)))
     )
+    if (!built) throw new Error("The workbook could not be built")
+    return { exported: all.length, total: matched }
   }
 
   const shown = table.total ?? table.rows.length
@@ -165,7 +169,7 @@ function PlanVsIssuedSection({
             {overdue !== null && overdue > 0 && <> · {formatCount(overdue)} overdue</>}, latest required-by date first
           </p>
         </div>
-        <ExportButton label="Export Excel" onExport={exportExcel} />
+        <ExportButton total={table.total} onExport={exportExcel} />
       </div>
       {table.error ? (
         <EmptyState title={`Unable to load these rows: ${table.error}`} />

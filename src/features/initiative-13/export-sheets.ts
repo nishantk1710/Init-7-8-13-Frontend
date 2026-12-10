@@ -8,7 +8,7 @@ import {
   getI13ReservationLedgerList,
   getI13UsagePatterns,
 } from "@/lib/api/i13"
-import type { ApiList } from "@/lib/api/client"
+import { fetchUpTo } from "@/features/initiative-13/export-fetch"
 import type { ExportCell } from "@/lib/export-excel"
 import type {
   ActExceptionFilters,
@@ -32,48 +32,19 @@ import { monthLabel } from "@/features/initiative-13/utils/usage-pattern"
  * pattern, 30-Day GR-not-issued, both Ledger tabs, Exceptions and Captured
  * plans. As Server Actions, like `export-actions.ts`.
  *
- * Every export is every row the screen's filters match, not the 25 on screen,
- * fetched page by page in the screen's own order. Each returns the sheet ready
- * for `downloadExcel` -- headers and flat rows -- so only what the file holds
- * crosses to the browser. Read-only.
+ * Every export is the first `EXPORT_ROW_LIMIT` rows the screen's filters match
+ * (user, 10 Dec 2026), not the 25 on screen, in the screen's own order and
+ * fetched several pages at once (`fetchUpTo`). Each returns the sheet ready for
+ * `downloadExcel` -- headers, flat rows and the full count, so the button can
+ * say how much was left out -- and only what the file holds crosses to the
+ * browser. Read-only.
  */
 
-export type Sheet = { headers: string[]; rows: ExportCell[][] }
-
-/** Pages fetched at once after the first, which tells the total. */
-const PARALLEL = 4
-
-async function fetchAll<T>(page: (limit: number, offset: number) => Promise<ApiList<T>>, size: number): Promise<T[]> {
-  const first = await page(size, 0)
-  const rows = [...first.items]
-  if (first.items.length < size) return rows
-  if (first.total === null) {
-    for (let offset = size; ; offset += size) {
-      const next = await page(size, offset)
-      rows.push(...next.items)
-      if (next.items.length < size) return rows
-    }
-  }
-  const offsets: number[] = []
-  for (let offset = size; offset < first.total; offset += size) offsets.push(offset)
-  for (let i = 0; i < offsets.length; i += PARALLEL) {
-    const pages = await Promise.all(offsets.slice(i, i + PARALLEL).map((offset) => page(size, offset)))
-    for (const next of pages) rows.push(...next.items)
-  }
-  return rows
-}
-
-/**
- * The Ledger tabs export their first rows only (agreed with the user,
- * 27 Nov 2026): unfiltered they hold about 250,000 rows each, which no request
- * can fetch inside Azure's 230-second limit and no workbook is read whole.
- * Newest first, with the screen's filters -- filter to narrow what is exported.
- */
-const LEDGER_EXPORT_ROWS = 1000
-
-/** The first `size` rows, in the screen's order: one request. */
-async function firstRows<T>(page: (limit: number, offset: number) => Promise<ApiList<T>>, size: number): Promise<T[]> {
-  return (await page(size, 0)).items
+export type Sheet = {
+  headers: string[]
+  rows: ExportCell[][]
+  /** Every row the filters match; the sheet holds at most `EXPORT_ROW_LIMIT` of them. */
+  total: number | null
 }
 
 const scope = (filters: LedgerFilters) => ({
@@ -86,13 +57,14 @@ const reservation = (number: string | null | undefined, item: string | null | un
 
 /** Usage pattern: one row per material and plant, a column per month of history. */
 export async function exportUsageSheet(filters: LedgerFilters & { agingBand?: string } = {}): Promise<Sheet> {
-  const rows = await fetchAll(
+  const { rows, total } = await fetchUpTo(
     (limit, offset) =>
       getI13UsagePatterns({ ...scope(filters), agingBand: filters.agingBand || undefined, limit, offset }),
     2000
   )
   const months = rows.find((r) => r.months.length > 0)?.months.map((m) => m.month) ?? []
   return {
+    total,
     headers: [
       "Material",
       "Description",
@@ -127,8 +99,9 @@ export async function exportUsageSheet(filters: LedgerFilters & { agingBand?: st
 
 /** 30-Day GR-not-issued: one row per PO line, oldest receipt first. */
 export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Sheet> {
-  const rows = await fetchAll((limit, offset) => getI13Grni({ ...scope(filters), limit, offset }), 1000)
+  const { rows, total } = await fetchUpTo((limit, offset) => getI13Grni({ ...scope(filters), limit, offset }), 1000)
   return {
+    total,
     headers: [
       "Material",
       "Description",
@@ -165,12 +138,12 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
   }
 }
 
-/** Ledger, Reservations tab: the first `LEDGER_EXPORT_ROWS` reservation items, newest first. */
+/** Ledger, Reservations tab: the first `EXPORT_ROW_LIMIT` reservation items, newest first. */
 export async function exportReservationLedgerSheet(
   filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string; origin?: string } = {}
 ): Promise<Sheet> {
   const number = filters.reservation?.trim()
-  const rows = await firstRows(
+  const { rows, total } = await fetchUpTo(
     (limit, offset) =>
       getI13ReservationLedgerList({
         ...scope(filters),
@@ -181,9 +154,10 @@ export async function exportReservationLedgerSheet(
         limit,
         offset,
       }),
-    LEDGER_EXPORT_ROWS
+    1000
   )
   return {
+    total,
     headers: [
       "Material",
       "Description",
@@ -233,9 +207,9 @@ export async function exportReservationLedgerSheet(
   }
 }
 
-/** Ledger, Procurement lines tab: the first `LEDGER_EXPORT_ROWS` PO / PR lines, newest first. */
+/** Ledger, Procurement lines tab: the first `EXPORT_ROW_LIMIT` PO / PR lines, newest first. */
 export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilters = {}): Promise<Sheet> {
-  const rows = await firstRows(
+  const { rows, total } = await fetchUpTo(
     (limit, offset) =>
       getI13LedgerList({
         ...scope(filters),
@@ -248,9 +222,10 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
         limit,
         offset,
       }),
-    LEDGER_EXPORT_ROWS
+    1000
   )
   return {
+    total,
     headers: [
       "Material",
       "Description",
@@ -304,7 +279,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
 
 /** Exceptions: the queue the filters show -- the open ones unless a status is picked, as on screen. */
 export async function exportExceptionsSheet(filters: ActExceptionFilters = {}): Promise<Sheet> {
-  const rows = await fetchAll(
+  const { rows, total } = await fetchUpTo(
     (limit, offset) =>
       getI13ActExceptionsList({
         ...scope(filters),
@@ -317,6 +292,7 @@ export async function exportExceptionsSheet(filters: ActExceptionFilters = {}): 
     5000
   )
   return {
+    total,
     headers: [
       "Exception",
       "Type",
@@ -356,11 +332,12 @@ export async function exportExceptionsSheet(filters: ActExceptionFilters = {}): 
 
 /** The dashboard's Captured plans tab: every plan captured in the assistant. */
 export async function exportCapturedPlansSheet(filters: LedgerFilters = {}): Promise<Sheet> {
-  const rows = await fetchAll(
+  const { rows, total } = await fetchUpTo(
     (limit, offset) => getI13ConsumptionPlansList({ ...scope(filters), limit, offset }),
     500
   )
   return {
+    total,
     headers: [
       "Material",
       "Description",

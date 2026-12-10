@@ -9,7 +9,8 @@ import type { SummaryReport } from "@/lib/api/i13-report"
 import "@/features/initiative-13/components/summary-report-print.css"
 
 /**
- * The "Download PDF" view: the same document, mounted straight under `<body>`.
+ * The Print view: the same document, mounted straight under `<body>`. The PDF
+ * button downloads a file instead (`utils/summary-report-pdf.ts`).
  *
  * Same approach as the I07 quarterly report (`report-print-view.tsx`): the PDF
  * is the user's browser printing the page — there is no headless browser on

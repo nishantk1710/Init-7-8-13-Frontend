@@ -491,12 +491,13 @@ export function RepairRegisterTable({
         {/*
           AI / Non-AI (9-Dec-2026). "AI" returns an empty page until somebody
           raises a repair through the assistant -- which is the point of
-          offering it, not a reason to leave it out.
+          offering it, not a reason to leave it out. The "everything" choice
+          reads All, never "AI and Non-AI" (user, 10 Dec 2026).
         */}
         <UrlSelect
           value={filters.assistantUse ?? ""}
           onChange={(value) => push({ assistantUse: value })}
-          allLabel="AI and Non-AI"
+          allLabel="All repairs"
           options={[
             { value: "AI", label: "AI" },
             { value: "Non-AI", label: "Non-AI" },

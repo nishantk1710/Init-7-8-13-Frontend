@@ -304,8 +304,9 @@ export function I13UrlFilters({
             onChange={(value) => push({ reservationStatus: value })}
           />)}
 
+        {/* The "everything" choice reads All, never "AI and Non-AI" (user, 10 Dec 2026). */}
         {fields.includes("origin") && wrap("origin", <UrlSelect
-            label="AI and Non-AI"
+            label="All reservations"
             width="sm:w-52"
             value={searchParams.get("origin") ?? ""}
             options={ORIGIN_FILTERS.map((value) => ({ value, label: ORIGIN_FILTER_LABELS[value] }))}
@@ -313,7 +314,7 @@ export function I13UrlFilters({
           />)}
 
         {fields.includes("issued") && wrap("issued", <UrlSelect
-            label="Issued: any"
+            label="All issue statuses"
             width="sm:w-40"
             value={searchParams.get("issued") ?? ""}
             options={ISSUED_FILTERS.map((value) => ({ value, label: ISSUED_FILTER_LABELS[value] }))}

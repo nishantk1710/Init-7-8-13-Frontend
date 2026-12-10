@@ -182,6 +182,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           actions={
             <SheetExport
               kind="reservations"
+              total={live?.total}
               filters={{
                 plant: searchParams.plant,
                 material: searchParams.material,
@@ -287,6 +288,7 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
           actions={
             <SheetExport
               kind="procurementLines"
+              total={live?.total}
               filters={{
                 plant: searchParams.plant,
                 material: searchParams.material,
