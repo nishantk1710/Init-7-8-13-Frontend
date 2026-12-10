@@ -156,9 +156,12 @@ export function SummaryReportDocument({ report, className }: { report: SummaryRe
         <Stat label="Open procurement exceptions" value={count(exc.unresolved)} hint={`of ${count(exc.total)}`} />
       </div>
 
-      <Section title="Key findings">
-        <Bullets items={narrative.findings} />
-      </Section>
+      {/* Every section with nothing to say is left out, as Risks and Actions are. */}
+      {narrative.findings.length > 0 && (
+        <Section title="Key findings">
+          <Bullets items={narrative.findings} />
+        </Section>
+      )}
 
       {narrative.risks.length > 0 && (
         <Section title="Risks">

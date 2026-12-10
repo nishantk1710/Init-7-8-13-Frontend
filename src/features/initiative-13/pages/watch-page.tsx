@@ -151,7 +151,13 @@ async function GrniView({ searchParams }: { searchParams: I13SearchParams }) {
             <DashboardInfo id="grniTab" />
           </span>
         }
-        actions={<SheetExport kind="grni" filters={{ plant: searchParams.plant, material: searchParams.material }} />}
+        actions={
+          <SheetExport
+            kind="grni"
+            total={live?.total}
+            filters={{ plant: searchParams.plant, material: searchParams.material }}
+          />
+        }
       />
       <ToolbarRow>
         <WatchTabs active="grni" />
@@ -208,6 +214,7 @@ async function UsageView({ searchParams }: { searchParams: I13SearchParams }) {
         actions={
           <SheetExport
             kind="usage"
+            total={live?.total}
             filters={{ plant: searchParams.plant, material: searchParams.material, agingBand: searchParams.agingBand }}
           />
         }

@@ -95,6 +95,7 @@ export async function ExceptionsPage({
           actions={
             <SheetExport
               kind="exceptions"
+              total={live?.total}
               filters={{
                 plant: searchParams.plant,
                 material: searchParams.material,

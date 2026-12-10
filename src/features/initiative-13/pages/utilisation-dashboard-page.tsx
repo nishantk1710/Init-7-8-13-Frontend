@@ -390,7 +390,11 @@ export async function UtilisationDashboardPage({
                         Plans stated by requesters in the assistant, kept apart from generated
                         reference plans.
                       </TabIntro>
-                      <SheetExport kind="capturedPlans" filters={{ plant: filters.plant, material: filters.material }} />
+                      <SheetExport
+                        kind="capturedPlans"
+                        total={dashboard.plans.data.total}
+                        filters={{ plant: filters.plant, material: filters.material }}
+                      />
                     </div>
                     <PlansTable plans={dashboard.plans.data.rows} />
                     <TablePagination

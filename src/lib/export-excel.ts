@@ -28,6 +28,14 @@ function toCellValue(value: ExportCell): string | number | Date | null {
 }
 
 /**
+ * Starts loading exceljs ahead of a click (an Export button's hover or focus),
+ * so the first export does not wait for the library. Safe to call repeatedly.
+ */
+export function preloadExcel(): void {
+  void import("exceljs").catch(() => undefined)
+}
+
+/**
  * Builds a one-sheet .xlsx from headers + rows and triggers a browser download.
  *
  * Bold, frozen header row with an autofilter, and columns sized to their
