@@ -8,6 +8,7 @@
 // Charts are drawn with the PDF library's own shapes, not captured from the screen, so they stay sharp and never split across a
 // page. Their colours are the page's chart colours, read from the theme at build time (with a fallback where there is no theme).
 
+import { formatApiDateTime } from "@/lib/api/format"
 import type { jsPDF } from "jspdf"
 
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
@@ -290,7 +291,7 @@ export async function composeReportPdf(input: ReportPdfInput): Promise<jsPDF> {
   const facts: [string, string][] = [
     ["Reporting period", `${meta.period_start} to ${meta.period_end}`],
     ["Period", `${management.period.status === "COMPLETE" ? "Complete" : "In progress"} · figures to ${date(management.period.cutoff)}`],
-    ["Generated", new Date(meta.generated_at).toLocaleString()],
+    ["Generated", formatApiDateTime(meta.generated_at)],
     ["Figures are", management.data_coverage.basis === "snapshot" ? "Saved month-end snapshot, with current calculations" : "Current calculations"],
   ]
   facts.forEach(([label, value], i) => {

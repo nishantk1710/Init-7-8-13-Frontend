@@ -8,6 +8,7 @@
 // The POST sends only the reason. Who asked is taken by the backend from the request's own identity, like the approval
 // writes in i7-api.ts -- never from the body.
 
+import { formatApiTime } from "@/lib/api/format"
 import { apiFetch, ApiError } from "@/lib/api/client"
 
 const BASE = "/v1/i7/pipeline-runs"
@@ -196,7 +197,7 @@ export function isActive(status: ManualRunStatus | null): boolean {
 }
 
 function time(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso))
+  return formatApiTime(iso)
 }
 
 /** One line for the status pill. */
