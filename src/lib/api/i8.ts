@@ -775,8 +775,10 @@ export type RegisterQuery = {
    * matches none of these -- `assistantUse=AI` is the filter for those.
    */
   verdict?: string
-  /** `daysOpen` or `-daysOpen` (the minus is descending). Omitted keeps the
-   *  default order: PO rows, then PRs. */
+  /** `daysOpen` or `avoidedValue`, each with an optional leading minus for
+   *  descending (10-Dec-2026). Omitted keeps the default order: PO rows, then
+   *  PRs. Sorting on `avoidedValue` costs one read of the verdict table,
+   *  because every matching row needs a value before the page is cut. */
   sort?: string
   /**
    * Anything the row shows (9-Dec-2026): material number or description, the

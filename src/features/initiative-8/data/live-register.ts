@@ -645,7 +645,8 @@ export type RegisterFilters = {
    */
   verdict?: string
   /**
-   * `daysOpen` or `-daysOpen`. Absent keeps the default order.
+   * `daysOpen`, `-daysOpen`, `avoidedValue` or `-avoidedValue` (10-Dec-2026);
+   * a leading minus is descending. Absent keeps the default order.
    *
    * The server sorts, not the browser: the register is paged, so sorting the
    * rows a page already holds would order each page against itself.

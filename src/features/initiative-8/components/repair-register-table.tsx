@@ -120,6 +120,24 @@ const VERDICT_CHOICES = [
  * the PO it duplicated too, for every row that had one, and belongs on the
  * detail page where a row with no PO can say so properly.
  */
+/**
+ * What the Sort control offers (10-Dec-2026).
+ *
+ * "Days open" was sortable by clicking its header and nothing else was, so
+ * "what did we question most money on" could only be answered by paging. The
+ * values are the backend's `sort` parameter verbatim; a leading minus is
+ * descending.
+ *
+ * The header click and this select write the same URL key, so they stay in
+ * step without either knowing about the other.
+ */
+const SORT_CHOICES = [
+  { value: "daysOpen", label: "Days open, low to high" },
+  { value: "-daysOpen", label: "Days open, high to low" },
+  { value: "avoidedValue", label: "Would have avoided, low to high" },
+  { value: "-avoidedValue", label: "Would have avoided, high to low" },
+] as const
+
 const OPTIONAL_COLUMNS = [
   { value: "qty", label: "Qty under repair" },
   { value: "crit", label: "Criticality" },
@@ -548,6 +566,19 @@ export function RepairRegisterTable({
           allLabel="All verdicts"
           options={[...VERDICT_CHOICES]}
           className="sm:w-52"
+        />
+        {/*
+          Sorting, not filtering -- but it lives in the same bar because it is
+          the same URL and the same mental act: narrowing a twelve-thousand
+          row list to what you came for. "Default" is the backend's own order,
+          PO rows then PRs.
+        */}
+        <UrlSelect
+          value={filters.sort ?? ""}
+          onChange={(value) => push({ sort: value })}
+          allLabel="Default order"
+          options={[...SORT_CHOICES]}
+          className="sm:w-60"
         />
         <UrlSelect
           value={filters.plant ?? ""}
