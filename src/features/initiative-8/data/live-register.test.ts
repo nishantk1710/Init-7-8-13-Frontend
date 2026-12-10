@@ -753,6 +753,24 @@ describe("registerRowsToCsv", () => {
     expect(cell("Criticality")).toBe("")
   })
 
+  it("exports the verdict as its own column, beside the money it earned", () => {
+    // One column on screen carries the session OR the verdict; a spreadsheet
+    // is filtered a column at a time, so they are two here (10-Dec-2026).
+    const [row] = registerRowsToCsv([
+      toRepairChain(apiRow({ verdict: "We disagree", verdictAvoidedValue: "1800.00" })),
+    ])
+    const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
+    expect(cell("Verdict")).toBe("We disagree")
+    expect(cell("Would have avoided")).toBe(1800)
+  })
+
+  it("leaves the verdict blank where there was nothing to conclude", () => {
+    // The backend serves "" there, and the screen shows a dash. Never "No
+    // concern", which would claim a check that could not be made.
+    const [row] = registerRowsToCsv([toRepairChain(apiRow({ verdict: "" }))])
+    expect(row[REGISTER_CSV_HEADERS.indexOf("Verdict")]).toBe("")
+  })
+
   describe("the shelf as it stood when the line was raised (9-Dec-2026)", () => {
     const cell = (row: (string | number)[], header: string) =>
       row[REGISTER_CSV_HEADERS.indexOf(header)]

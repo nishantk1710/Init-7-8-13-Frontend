@@ -60,6 +60,15 @@ export const REGISTER_CSV_HEADERS = [
   "Reservation",
   // The assistant session behind the line, or Non-AI (8-Dec-2026).
   "Session",
+  // The word beside the session, not folded into it (10-Dec-2026). On screen
+  // one column carries both -- a session ID where there is one, the verdict
+  // otherwise -- because a row has only one of the two to show. A spreadsheet
+  // is filtered and sorted a column at a time, so "We disagree" has to be a
+  // value of its own. Without it the money column below had no column saying
+  // what earned it.
+  // Blank where there was nothing to conclude, matching the dash on screen,
+  // and NA on a line raised before this environment started judging.
+  "Verdict",
   // What a decision we disagree with would have avoided spending (9-Dec-2026).
   // Blank on every other line. NO currency column beside it, because the two
   // prices behind the figure are not in one -- a spreadsheet that summed it
@@ -194,6 +203,7 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       repairPrLabel(c),
       reservationLabel(c) ?? "NA",
       c.declarationSessionReference ?? c.declarationSessionId ?? "Non-AI",
+      c.verdict ?? "",
       c.verdictAvoidedValue ?? "",
       c.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
       c.sapDocType ?? "",
