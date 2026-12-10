@@ -176,7 +176,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           meta={<DataUpdatedNote />}
           subtitle={
             sessionLabel ??
-            "Every OAR reservation item, newest requirement date first, with the assistant session its item text (SGTXT) names — the link from a reservation back to the advice given for it."
+            "Every OAR reservation item, newest reservation number first, with the assistant session its item text (SGTXT) names — the link from a reservation back to the advice given for it."
           }
           actions={
             <SheetExport
