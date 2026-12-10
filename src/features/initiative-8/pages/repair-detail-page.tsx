@@ -593,6 +593,45 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
     <Card className="mt-4 px-5 pt-4.5 pb-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-[15.5px] font-semibold text-foreground">What we would have said</h2>
+        {/* The same ⓘ the register's column headers carry: where every figure
+            on this card comes from in SAP, and how the money is worked out.
+            Asked for 10-Dec-2026, before the card went in front of a client --
+            the first question any of these findings invites is "says who?". */}
+        <InfoPopover title="Where these figures come from" align="start">
+          <p>
+            <strong className="text-foreground">The day.</strong> The repair order&rsquo;s creation
+            date (RESB-CRDAT) where one dated the line, otherwise the requisition date
+            (EBAN-BADAT).
+          </p>
+          <p>
+            <strong className="text-foreground">On the shelf.</strong> MARD-LABST, unrestricted
+            stock summed across every storage location at that plant. SAP keeps no history for it,
+            so today&rsquo;s balance is taken and each movement (MSEG) posted on or after the day is
+            undone. The table under the finding shows that sum.
+          </p>
+          <p>
+            <strong className="text-foreground">Reorder point.</strong> MARC-MINBE at that plant,
+            and only where it is maintained &mdash; 295 of 3,256 parts. It is read as it stands
+            today; SAP keeps no history for it either.
+          </p>
+          <p>
+            <strong className="text-foreground">Repair cost.</strong> EKPO-NETPR divided by
+            EKPO-PEINH on the purchase order the requisition became.
+          </p>
+          <p>
+            <strong className="text-foreground">New price.</strong> MBEW-VERPR divided by
+            MBEW-PEINH, from the NEW valuation row where the part is split valuated. The R1.00
+            placeholder is excluded, and a split part with no NEW row is left out rather than
+            guessed at.
+          </p>
+          <p>
+            <strong className="text-foreground">What it would have avoided.</strong> Enough on the
+            shelf &mdash; the whole purchase, quantity &times; unit price. Repair dearer than new
+            &mdash; the excess only, quantity &times; (repair &minus; new). No currency is applied:
+            the purchase order is priced in the vendor&rsquo;s currency and MBEW in the
+            plant&rsquo;s.
+          </p>
+        </InfoPopover>
         {/* Where the day's figures came from. An inference must never be read
             as a record, so the card says which it was rather than leaving the
             reader to assume. */}
