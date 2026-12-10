@@ -63,6 +63,7 @@ import {
   type WatchMetric,
   type Zmm065Upload,
 } from "@/lib/api/i13"
+import { createdDatesMissing, createdRangeQuery } from "@/features/initiative-13/utils/created-range"
 import { aiQuery, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
 import { pageOffset } from "@/lib/pagination"
 
@@ -189,6 +190,9 @@ export type ProcurementLedgerFilters = LedgerFilters & {
   document?: string
   /** `yes` / `no` from the URL: lines a reservation raised, or the rest. */
   reservationCreated?: string
+  /** `YYYY-MM-DD` from the URL: the PR's date, or the PO's for a PO with no PR. */
+  createdFrom?: string
+  createdTo?: string
 }
 
 export type LiveLedger = Capped<UtilisationLedgerEntry> & {
@@ -198,6 +202,8 @@ export type LiveLedger = Capped<UtilisationLedgerEntry> & {
    * "reported, not inferred". From `/ledger/counts`, not from the page.
    */
   linkageCounts: Record<string, number>
+  /** A created-date range was asked for, and the served data holds no created dates yet. */
+  createdDatesMissing: boolean
 }
 
 /**
@@ -217,12 +223,18 @@ export async function loadLiveLedger(
     document: filters.document || undefined,
     hasReservation:
       filters.reservationCreated === "yes" ? true : filters.reservationCreated === "no" ? false : undefined,
+    ...createdRangeQuery(filters.createdFrom, filters.createdTo),
   }
-  const [{ items: rows, total }, counts] = await Promise.all([
+  const [{ items: rows, total, headers }, counts] = await Promise.all([
     getI13LedgerList({ ...scope, ...pageRequest(paging) }),
     getI13LedgerCounts(scope),
   ])
-  return { ...cap(rows, total), plantOptions: plantsOf(rows), linkageCounts: counts.byLinkageStatus }
+  return {
+    ...cap(rows, total),
+    plantOptions: plantsOf(rows),
+    linkageCounts: counts.byLinkageStatus,
+    createdDatesMissing: createdDatesMissing(headers),
+  }
 }
 
 export type ActExceptionFilters = {
@@ -386,6 +398,8 @@ export type LiveReservationLedger = Capped<ReservationLedgerRow> & {
   plantOptions: string[]
   /** Rows fetched whose item text names an assistant session — one page when paged. */
   linkedCount: number
+  /** A created-date range was asked for, and the served data holds no created dates yet. */
+  createdDatesMissing: boolean
 }
 
 /**
@@ -403,23 +417,36 @@ function reservationNumberOf(input: string | undefined): string | undefined {
   return /^\d+$/.test(trimmed) ? trimmed.replace(/^0+(?=\d)/, "") : trimmed
 }
 
+export type ReservationLedgerFilters = LedgerFilters & {
+  session?: string
+  reservation?: string
+  reservationStatus?: string
+  issued?: string
+  origin?: string
+  /** `YYYY-MM-DD` from the URL: RESB-CRDAT on or after / on or before. */
+  createdFrom?: string
+  createdTo?: string
+}
+
 export async function loadLiveReservationLedger(
-  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string; origin?: string } = {},
+  filters: ReservationLedgerFilters = {},
   paging?: Paging
 ): Promise<LiveReservationLedger> {
-  const { items: rows, total } = await getI13ReservationLedgerList({
+  const { items: rows, total, headers } = await getI13ReservationLedgerList({
     plant: filters.plant || undefined,
     material: filters.material || undefined,
     sessionId: filters.session || undefined,
     reservationNumber: reservationNumberOf(filters.reservation),
     lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
     ai: aiQuery(filters.origin),
+    ...createdRangeQuery(filters.createdFrom, filters.createdTo),
     ...pageRequest(paging),
   })
   return {
     ...cap(rows, total),
     plantOptions: plantsOf(rows),
     linkedCount: rows.filter((r) => r.sessionId).length,
+    createdDatesMissing: createdDatesMissing(headers),
   }
 }
 

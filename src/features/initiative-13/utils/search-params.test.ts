@@ -41,6 +41,17 @@ describe("parseSearchParams", () => {
     })
   })
 
+  it("reads the Ledger's created-date range, dropping a day that is not one", () => {
+    expect(parseSearchParams({ createdFrom: "2026-12-01", createdTo: "2026-12-10" })).toMatchObject({
+      createdFrom: "2026-12-01",
+      createdTo: "2026-12-10",
+    })
+    expect(parseSearchParams({ createdFrom: "2026-13-01", createdTo: "yesterday" })).toMatchObject({
+      createdFrom: undefined,
+      createdTo: undefined,
+    })
+  })
+
   it("treats a repeated parameter as malformed rather than guessing", () => {
     // `?plant=1300&plant=1500` has no defensible single answer, so it gets
     // none -- the same rule the assistant's deep-link route applies.

@@ -173,8 +173,7 @@ export function summaryReportPdfDocument(report: SummaryReport, generatedByName?
       `${formatApiDate(facts.data_as_of)}. ` +
       (aiWritten
         ? `The wording was written by AI${narrative.model ? ` (${narrative.model})` : ""} from those figures and checked to contain no other numbers.`
-        : "The wording is the system's standard text.") +
-      (facts.valuation_is_mocked ? " Stock valuation is not yet live, so no money values are shown." : ""),
+        : "The wording is the system's standard text."),
   })
 
   return {

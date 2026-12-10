@@ -22,6 +22,7 @@
  *     work. They write the URL; they do not hold the answer.
  */
 
+import { isoDay } from "@/features/initiative-13/utils/created-range"
 import { parsePage } from "@/lib/pagination"
 
 /** What every OAR screen can be narrowed by. Not every screen uses all of them. */
@@ -52,6 +53,9 @@ export type I13SearchParams = {
   issued?: string
   /** Ledger screen, reservations view: `ai` or `non-ai` (8 Dec 2026). */
   origin?: string
+  /** Ledger screen, both views: created on or after / on or before (`YYYY-MM-DD`, 10 Dec 2026). */
+  createdFrom?: string
+  createdTo?: string
   /** Dashboard, Acquired vs required tab: `ASSISTANT` or `SAP` (old links; the tab now shows both tables). */
   source?: string
   /** Dashboard, Acquired vs required tab: one row status (`NOT_ISSUED`, `PARTIALLY_ISSUED`, ...). */
@@ -104,6 +108,8 @@ export function parseSearchParams(raw: RawSearchParams): I13SearchParams {
     reservationStatus: single(raw.reservationStatus),
     issued: single(raw.issued),
     origin: single(raw.origin),
+    createdFrom: isoDay(single(raw.createdFrom)),
+    createdTo: isoDay(single(raw.createdTo)),
     source: single(raw.source),
     planStatus: single(raw.planStatus),
     overdue: single(raw.overdue),

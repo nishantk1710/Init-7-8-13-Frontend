@@ -15,6 +15,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  QUICK_RANGE_LABEL,
+  QUICK_RANGES,
+  createdRangeQuery,
+  quickRange,
+  quickRangeOf,
+  type QuickRange,
+} from "@/features/initiative-13/utils/created-range"
 import { DELIVERY_STATE_LABELS, PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
 import { filterOptions, OAR_PLANTS } from "@/features/initiative-13/utils/filter-options"
 import {
@@ -98,6 +106,8 @@ export function I13UrlFilters({
     | "planMaterial"
     | "document"
     | "reservationCreated"
+    /** Created from / to (`createdFrom`, `createdTo`) with quick picks -- the Ledger tabs. */
+    | "created"
   )[]
   /** Bands seen in the data. Added to the full list, never instead of it. */
   agingBands?: string[]
@@ -130,17 +140,19 @@ export function I13UrlFilters({
     })
   }
 
-  const activeCount = fields.filter((field) => searchParams.get(field)).length
+  /** The URL parameters a field writes: its own name, except the date range's two. */
+  const keysOf = (field: string) => (field === "created" ? ["createdFrom", "createdTo"] : [field])
+  const activeCount = fields.filter((field) => keysOf(field).some((key) => searchParams.get(key))).length
 
   /** Only the parameters this bar owns — `?view=grni` and the like stay. */
   function clearAll() {
-    push(Object.fromEntries(fields.map((field) => [field, undefined])))
+    push(Object.fromEntries(fields.flatMap(keysOf).map((key) => [key, undefined])))
   }
 
   const selectedPlant = searchParams.get("plant")
   const panel = layout === "panel"
   const Shell = panel ? PanelBar : FilterBar
-  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created"}
+  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","created":"Created"}
   /** In the panel every control sits under its own name; in the bar it is left bare. */
   const wrap = (field: string, node: ReactNode) =>
     panel ? (
@@ -291,6 +303,12 @@ export function I13UrlFilters({
               { value: "no", label: "No reservation (stock refill)" },
             ]}
             onChange={(value) => push({ reservationCreated: value })}
+          />)}
+
+        {fields.includes("created") && wrap("created", <CreatedRangeFilter
+            from={searchParams.get("createdFrom") ?? ""}
+            to={searchParams.get("createdTo") ?? ""}
+            onChange={(range) => push(range)}
           />)}
 
         {fields.includes("reservationStatus") && wrap("reservationStatus", <UrlSelect
@@ -471,6 +489,121 @@ function ClearOne({
     >
       <X className="size-3.5" />
     </button>
+  )
+}
+
+const CUSTOM = "custom"
+
+/**
+ * Created from / to, with quick picks (10 Dec 2026). The date inputs write
+ * the URL when a whole day is picked; a quick pick writes both ends at once.
+ * A reversed pair is put right before it is written, so the backend never
+ * sees a "from" after the "to".
+ */
+function CreatedRangeFilter({
+  from,
+  to,
+  onChange,
+}: {
+  from: string
+  to: string
+  onChange: (range: { createdFrom?: string; createdTo?: string }) => void
+}) {
+  const panel = useContext(PanelContext)
+  const pick = quickRangeOf({ createdFrom: from || undefined, createdTo: to || undefined })
+  const write = (nextFrom: string, nextTo: string) => onChange(createdRangeQuery(nextFrom, nextTo))
+  const height = panel ? "h-8 text-sm" : "h-9"
+  return (
+    <div className={cn("flex flex-wrap items-center gap-1.5", !panel && "w-full sm:w-auto")}>
+      {!panel && <span className="text-sm text-muted-foreground">Created</span>}
+      <DayInput label="Created from" value={from} max={to} onCommit={(day) => write(day, to)} className={height} />
+      <span aria-hidden className="text-muted-foreground">–</span>
+      <DayInput label="Created to" value={to} min={from} onCommit={(day) => write(from, day)} className={height} />
+      <Select
+        value={pick ?? (from || to ? CUSTOM : ALL)}
+        onValueChange={(v) => {
+          if (!v || v === CUSTOM) return
+          onChange(v === ALL ? { createdFrom: undefined, createdTo: undefined } : quickRange(v as QuickRange))
+        }}
+      >
+        <SelectTrigger aria-label="Created: quick pick" className={cn(height, "w-[8.5rem]")}>
+          <SelectValue>
+            {(v: string) =>
+              v === ALL ? "Any date" : v === CUSTOM ? "Custom" : QUICK_RANGE_LABEL[v as QuickRange] ?? v
+            }
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Any date</SelectItem>
+          {QUICK_RANGES.map((value) => (
+            <SelectItem key={value} value={value}>
+              {QUICK_RANGE_LABEL[value]}
+            </SelectItem>
+          ))}
+          {pick === undefined && (from || to) && <SelectItem value={CUSTOM}>Custom</SelectItem>}
+        </SelectContent>
+      </Select>
+      {(from || to) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange({ createdFrom: undefined, createdTo: undefined })}
+          aria-label="Clear the created dates"
+          title="Clear the created dates"
+          className="h-8 px-2"
+        >
+          <X className="size-3.5" />
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * One day of the range. Holds its own draft, as `DebouncedInput` does: a date
+ * input reports "0002-12-01" while its year is still being typed, and a value
+ * read back from the URL would undo the keystroke. Only a whole, plausible day
+ * (or a cleared one) is written.
+ */
+function DayInput({
+  label,
+  value,
+  min,
+  max,
+  onCommit,
+  className,
+}: {
+  label: string
+  value: string
+  min?: string
+  max?: string
+  onCommit: (day: string) => void
+  className?: string
+}) {
+  const [draft, setDraft] = useState(value)
+  const [lastValue, setLastValue] = useState(value)
+  if (value !== lastValue) {
+    setLastValue(value)
+    setDraft(value)
+  }
+  return (
+    <Input
+      type="date"
+      aria-label={label}
+      title={label}
+      value={draft}
+      min={min || undefined}
+      max={max || undefined}
+      onChange={(event) => {
+        const day = event.target.value
+        setDraft(day)
+        if (day === "" || Number(day.slice(0, 4)) >= 1900) {
+          if (day !== value) onCommit(day)
+        }
+      }}
+      className={cn(className, "w-[9.5rem]")}
+    />
   )
 }
 

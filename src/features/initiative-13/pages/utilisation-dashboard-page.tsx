@@ -208,9 +208,6 @@ export async function UtilisationDashboardPage({
             <>
               {/* The scope the backend counted for, so the cards never read as both plants when they are one. */}
               <p>Counts for: {countScope}</p>
-              {dashboard.summary.data.valuationIsMocked && (
-                <p>Valuation figures are indicative and not yet sourced from SAP.</p>
-              )}
             </>
           ) : undefined
         }
