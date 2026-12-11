@@ -31,7 +31,7 @@ import {
   type RegisterFilters,
 } from "@/features/initiative-8/data/live-register"
 import type { RegisterLineType, RepairChain } from "@/features/initiative-8/types/repair"
-import { i08Date, plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import { i08Date, i08Quantity, plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import { REGISTER_CSV_HEADERS, registerRowsToCsv } from "@/features/initiative-8/utils/register-view"
 import { DECLARATION_DISPLAY } from "@/features/initiative-8/utils/declaration"
 import {
@@ -90,6 +90,29 @@ export function repairHref(chain: Pick<RepairChain, "id">): string {
 export const REGISTER_RETURN_KEY = "i08.register.lastHref"
 
 /**
+ * What the Verdict filter offers, worst news first (9-Dec-2026).
+ *
+ * The words themselves, because the backend filters on the word it serves --
+ * there is no code behind the Verdict column to send instead, and inventing
+ * one here would need the same list kept in step on both sides anyway. The
+ * backend holds the matching tuple (`VERDICT_FILTER_WORDS`) and matches
+ * case-insensitively, so this list and a hand-typed URL both work.
+ *
+ * "We disagree" leads because it is the only entry anyone opens this filter
+ * to find; the rest are there so a reader can see what was checked and
+ * cleared, not just what was questioned.
+ *
+ * No entry for a line the assistant raised: its column shows a session ID,
+ * not a word. The AI / Non-AI filter beside this one finds those.
+ */
+const VERDICT_CHOICES = [
+  { value: "We disagree", label: "We disagree" },
+  { value: "No concern", label: "No concern" },
+  { value: "Awaiting price", label: "Awaiting price" },
+  { value: "NA", label: "NA (not judged)" },
+] as const
+
+/**
  * The columns that are off by default, behind the "+" at the end of the header.
  *
  * "Repair PR" and "Repair PO" left on 23-Nov-2026. The PR is now a column of
@@ -97,8 +120,30 @@ export const REGISTER_RETURN_KEY = "i08.register.lastHref"
  * the PO it duplicated too, for every row that had one, and belongs on the
  * detail page where a row with no PO can say so properly.
  */
+/**
+ * What the Sort control offers (10-Dec-2026).
+ *
+ * "Days open" was sortable by clicking its header and nothing else was, so
+ * "what did we question most money on" could only be answered by paging. The
+ * values are the backend's `sort` parameter verbatim; a leading minus is
+ * descending.
+ *
+ * The header click and this select write the same URL key, so they stay in
+ * step without either knowing about the other.
+ */
+const SORT_CHOICES = [
+  { value: "daysOpen", label: "Days open, low to high" },
+  { value: "-daysOpen", label: "Days open, high to low" },
+  { value: "avoidedValue", label: "Would have avoided, low to high" },
+  { value: "-avoidedValue", label: "Would have avoided, high to low" },
+] as const
+
 const OPTIONAL_COLUMNS = [
-  { value: "qty", label: "Qty under repair" },
+  // The date the window above filters on. Off by default, but offered since
+  // 11-Dec-2026: filtering on a value the table never shows is hard to trust,
+  // and "Days open" is the same fact as a count rather than a date.
+  { value: "raised", label: "Raised" },
+  { value: "qty", label: "Outstanding" },
   { value: "crit", label: "Criticality" },
   { value: "po", label: "Repair PO" },
 ] as const
@@ -131,8 +176,12 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // same day, with the table's floor raised to make room rather than squeezing.
 // Session joined after Reservation on 8-Dec-2026 (the assistant session behind
 // an AI reservation), and Reservation widened for RSNUM/RSPOS.
-const DEFAULT_WIDTHS = [14, 9, 12, 10, 11, 7, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
-const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 10 }
+// "Would have avoided" joined after AI / Non-AI on 9-Dec-2026. These are
+// relative weights, normalised against their own total, so one more entry
+// shrinks the rest in proportion -- but there must be exactly one per column
+// or every <col> from the new one rightwards lines up against the wrong cell.
+const DEFAULT_WIDTHS = [14, 9, 12, 10, 11, 7, 9, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
+const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { raised: 9, qty: 6, crit: 8, po: 10 }
 
 /**
  * The floor the table will not shrink below, and what each added column adds
@@ -156,7 +205,7 @@ const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { qty: 6, crit: 8, po: 1
 // Raised in step with it (7 of 133.5) so every other column keeps the
 // pixel width it had: this table is fixed-layout, and taking the space
 // off its neighbours clips them rather than shrinking them.
-const BASE_MIN_WIDTH_PX = 1831
+const BASE_MIN_WIDTH_PX = 1961
 const PER_OPTIONAL_COLUMN_PX = 130
 
 /** Shared with the queue and the repair page; Historical reads muted. */
@@ -218,9 +267,13 @@ export function RepairRegisterTable({
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
-  const columns = (searchParams.get("cols") ?? "")
-    .split(",")
-    .filter((value): value is OptionalColumn => OPTIONAL_COLUMNS.some((c) => c.value === value))
+  // Read in OPTIONAL_COLUMNS order, NOT the order the URL happens to list
+  // them in. The header renders them in a fixed order while `widths` follows
+  // this array, so `?cols=qty,raised` lined every <col> from the first
+  // optional column rightwards up against the wrong cell. toggleColumn always
+  // wrote them in order, which is why the table never showed it (11-Dec-2026).
+  const selected = new Set((searchParams.get("cols") ?? "").split(","))
+  const columns = OPTIONAL_COLUMNS.map((c) => c.value).filter((value) => selected.has(value))
   // The "+" column is last in DEFAULT_WIDTHS, so an optional column has to go
   // in before it rather than onto the end: appended, every <col> from the
   // first optional column rightwards lined up against the wrong cell, and the
@@ -286,6 +339,7 @@ export function RepairRegisterTable({
       key: "assistantUse",
       label: filters.assistantUse === "AI" ? "AI" : "Non-AI",
     },
+    filters.verdict && { key: "verdict", label: `Verdict: ${filters.verdict}` },
     filters.lineType && {
       key: "lineType",
       label: filters.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
@@ -342,6 +396,7 @@ export function RepairRegisterTable({
       lineStatus: undefined,
       lineType: undefined,
       assistantUse: undefined,
+      verdict: undefined,
       sort: undefined,
       plant: undefined,
       vendor: undefined,
@@ -504,6 +559,36 @@ export function RepairRegisterTable({
           ]}
           className="sm:w-44"
         />
+        {/*
+          The verdict itself, beside the AI / Non-AI tag it was split from.
+          "We disagree" is the whole reason it exists: the column arrived on
+          8-Dec-2026 and the only way to reach the questioned lines was to
+          page through twelve thousand rows looking for a red chip.
+
+          The server filters, over every matching row and before the page is
+          cut -- narrowing the 25 rows a page holds would have been a filter
+          that agreed with itself and nothing else.
+        */}
+        <UrlSelect
+          value={filters.verdict ?? ""}
+          onChange={(value) => push({ verdict: value })}
+          allLabel="All verdicts"
+          options={[...VERDICT_CHOICES]}
+          className="sm:w-52"
+        />
+        {/*
+          Sorting, not filtering -- but it lives in the same bar because it is
+          the same URL and the same mental act: narrowing a twelve-thousand
+          row list to what you came for. "Default" is the backend's own order,
+          PO rows then PRs.
+        */}
+        <UrlSelect
+          value={filters.sort ?? ""}
+          onChange={(value) => push({ sort: value })}
+          allLabel="Default order"
+          options={[...SORT_CHOICES]}
+          className="sm:w-60"
+        />
         <UrlSelect
           value={filters.plant ?? ""}
           onChange={(value) => push({ plant: value })}
@@ -533,9 +618,14 @@ export function RepairRegisterTable({
           every screen listed newest first and offered no way to ask for a
           month. Inclusive at both ends.
 
-          "Raised" is the PO line's creation date, or the requisition date on
-          a line with no order yet -- the clock Days open counts from, so the
-          window agrees with the column beside it. Uncontrolled with a `key`,
+          "Raised" is the requisition's date (EBAN.BADAT) -- the clock Days
+          open counts from, so the window agrees with the column beside it.
+
+          It used to read "the PO line's creation date, or the requisition date
+          on a line with no order yet". EKPO.ERDAT is not in the feed at all,
+          so that was always the PO HEADER's date, which on a framework order
+          is when the CONTRACT was set up: PO 4600000235's lines were all dated
+          2016 (11-Dec-2026). Uncontrolled with a `key`,
           as the audit log's range is: the URL is the value, and re-keying
           re-syncs the box when Clear or the back button changes it.
         */}
@@ -566,14 +656,14 @@ export function RepairRegisterTable({
           </label>
           <InfoPopover title="Raised date">
             <p>
-              When the repair was asked for: the purchase order line&rsquo;s creation date, or the
-              requisition date on a line with no order yet. The same clock &ldquo;Days open&rdquo;
-              counts from.
+              When the part was asked for: the date on the requisition the line was raised
+              from. The same clock &ldquo;Days open&rdquo; counts from.
             </p>
             <p>
-              Both ends are included. A line SAP gave no date is left out while either end is
-              set &mdash; it cannot be placed in a window, and counting it would answer the
-              question wrongly.
+              Both ends are included. A line raised from no requisition &mdash; bought straight
+              off a contract &mdash; has no date, so it is left out while either end is set. It
+              is undated, not early or late. Turn on the &ldquo;Raised&rdquo; column to see the
+              date each line is being placed by.
             </p>
           </InfoPopover>
         </div>
@@ -615,6 +705,12 @@ export function RepairRegisterTable({
                   <Head source="reservation">Reservation</Head>
                   <Head wrap source="session">Session / Verdict</Head>
                   <Head wrap source="assistantUse">AI / Non-AI</Head>
+                  {/* Beside the verdict it belongs to. Only a line we disagree
+                      with carries one, so most rows are blank -- which is the
+                      answer, not a gap. */}
+                  <Head right wrap source="avoidedValue">
+                    Would have avoided
+                  </Head>
                   {/* The people, as Initiative 13 shows them (7-Dec-2026):
                       Requester (who the unit is for) and Created by (who
                       raised the reservation), then the PR's typist. All before
@@ -635,9 +731,10 @@ export function RepairRegisterTable({
                       Days open
                     </SortButton>
                   </Head>
+                  {columns.includes("raised") && <Head source="raisedAt">Raised</Head>}
                   {columns.includes("qty") && (
                     <Head right source="qtyUnderRepair">
-                      Qty
+                      Outstanding
                     </Head>
                   )}
                   {columns.includes("crit") && <Head source="criticality">Criticality</Head>}
@@ -683,14 +780,6 @@ export function RepairRegisterTable({
                             ) : undefined
                           }
                         />
-                        {c.flagged && (
-                          <span
-                            className="mt-1 inline-flex max-w-[260px] items-center gap-1 rounded-md border border-i08-warn-border bg-i08-warn-tint px-1.5 py-0.5 text-[11.5px] leading-snug font-semibold text-i08-warn-ink"
-                            title="The register noticed something about this part. Open the line to see what."
-                          >
-                            Needs a look
-                          </span>
-                        )}
                       </Cell>
                       <Cell>
                         <LineTypeTag lineType={c.lineType} />
@@ -748,6 +837,9 @@ export function RepairRegisterTable({
                       </Cell>
                       <Cell>
                         <AssistantUseTag use={c.assistantUse} />
+                      </Cell>
+                      <Cell right>
+                        <AvoidedValueCell row={c} />
                       </Cell>
                       <Cell wrap>
                         <PersonCell
@@ -884,10 +976,28 @@ export function RepairRegisterTable({
                           >
                             {closedLineText(c)}
                           </span>
+                        ) : c.daysOpen === undefined ? (
+                          // No requisition, so no clock. Blank, never 0 --
+                          // 0 reads as "raised today" (11-Dec-2026).
+                          <span className="text-muted-foreground" title="Raised from no requisition, so there is no date to count from. Not a missing value.">
+                            &mdash;
+                          </span>
                         ) : (
                           formatCount(c.daysOpen)
                         )}
                       </Cell>
+                      {columns.includes("raised") && (
+                        <Cell>
+                          {c.raisedAt ?? (
+                            <span
+                              className="text-muted-foreground"
+                              title="Raised from no requisition, so there is no date to show. Not a missing value."
+                            >
+                              No PR
+                            </span>
+                          )}
+                        </Cell>
+                      )}
                       {columns.includes("qty") && <Cell right>{formatCount(c.qtyUnderRepair)}</Cell>}
                       {columns.includes("crit") && (
                         <Cell>
@@ -1074,6 +1184,12 @@ function PersonCell({
  */
 function VerdictCell({ row }: { row: RepairChain }) {
   const verdict = row.verdict
+  // An EMPTY verdict is judged-but-undecidable (9-Dec-2026): the backend
+  // serves "" where SAP did not hold enough to reach a view. A dash, not a
+  // sentence, and never "No concern" -- that would claim a check that could
+  // not be made on 502 of 2,088 new purchases. The hover is the only place
+  // it is spelled out, and it says so plainly rather than inventing a result.
+  const undecidable = verdict === ""
   if (!verdict || verdict === "NA" || verdict === "Awaiting price") {
     return (
       <span
@@ -1081,16 +1197,20 @@ function VerdictCell({ row }: { row: RepairChain }) {
         title={
           verdict === "Awaiting price"
             ? "Captured, waiting for the purchase order to bring a price before it is judged"
-            : "No verdict: raised before the cutover, so it was never judged"
+            : undecidable
+              ? "Judged, but SAP did not hold enough on that day to reach a view"
+              : "No verdict: raised before the cutover, so it was never judged"
         }
       >
-        {verdict ?? "NA"}
+        {undecidable ? "—" : (verdict ?? "NA")}
       </span>
     )
   }
 
+  // Only "We disagree" and "No concern" reach here now: every other state was
+  // handled above. "Not enough to tell" used to be tinted here and no longer
+  // has a word to tint.
   const disagrees = verdict === "We disagree"
-  const unsure = verdict === "Not enough to tell"
   // The verdict only. WHY is the line's own page, which is where the TL put
   // it -- and the reason here is also mechanical: this table is fixed-layout,
   // so a headline sentence in a ~100px column wraps to four or five lines and
@@ -1101,12 +1221,37 @@ function VerdictCell({ row }: { row: RepairChain }) {
       className={cn(
         "inline-flex w-fit min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
         disagrees && "border-destructive/30 bg-destructive/10 text-destructive",
-        unsure && "border-border bg-muted-foreground/10 text-muted-foreground",
-        !disagrees && !unsure && "border-border bg-muted/40 text-muted-foreground",
+        !disagrees && "border-border bg-muted/40 text-muted-foreground",
       )}
       title={row.verdictHeadline ?? verdict}
     >
       {verdict}
+    </span>
+  )
+}
+
+/**
+ * What a decision we disagree with would have avoided spending (9-Dec-2026).
+ *
+ * The whole purchase where the shelf could have met it; the excess only where
+ * a repair cost more than a replacement. Blank everywhere else, including on
+ * a line we disagree with for a reason nobody can put a figure on.
+ *
+ * NO CURRENCY SYMBOL, deliberately. The two prices behind the figure are not
+ * in the same currency -- the order's is the vendor's, SAP's is the plant's --
+ * and nothing converts. Printing "R" over that would be inventing a fact. The
+ * hover says what the number is; the column is never totalled.
+ */
+function AvoidedValueCell({ row }: { row: RepairChain }) {
+  if (row.verdictAvoidedValue === undefined) {
+    return <span className="text-muted-foreground">—</span>
+  }
+  return (
+    <span
+      className="text-[12.5px] font-semibold whitespace-nowrap text-foreground"
+      title="What this decision would have avoided spending. Avoided cost, not money recovered — the purchase went ahead. No currency is applied: the prices behind it are not all in one."
+    >
+      {i08Quantity(row.verdictAvoidedValue)}
     </span>
   )
 }

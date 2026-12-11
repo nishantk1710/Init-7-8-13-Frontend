@@ -124,13 +124,50 @@ export const NO_RESERVATION_TITLE =
   "Raised directly as a PR, with no reservation behind it, so there is nothing to show here. Not a missing value."
 
 /**
+ * No requisition behind this line at all -- the same distinction
+ * {@link hasNoReservation} draws, one document further along.
+ *
+ * A framework-order line is released against a contract and never passes
+ * through a PR: 1,799 of the 1,946 new-purchase PO lines on the 2-Dec-2026
+ * copy, clustered on a handful of 4600* orders. Every repair line has one.
+ *
+ * It matters because the alternative wording is a lie here. "Not recorded"
+ * sends somebody looking for a date SAP is withholding; there is no date
+ * because there is no PR. Measured 11-Dec-2026: EBAN carries BADAT on all
+ * 12,769 in-scope 80-series rows, 0 missing -- so a line that HAS a PR always
+ * has its date, and every blank cell is this case, not a gap in the feed.
+ */
+export function hasNoPr(c: { repairPR?: { documentNumber: string } }): boolean {
+  return !c.repairPR?.documentNumber?.trim()
+}
+
+export const NO_PR_TEXT = "No PR"
+
+export const NO_PR_TITLE =
+  "Bought without a requisition -- a framework order released against a contract -- so there is no PR and no PR date. Not a missing value."
+
+/**
  * What Days open says on a closed line (7-Dec-2026): not a count, since the
  * line is not open. "Received" where the units came back, "Closed, not
  * received" where SAP closed it with nothing received -- a received line is
  * closed too, so "Closed" alone would not say which (user, 7-Dec-2026). As
  * Expected back says it.
+ *
+ * Reads `receivedQty`, NOT `qtyUnderRepair` (11-Dec-2026). Outstanding is
+ * forced to zero on every closed line now, so the old test made all 9,504 of
+ * them read "Received" -- including the 799 SAP shut with nothing received,
+ * which is exactly the case this wording exists to name. Received is the
+ * number that still tells them apart.
+ *
+ * A backend older than 11-Dec-2026 sends no `receivedQty`; there the old test
+ * is kept, which is what it meant on that backend.
  */
-export function closedLineText(c: { lineStatus?: string | null; qtyUnderRepair?: number | null }): string | null {
+export function closedLineText(c: {
+  lineStatus?: string | null
+  qtyUnderRepair?: number | null
+  receivedQty?: number | null
+}): string | null {
   if (c.lineStatus !== "CLOSED") return null
-  return c.qtyUnderRepair === 0 ? "Received" : "Closed, not received"
+  const received = c.receivedQty ?? (c.qtyUnderRepair === 0 ? 1 : 0)
+  return received > 0 ? "Received" : "Closed, not received"
 }

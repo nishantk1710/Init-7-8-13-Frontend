@@ -23,14 +23,16 @@ export const REPAIR_REQUESTED = stageLabel("PR Raised")
 export const REPAIR_REQUESTED_SHORT = "PR raised"
 
 /** "raised today", "raised 1 day ago", "raised 12 days ago". */
-export function requestedAgo(days: number): string {
+export function requestedAgo(days: number | undefined): string {
+  if (days === undefined) return "raised on an unrecorded date"
   if (days <= 0) return "raised today"
   return `raised ${days.toLocaleString("en-US")} ${days === 1 ? "day" : "days"} ago`
 }
 
 /** The same in a narrow column, where the long form was cut off: "today",
  *  "456 d ago". The long form goes on hover. */
-export function requestedAgoShort(days: number): string {
+export function requestedAgoShort(days: number | undefined): string {
+  if (days === undefined) return "—"
   if (days <= 0) return "today"
   return `${days.toLocaleString("en-US")} d ago`
 }

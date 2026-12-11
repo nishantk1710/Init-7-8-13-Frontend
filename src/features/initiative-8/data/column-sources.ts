@@ -33,6 +33,8 @@ export const I08_COLUMN_SOURCES = {
     "Spares AI: the assistant session behind the line (R…/n for a line of a request), read from RESB-SGTXT · raised directly in SAP instead: what we make of the decision, worked out from the stock and open orders the plant held THAT DAY · NA where there is no verdict and never will be, because the line was raised before 1-Dec-2026 · Awaiting price where a repair has been captured and its purchase order has not yet priced it",
   assistantUse:
     "Spares AI: whether the reservation assistant raised the line (RESB-SGTXT names one of its sessions) or somebody raised it directly in SAP · Non-AI on every line so far, and on every new purchase for ever — no reservation raises one",
+  avoidedValue:
+    "Spares AI: what this decision would have avoided spending, where we disagree with it · the whole purchase on \"enough on the shelf\" (quantity × EKPO-NETPR, or MBEW-VERPR where no order exists yet) · the excess only on \"repair dearer than new\" (quantity × (EKPO-NETPR − MBEW-VERPR)) · avoided cost, not money recovered, and no currency is applied because the two prices are not in the same one",
   vendor: "SAP: EKKO-LIFNR (supplier) · name from LFA1-NAME1",
   requester:
     "Spares AI: the Requester box of the assistant session behind the line · otherwise SAP: RESB-WEMPF (goods recipient) on the repair order's reservation, as typed · NA on a line raised directly as a PR, which no reservation raises",
@@ -46,11 +48,13 @@ export const I08_COLUMN_SOURCES = {
     "Calculated from SAP: At vendor once a 541 on the line is attributable (MSEG), PO issued until then; PR raised while EBAN has no PO yet",
   expectedBack:
     "SAP: the earliest EKET-EINDT over the line's schedule lines · a line with no EKET row has no date agreed, which is not the same as on time",
+  raisedAt:
+    "SAP: EBAN-BADAT — the date on the requisition the line was raised from · a line bought straight off a contract has no requisition and so no date, and reads No PR",
   daysOpen:
-    "Calculated from SAP: data date − the date the line was raised (EKKO-AEDAT; EKPO's own creation date is not delivered) · a closed line (EKPO-ELIKZ) reads Received, or Closed, not received where nothing came back",
+    "Calculated from SAP: data date − EBAN-BADAT, the date the line's requisition was raised · blank where the line has no requisition (bought off a contract), since there is nothing to count from · a closed line (EKPO-ELIKZ) reads Received, or Closed, not received where nothing came back",
   declaration: "Spares AI: the condition declared in the reservation assistant, by whoever took the faulty unit out",
   qtyUnderRepair:
-    "Calculated from SAP: EKPO-MENGE less what has been received against the line (MSEG 101 less 102, less 122 plus 123)",
+    "Calculated from SAP: EKPO-MENGE less what has come back (MSEG 101 less 102, less 122 plus 123) · zero once SAP marks the line Delivery completed (EKPO-ELIKZ), since nothing more is expected · called Outstanding because the same column covers new purchases, where nothing is under repair",
   criticality:
     "SAP: the ZMM065 criticality report, uploaded per plant — a report, not a field on the material master, so a plant with none reads Not rated",
 

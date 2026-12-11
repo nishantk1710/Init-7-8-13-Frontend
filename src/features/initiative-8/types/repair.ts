@@ -97,6 +97,70 @@ export interface RepairVerdictFinding {
   detail: string
   /** The documents and figures it rests on. */
   evidence: string[]
+  /**
+   * The documents themselves, as a table (9-Dec-2026).
+   *
+   * The TL's ruling: a finding reading "14 already ordered, across 2 line(s)"
+   * could be believed or disbelieved and never checked. This names the orders,
+   * their dates and what each one counted, so a reader can take a row into
+   * SAP and look.
+   *
+   * Already formatted by the backend, cells and all. Nothing here works a
+   * figure out, so there is one place a figure can be wrong. Absent where the
+   * rule had no documents to show, and on every finding judged before the
+   * working existed.
+   */
+  table?: RepairVerdictTable
+}
+
+/** The documents under one finding. `total` is summed from the rows above it,
+ *  never quoted from elsewhere: a reader adds the column up and the line
+ *  underneath has to agree with their arithmetic. */
+export interface RepairVerdictTable {
+  columns: string[]
+  rows: string[][]
+  /** The figure the rule fired on, as the rows add up to it. */
+  total?: string
+  /** What was left out, and why — never silence. */
+  note?: string
+}
+
+/**
+ * The day's figures a verdict rests on (9-Dec-2026).
+ *
+ * Stored from the day the line was first seen and never recomputed, including
+ * when a rule changes and the verdict over them is redone. The verdict is an
+ * opinion; these are a record of what was on the shelf.
+ *
+ * Quantities arrive as SAP stores them, to three decimal places, so they are
+ * formatted before they are shown.
+ */
+export interface RepairVerdictFigures {
+  /** The day judged on. */
+  day?: string
+  /** `RESB_CRDAT` or `EBAN_BADAT` — which document dated it. */
+  dayBasis?: string
+  stockOnDay?: string
+  /** The rewind ran out of movements and stopped at zero: a floor, not a
+   *  measurement, and the page has to say so. */
+  stockIsFloor?: boolean
+  /** Damaged units on the shelf today and no valuation type in MSEG, so how
+   *  many of the rebuilt units were serviceable cannot be known. */
+  stockConditionUnknown?: boolean
+  /** MARC-MINBE, only where it is maintained. Absent means the part is not
+   *  planned to one — not that it is zero. */
+  reorderPoint?: string
+  /** Supply that could be relied on: ordered, undelivered, still inside the
+   *  date the vendor promised. */
+  openPoOnDay?: string
+  openPoLines?: number
+  /** Everything still open, late and undated included. */
+  openPoAll?: string
+  /** False when no PO line of the part could be dated, so open supply is
+   *  unknown rather than nil. */
+  poDatingKnown?: boolean
+  lineValue?: string
+  newPrice?: string
 }
 
 /**
@@ -116,30 +180,6 @@ export type RegisterLineStatus = "OPEN" | "CLOSED"
  * item category. The two were measured to agree on every in-scope line.
  */
 export type RegisterLineType = "REPAIR" | "NEW_PURCHASE"
-
-/**
- * Where a repair line stands against the material's planned delivery time.
- *
- * Served by `GET /api/i8/register` as `leadTimeStatus`. A **second,
- * independent** signal, not a fallback for `OverdueStatus`: one asks whether
- * the line passed the date somebody promised on the PO, this asks whether it
- * has taken longer than this material normally takes. A row can be `ON_TIME`
- * and `BEYOND_LEAD_TIME` at once — that disagreement is the finding, not an
- * error to resolve away, and it is why the check runs on every line rather
- * than only the 63 with no agreed date.
- *
- * The benchmark is `MARC.PLIFZ` (planned delivery time, calendar days, PO to
- * received) — the same field Initiative 07 uses, so the two initiatives cannot
- * report different turnarounds for the same part.
- *
- * `NO_LEAD_TIME` means there is nothing to compare against, and covers every
- * Gamsberg line: the planning extract omits plant 1500 entirely. Render it as
- * "not known", never as "fine".
- */
-export type LeadTimeStatus =
-  | "WITHIN_LEAD_TIME"
-  | "BEYOND_LEAD_TIME"
-  | "NO_LEAD_TIME"
 
 /**
  * A single repairable material's repair chain — the core entity behind the
@@ -186,7 +226,23 @@ export interface RepairChain {
 
   /** Units out for repair: the whole ordered quantity until SAP closes the
    *  line (0 on a closed scenario fixture). */
+  /**
+   * Still to come: ordered less received, and ZERO once SAP closes the line.
+   *
+   * Shown as "Outstanding" (user, 11-Dec-2026). It was "Under repair", which
+   * was only ever true on a repair line -- and the register carries more new
+   * purchases than repairs, where nothing is being repaired at all. One
+   * column, one name, true on every row.
+   *
+   * The field keeps its old name here and on the wire: renaming it is 73 call
+   * sites across both repos and the assistant, for no behaviour change.
+   */
   qtyUnderRepair: number
+  /** EKPO.MENGE. Zero on a requisition with no PO yet. */
+  orderedQty?: number
+  /** How many came back. The number that tells a closed line that was
+   *  received from one SAP simply shut -- both read 0 outstanding. */
+  receivedQty?: number
   repairPR: SAPDocumentReference
   repairPO?: SAPDocumentReference
 
@@ -253,6 +309,25 @@ export interface RepairChain {
   verdictFindings?: RepairVerdictFinding[]
   // (RepairVerdictFinding is declared below, beside the other row-level shapes.)
 
+  /**
+   * What this decision would have avoided spending, where we disagree with it
+   * (9-Dec-2026). The whole purchase on "enough on the shelf"; the excess only
+   * on "repair dearer than new". Absent on every other line.
+   *
+   * Avoided cost, not money recovered — the purchase happened. The column is
+   * worded to match.
+   *
+   * Carries no currency, because the two figures behind it do not: the unit
+   * price is the order's, the new price is the plant's. Shown per line and
+   * never totalled.
+   */
+  verdictAvoidedValue?: number
+
+  /** The shelf, the order book and the prices as they stood the day the line
+   *  was raised (9-Dec-2026). Absent on a line that was never judged — raised
+   *  before the cutover, or not yet captured. */
+  verdictFigures?: RepairVerdictFigures
+
   /** `Captured` where the shelf was read within the hour of the line being
    *  raised; `Rebuilt` where it was worked back from today's figures. The
    *  detail page says which, so an inference is never read as a record. */
@@ -261,13 +336,6 @@ export interface RepairChain {
   /** False on a repair judged without ever getting a price — the page says so
    *  rather than implying the check passed. */
   verdictPriceChecked?: boolean
-
-  /**
-   * The register noticed something about this part at this plant; the detail
-   * page says what. Absent means no — from an older backend, and on the great
-   * majority of rows, which is the normal answer rather than a gap.
-   */
-  flagged?: boolean
 
   /**
    * EBAN.ERNAM — who keyed the requisition in. Often a desk (REP, GINCO) on a
@@ -363,7 +431,6 @@ export interface RepairChain {
    * Independent of `overdueStatus` — see the type's own note. Optional because
    * the mock-data path does not produce it.
    */
-  leadTimeStatus?: LeadTimeStatus
 
   /**
    * How long this repair has been out: whole days from the repair PO line's
@@ -376,14 +443,20 @@ export interface RepairChain {
    * line then leaves the register. The backend serves the same number as
    * `daysElapsed`, and `agingBucket` is the band this falls in.
    */
-  daysOpen: number
-  agingBucket: AgingBucket
+  daysOpen?: number
+  /**
+   * Undefined on a line raised from no requisition (11-Dec-2026). There is no
+   * date to count from, and 0 would read as "raised today" on the 1,799
+   * contract-release lines that have one.
+   */
+  agingBucket?: AgingBucket
 
   /**
    * The repair's duration so far: raised to the reference date. The same clock
    * as `daysOpen`.
    *
-   * This is what `leadTimeStatus` and `daysOverLeadTime` are computed from.
+   * A neutral fact only: nothing has judged a line against it since the
+   * lead-time verdict was removed on 11-Dec-2026.
    * Optional because the mock-data path does not produce it.
    */
   daysElapsed?: number
@@ -407,9 +480,20 @@ export interface RepairChain {
    * Undefined when there is no lead time to measure against — NOT 0, so an
    * unmeasurable line cannot average in as "finished exactly on time".
    */
-  daysOverLeadTime?: number
-  raisedAt: string
+  /** Undefined where the line has no requisition behind it. */
+  raisedAt?: string
   poIssuedAt?: string
+
+  /**
+   * EBAN.BADAT: the day this part was asked for, as the Facts table shows it.
+   *
+   * Undefined when the line has no requisition at all -- a framework-order
+   * line released against a contract, 1,799 of the 1,946 new-purchase PO lines
+   * on the 2-Dec-2026 copy. The screen says "No PR" there rather than "Not
+   * recorded": nothing is missing, no PR was ever raised, and the two read
+   * very differently to somebody deciding whether to go and look for one.
+   */
+  prRaisedAt?: string
   sentToVendorAt?: string
 
   /**

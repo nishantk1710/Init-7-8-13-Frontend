@@ -56,13 +56,11 @@ function apiRow(overrides: Partial<ApiRepairChain> = {}): ApiRepairChain {
     vendorName: null,
     repairStatus: "PO Issued",
     overdueStatus: "OVERDUE",
-    leadTimeStatus: "BEYOND_LEAD_TIME",
     declarationStatus: "Required",
     daysOpen: 526,
     agingBucket: "60+",
     leadTimeDays: 31,
     daysElapsed: 526,
-    daysOverLeadTime: 495,
     daysInCurrentStage: 526,
     daysRemainingInRepair: -500,
     raisedAt: "2025-04-07",
@@ -97,6 +95,88 @@ describe("toRepairChain", () => {
     expect(chain.stockOnHand).toBe(4)
     expect(chain.repairCost).toBe(8914.34)
     expect(chain.qtyUnderRepair).toBe(1)
+  })
+
+  describe("the verdict's working and figures (9-Dec-2026)", () => {
+    it("carries the documents a finding was reached from", () => {
+      const chain = toRepairChain(
+        apiRow({
+          verdictFindings: [
+            {
+              code: "SUPPLY_ON_ORDER",
+              headline: "Enough was already on order that day",
+              detail: "14 already ordered",
+              evidence: ["Open purchase-order quantity rebuilt as at 2026-11-05"],
+              table: {
+                columns: ["Purchase order", "Counted"],
+                rows: [["4500000001/10", "10"]],
+                total: "14 counted across 2 line(s)",
+                note: null,
+              },
+            },
+          ],
+        }),
+      )
+
+      const table = chain.verdictFindings?.[0].table
+      expect(table?.rows).toEqual([["4500000001/10", "10"]])
+      expect(table?.total).toBe("14 counted across 2 line(s)")
+      // null on the wire, absent in the domain -- the page tests for presence.
+      expect(table?.note).toBeUndefined()
+    })
+
+    it("leaves the working out where the rule had no documents to show", () => {
+      const chain = toRepairChain(
+        apiRow({
+          verdictFindings: [
+            { code: "DEARER_THAN_NEW", headline: "h", detail: "d", evidence: [], table: null },
+          ],
+        }),
+      )
+      expect(chain.verdictFindings?.[0].table).toBeUndefined()
+    })
+
+    it("carries the day's figures, which were stored and never shown", () => {
+      const chain = toRepairChain(
+        apiRow({
+          verdictFigures: {
+            day: "2026-11-05",
+            dayBasis: "EBAN_BADAT",
+            stockOnDay: "4.000",
+            stockIsFloor: false,
+            reorderPoint: null,
+            openPoOnDay: "14.000",
+            openPoLines: 2,
+            poDatingKnown: true,
+          },
+        }),
+      )
+
+      expect(chain.verdictFigures?.stockOnDay).toBe("4.000")
+      expect(chain.verdictFigures?.openPoLines).toBe(2)
+      // Absent, not zero: the part is not planned to a reorder point.
+      expect(chain.verdictFigures?.reorderPoint).toBeUndefined()
+    })
+
+    it("reads a missing poDatingKnown as yes, not as unknown", () => {
+      // A backend that does not send it is one where every line could be
+      // dated. Defaulting the other way would print "Unknown" on every row.
+      const chain = toRepairChain(apiRow({ verdictFigures: { stockOnDay: "1.000" } }))
+      expect(chain.verdictFigures?.poDatingKnown).toBe(true)
+    })
+
+    it("carries what the decision would have avoided", () => {
+      const chain = toRepairChain(apiRow({ verdictAvoidedValue: "1800.00" }))
+      expect(chain.verdictAvoidedValue).toBe(1800)
+    })
+
+    it("leaves it out on a line we do not disagree with", () => {
+      expect(toRepairChain(apiRow({ verdictAvoidedValue: null })).verdictAvoidedValue).toBeUndefined()
+    })
+
+    it("carries no figures for a line that was never judged", () => {
+      expect(toRepairChain(apiRow()).verdictFigures).toBeUndefined()
+    })
   })
 
   it("keeps a missing repair cost as undefined, never as R 0.00", () => {
@@ -668,18 +748,71 @@ describe("registerRowsToCsv", () => {
       toRepairChain(apiRow({ stockOnHand: null, reorderPoint: null, criticality: null })),
     ])
     const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
-    expect(cell("Stock on hand")).toBe("")
-    expect(cell("Reorder point")).toBe("")
     expect(cell("Criticality")).toBe("")
   })
 
-  it("carries the overdue status and the lead-time verdict", () => {
+  it("exports the verdict as its own column, beside the money it earned", () => {
+    // One column on screen carries the session OR the verdict; a spreadsheet
+    // is filtered a column at a time, so they are two here (10-Dec-2026).
+    const [row] = registerRowsToCsv([
+      toRepairChain(apiRow({ verdict: "We disagree", verdictAvoidedValue: "1800.00" })),
+    ])
+    const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
+    expect(cell("Verdict")).toBe("We disagree")
+    expect(cell("Would have avoided")).toBe(1800)
+  })
+
+  it("leaves the verdict blank where there was nothing to conclude", () => {
+    // The backend serves "" there, and the screen shows a dash. Never "No
+    // concern", which would claim a check that could not be made.
+    const [row] = registerRowsToCsv([toRepairChain(apiRow({ verdict: "" }))])
+    expect(row[REGISTER_CSV_HEADERS.indexOf("Verdict")]).toBe("")
+  })
+
+  describe("the shelf as it stood when the line was raised (9-Dec-2026)", () => {
+    const cell = (row: (string | number)[], header: string) =>
+      row[REGISTER_CSV_HEADERS.indexOf(header)]
+
+    it("writes the figures down from the day, not today's", () => {
+      const [row] = registerRowsToCsv([
+        toRepairChain(
+          apiRow({
+            stockOnHand: "99.000",
+            reorderPoint: "99.000",
+            verdictFigures: { stockOnDay: "4.000", reorderPoint: "2.000" },
+          }),
+        ),
+      ])
+      expect(cell(row, "Stock on hand when raised")).toBe("4.000")
+      expect(cell(row, "Reorder point when raised")).toBe("2.000")
+    })
+
+    it("says NA where we were not reading when the line was raised", () => {
+      const [row] = registerRowsToCsv([toRepairChain(apiRow({ stockOnHand: "99.000" }))])
+      expect(cell(row, "Stock on hand when raised")).toBe("NA")
+      expect(cell(row, "Reorder point when raised")).toBe("NA")
+    })
+
+    it("tells a part with no reorder point from a line we never read", () => {
+      // Different answers. "NA" is we were not looking; "Not planned" is we
+      // looked and SAP holds no reorder point for that part -- which is most
+      // of the series.
+      const [row] = registerRowsToCsv([
+        toRepairChain(apiRow({ verdictFigures: { stockOnDay: "4.000", reorderPoint: null } })),
+      ])
+      expect(cell(row, "Stock on hand when raised")).toBe("4.000")
+      expect(cell(row, "Reorder point when raised")).toBe("Not planned")
+    })
+  })
+
+  it("carries the overdue status, the one kind of late there is", () => {
+    // "Lead-time status" and "Days over lead time" left the export on
+    // 11-Dec-2026 with the verdict behind them; the planned time itself stays.
     const [row] = registerRowsToCsv([toRepairChain(apiRow())])
     const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
     expect(cell("Overdue status")).toBe("Overdue")
-    // The label the screen shows, matching the overdue column beside it --
-    // not the raw enum.
-    expect(cell("Lead-time status")).toBe("Beyond")
+    expect(REGISTER_CSV_HEADERS).not.toContain("Lead-time status")
+    expect(REGISTER_CSV_HEADERS).not.toContain("Days over lead time")
     expect(cell("Repair PO")).toBe("4500001052/1310")
   })
 
@@ -717,21 +850,12 @@ describe("registerRowsToCsv", () => {
     expect(cell(pr, "Repair PO")).toBe("")
   })
 
-  it("exports no lead-time verdict where there is no benchmark", () => {
-    // An empty cell, never "NO_LEAD_TIME": a spreadsheet filter would otherwise
-    // group every unmaintained material in with the real verdicts, and every
-    // Gamsberg line lands here.
-    const [row] = registerRowsToCsv([toRepairChain(apiRow({ leadTimeStatus: "NO_LEAD_TIME" }))])
-    const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
-    expect(cell("Lead-time status")).toBe("")
-  })
-
   it("follows the screen: status first, declaration next, reference columns last", () => {
     const at = (header: string) => REGISTER_CSV_HEADERS.indexOf(header)
     expect(at("Repair status")).toBeLessThan(at("Declaration status"))
     // Not "Repair PR": it names the row, so it sits second, beside the
     // material -- not among the reference columns at the end.
-    for (const reference of ["Criticality", "Stock on hand", "Reorder point", "Repair PO"]) {
+    for (const reference of ["Criticality", "Repair PO"]) {
       expect(at(reference)).toBeGreaterThan(at("Declared at"))
     }
   })
@@ -890,13 +1014,11 @@ describe("repair PRs with no PO yet (27-Oct-2026)", () => {
       vendorName: null,
       repairStatus: "PR Raised",
       overdueStatus: "NOT_ORDERED",
-      leadTimeStatus: "NO_LEAD_TIME",
       daysOpen: 12,
       daysElapsed: 12,
       daysInCurrentStage: 12,
       agingBucket: "0-15",
       daysRemainingInRepair: null,
-      daysOverLeadTime: null,
       raisedAt: "2026-05-28",
       poIssuedAt: null,
       expectedReturn: null,

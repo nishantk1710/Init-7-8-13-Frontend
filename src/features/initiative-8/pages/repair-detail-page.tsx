@@ -25,12 +25,19 @@ import { Actor, StatusDot } from "@/features/initiative-8/components/kit/status"
 import { REGISTER_RETURN_KEY } from "@/features/initiative-8/components/repair-register-table"
 import { REGISTER_PATH } from "@/features/initiative-8/data/live-register"
 import { isRepairRequestId } from "@/features/initiative-8/data/live-repair-detail"
-import type { RepairChain } from "@/features/initiative-8/types/repair"
-import { conditionLabel, humanize, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
+import type {
+  RepairChain,
+  RepairVerdictFigures,
+  RepairVerdictTable,
+} from "@/features/initiative-8/types/repair"
+import { conditionLabel, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import {
+  NO_PR_TEXT,
+  NO_PR_TITLE,
   NO_RESERVATION_TITLE,
   NO_USER_TEXT,
   closedLineText,
+  hasNoPr,
   hasNoReservation,
   poCreatedBy,
   prRaisedBy,
@@ -48,7 +55,7 @@ import {
   isRepairOverdue,
   vendorLabel,
 } from "@/features/initiative-8/utils/status"
-import type { MaterialHistoryRow, RegisterSignal } from "@/features/initiative-8/data/live-repair-detail"
+import type { MaterialHistoryRow } from "@/features/initiative-8/data/live-repair-detail"
 import { cn, formatMoney } from "@/lib/utils"
 
 export type RepairDetailPageProps = {
@@ -61,7 +68,6 @@ export type RepairDetailPageProps = {
     chain: RepairChain
     timeline: TimelineEvent[]
     history?: MaterialHistoryRow[]
-    signals?: RegisterSignal[]
   }
   /** Set when the fetch failed. Rendered as a failure, never as "not found". */
   loadError?: string | null
@@ -171,6 +177,10 @@ export function RepairDetailPage({
   // No PO yet: nothing to declare against, no vendor to chase, no date agreed.
   const requested = isPrOnly(chain)
   const isPurchase = chain.lineType === "NEW_PURCHASE"
+  // No requisition behind the line at all, which is not the same as one whose
+  // date SAP never sent -- see hasNoPr. Both the Repair PR row and the date
+  // below it read off this.
+  const noPr = hasNoPr(chain)
   const banner = requested ? repairRequestBanner(chain) : null
   // The split only when the backend knows it: false means only the total is
   // known, and the total is then what the page shows.
@@ -221,7 +231,7 @@ export function RepairDetailPage({
         // is nothing to be late against and nothing will chase it.
         <Banner tone="warn" icon={<Calendar className="mt-0.5 size-[18px] shrink-0" />}>
           <b className="font-semibold">No return date agreed.</b> This line can never read as late, so nothing will
-          chase it. It has been open {plural(chain.daysOpen, "day")}.
+          chase it.{chain.daysOpen !== undefined && ` It has been open ${plural(chain.daysOpen, "day")}.`}
         </Banner>
       )}
       {chain.declarationStatus === "Flagged" && (
@@ -238,7 +248,13 @@ export function RepairDetailPage({
           {chain.daysInCurrentStage !== undefined ? `, for ${plural(chain.daysInCurrentStage, "day")}` : ""}
         </span>
         {/* A closed line is not open (7-Dec-2026): it says what became of it. */}
-        <span>{closed ? closedLineText(chain) : `Open ${plural(chain.daysOpen, "day")}`}</span>
+        <span title={chain.daysOpen === undefined ? "Raised from no requisition, so there is no date to count from. Not a missing value." : undefined}>
+          {closed
+            ? closedLineText(chain)
+            : chain.daysOpen === undefined
+              ? "Open, no date to count from"
+              : `Open ${plural(chain.daysOpen, "day")}`}
+        </span>
         <span className="inline-flex items-center gap-1.5">
           Declaration
           <StatusDot tone={declarationDisplay(chain.declarationStatus).tone}>
@@ -307,8 +323,16 @@ export function RepairDetailPage({
                   </Fact>
                 </>
               )}
+              {/* A line with no requisition rendered an EMPTY cell here until
+                  11-Dec-2026 -- the backend sends documentNumber "" and
+                  docRef returned "". A blank reads as a field somebody forgot;
+                  it is the commonest shape on the new-purchase half. */}
               <Fact label="Repair PR">
-                <span className="font-mono text-[13.5px]">{docRef(chain.repairPR)}</span>
+                {noPr ? (
+                  <Faint title={NO_PR_TITLE}>{NO_PR_TEXT}</Faint>
+                ) : (
+                  <span className="font-mono text-[13.5px]">{docRef(chain.repairPR)}</span>
+                )}
               </Fact>
               <Fact label="PR raised by">
                 <PersonFact
@@ -370,7 +394,7 @@ export function RepairDetailPage({
               {/* AFNAM is the department code on a repair PR and a desk tag
                   (REP, GINCO, OAR) on a new-buy one, so the label changes with
                   the row rather than calling a desk a department. */}
-              <Fact label={isPurchase ? "Raised for" : "Department"} wide>
+              <Fact label={isPurchase ? "Raised for" : "Department"} wrap>
                 {chain.requester ? (
                   <span title={requesterText(chain)}>
                     <span className="font-mono text-[13.5px]">{chain.requester}</span>
@@ -380,8 +404,44 @@ export function RepairDetailPage({
                   <Faint>Not recorded</Faint>
                 )}
               </Fact>
-              <Fact label={requested ? "PR raised on" : "Open since"}>{chain.poIssuedAt ?? chain.raisedAt}</Fact>
-              <Fact label="Under repair">{i08Quantity(chain.qtyUnderRepair)}</Fact>
+              {/* Was `requested ? "PR raised on" : "Open since"` over
+                  `poIssuedAt ?? raisedAt` until 11-Dec-2026, so every PO row
+                  showed the PO header's date (EKKO.AEDAT) under a label about
+                  being open -- a different question from the one it looked
+                  like it was answering, and never the PR's date even though
+                  the PR is two rows above. Ruled by the user: show when the
+                  part was asked for, on every row, or say why there is none.
+
+                  The PO's own date is still on the page, in the timeline.
+
+                  NB the old value was the PO HEADER date whatever the code
+                  looked like. `raisedAt` reads EKPO.ERDAT and falls back to
+                  the header, and SAP does not send ERDAT at all -- it is not
+                  among raw_ekpo's 20 columns, so the view serves it null on
+                  all 543,308 rows (checked 11-Dec-2026). `poIssuedAt` and
+                  `raisedAt` are therefore the same date on every PO line, and
+                  "Days open" counts from it too. */}
+              <Fact label="PR raised on">
+                {chain.prRaisedAt ? (
+                  <span title="EBAN-BADAT: the day the requisition was raised in SAP.">
+                    {chain.prRaisedAt}
+                  </span>
+                ) : noPr ? (
+                  <Faint title={NO_PR_TITLE}>{NO_PR_TEXT}</Faint>
+                ) : (
+                  // Nothing on the 2-Dec-2026 copy reaches this: BADAT is set
+                  // on all 12,769 in-scope 80-series PRs. Kept because 0 today
+                  // is not 0 forever, and a PR whose date went missing is a
+                  // feed gap -- which is what this wording means.
+                  <Faint title="EBAN-BADAT. This line has a PR, but SAP sent no date on it.">
+                    Not recorded
+                  </Faint>
+                )}
+              </Fact>
+              {/* Usable and damaged have to land on ONE row -- they are read
+                  against each other. "Under repair" sat between them and the
+                  pair fell across two rows, so it moved below them
+                  (10-Dec-2026). */}
               {stockSplit ? (
                 // Usable and damaged, as the assistant shows them, when the
                 // backend knows the split; the total alone when it does not.
@@ -398,6 +458,42 @@ export function RepairDetailPage({
                   {chain.stockOnHand !== undefined ? i08Quantity(chain.stockOnHand) : <Faint>Not recorded</Faint>}
                 </Fact>
               )}
+              {/* Three numbers, not one (user, 11-Dec-2026). "Under repair"
+                  alone could not tell a line that came back from one SAP shut
+                  with nothing received -- both read 0 once Outstanding is
+                  zeroed on a closed line. Received is what separates them.
+
+                  Three facts replace one, so the grid stays even and keeps no
+                  hole (the 10-Dec-2026 fix). */}
+              <Fact label="Ordered">
+                {chain.orderedQty ? (
+                  i08Quantity(chain.orderedQty)
+                ) : (
+                  <Faint title="No purchase order on this line yet, so nothing has been ordered.">
+                    Not ordered yet
+                  </Faint>
+                )}
+              </Fact>
+              <Fact label="Received">
+                {chain.receivedQty === undefined ? (
+                  <Faint>Not recorded</Faint>
+                ) : (
+                  i08Quantity(chain.receivedQty)
+                )}
+              </Fact>
+              {/* "Outstanding", not "Under repair": the same column covers new
+                  purchases, where nothing is being repaired. */}
+              <Fact label="Outstanding">
+                <span
+                  title={
+                    closed
+                      ? "SAP has closed this line, so nothing more is expected. Compare Ordered with Received to see what came back."
+                      : "Ordered less received: what has still to come."
+                  }
+                >
+                  {i08Quantity(chain.qtyUnderRepair)}
+                </span>
+              </Fact>
               <Fact label="Reorder point">
                 {chain.reorderPoint !== undefined ? i08Quantity(chain.reorderPoint) : <Faint>Not recorded</Faint>}
               </Fact>
@@ -425,14 +521,16 @@ export function RepairDetailPage({
                   plural(chain.newUnitLeadTimeDays, "day")
                 )}
               </Fact>
-              <Fact label="Criticality">{chain.criticality ? humanize(chain.criticality) : <Faint>Not rated</Faint>}</Fact>
+              {/* No Criticality here since 10-Dec-2026, ruled off the screen.
+                  It left the register's filters on 7-Dec and this was the last
+                  place it still showed. The field is still served and still in
+                  the export -- only the fact is gone. */}
             </dl>
           </Card>
         </div>
       </div>
 
       <WhatWeWouldHaveSaid row={chain} />
-      <WhatTheRegisterNoticed signals={detail.signals ?? []} />
       <MaterialHistory rows={detail.history ?? []} material={chain.material.materialCode} />
     </I08Page>
   )
@@ -462,6 +560,124 @@ export function RepairDetailPage({
  * worth keeping: that card is about the PART at this plant, this one is about
  * THIS decision on the day it was taken. Same shape, different question.
  */
+/**
+ * The documents a finding was reached from (9-Dec-2026).
+ *
+ * The TL's ruling: "14 already ordered, across 2 line(s)" could be believed or
+ * disbelieved and never checked. These are the orders, so a reader can take a
+ * row into SAP and look at it.
+ *
+ * Every cell is formatted by the backend. Nothing here works a figure out --
+ * a screen that recomputed a total would be a second place for it to be
+ * wrong, and the one underneath is summed from the rows above it.
+ */
+function VerdictWorking({ table }: { table: RepairVerdictTable }) {
+  if (table.rows.length === 0) return null
+
+  return (
+    <div className="mt-2.5 border-t border-foreground/10 pt-2.5">
+      {/* Scrolls rather than wraps: six columns of document numbers and dates
+          squeezed into a phone width turn every row into four lines. */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse text-[12.5px]">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              {table.columns.map((column) => (
+                <th key={column} className="pr-3 pb-1 font-medium whitespace-nowrap">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((cells, index) => (
+              <tr key={`${cells[0]}-${index}`} className="border-t border-foreground/10">
+                {cells.map((cell, cellIndex) => (
+                  <td
+                    key={cellIndex}
+                    className={
+                      cellIndex === 0
+                        ? "py-1 pr-3 font-medium whitespace-nowrap text-foreground"
+                        : "py-1 pr-3 text-foreground"
+                    }
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {table.total ? (
+        <p className="mt-1.5 text-[12.5px] font-semibold text-foreground">{table.total}</p>
+      ) : null}
+      {table.note ? (
+        <p className="mt-1 text-[12.5px] text-muted-foreground">{table.note}</p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The shelf and the order book as they stood the day the line was raised.
+ *
+ * These were stored from the first day the verdict existed and shown nowhere,
+ * so the card could say "we disagree" without ever saying what it had looked
+ * at (9-Dec-2026). They are a record, not an opinion: a rule change rewrites
+ * the verdict over them and never touches them.
+ */
+function TheDaysFigures({ figures }: { figures: RepairVerdictFigures }) {
+  const cells: Array<{ label: string; value: string; note?: string }> = [
+    {
+      label: "On the shelf",
+      value: i08Quantity(figures.stockOnDay),
+      note: figures.stockIsFloor
+        ? "The movement history ran out, so this is a floor, not a count"
+        : figures.stockConditionUnknown
+          ? "Damaged units on the shelf and no valuation type in SAP, so how many were usable cannot be known"
+          : undefined,
+    },
+    {
+      label: "Reorder point",
+      value: i08Quantity(figures.reorderPoint),
+      note: figures.reorderPoint ? undefined : "This part is not planned to one",
+    },
+    {
+      label: "Already on order",
+      value: figures.poDatingKnown
+        ? `${i08Quantity(figures.openPoOnDay)}${
+            figures.openPoLines ? ` on ${plural(figures.openPoLines, "line")}` : ""
+          }`
+        : "Unknown",
+      note: figures.poDatingKnown
+        ? figures.openPoAll && figures.openPoAll !== figures.openPoOnDay
+          ? `${i08Quantity(figures.openPoAll)} was open in all; the rest was late or had no promised date`
+          : undefined
+        : "No order line of this part carried a creation date",
+    },
+  ]
+
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-muted/30 px-4 py-3">
+      <p className="text-[12.5px] font-semibold text-foreground">
+        {figures.day ? `What we looked at, as at ${i08Date(figures.day)}` : "What we looked at"}
+      </p>
+      <div className="mt-2 grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
+        {cells.map((cell) => (
+          <div key={cell.label}>
+            <p className="text-[12px] text-muted-foreground">{cell.label}</p>
+            <p className="text-[14px] font-semibold text-foreground">{cell.value}</p>
+            {cell.note ? (
+              <p className="mt-0.5 text-[11.5px] text-muted-foreground">{cell.note}</p>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
   const verdict = row.verdict
   if (!verdict || verdict === "Non-AI" || verdict === "NA") return null
@@ -473,6 +689,45 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
     <Card className="mt-4 px-5 pt-4.5 pb-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-[15.5px] font-semibold text-foreground">What we would have said</h2>
+        {/* The same ⓘ the register's column headers carry: where every figure
+            on this card comes from in SAP, and how the money is worked out.
+            Asked for 10-Dec-2026, before the card went in front of a client --
+            the first question any of these findings invites is "says who?". */}
+        <InfoPopover title="Where these figures come from" align="start">
+          <p>
+            <strong className="text-foreground">The day.</strong> The repair order&rsquo;s creation
+            date (RESB-CRDAT) where one dated the line, otherwise the requisition date
+            (EBAN-BADAT).
+          </p>
+          <p>
+            <strong className="text-foreground">On the shelf.</strong> MARD-LABST, unrestricted
+            stock summed across every storage location at that plant. SAP keeps no history for it,
+            so today&rsquo;s balance is taken and each movement (MSEG) posted on or after the day is
+            undone. The table under the finding shows that sum.
+          </p>
+          <p>
+            <strong className="text-foreground">Reorder point.</strong> MARC-MINBE at that plant,
+            and only where it is maintained &mdash; 295 of 3,256 parts. It is read as it stands
+            today; SAP keeps no history for it either.
+          </p>
+          <p>
+            <strong className="text-foreground">Repair cost.</strong> EKPO-NETPR divided by
+            EKPO-PEINH on the purchase order the requisition became.
+          </p>
+          <p>
+            <strong className="text-foreground">New price.</strong> MBEW-VERPR divided by
+            MBEW-PEINH, from the NEW valuation row where the part is split valuated. The R1.00
+            placeholder is excluded, and a split part with no NEW row is left out rather than
+            guessed at.
+          </p>
+          <p>
+            <strong className="text-foreground">What it would have avoided.</strong> Enough on the
+            shelf &mdash; the whole purchase, quantity &times; unit price. Repair dearer than new
+            &mdash; the excess only, quantity &times; (repair &minus; new). No currency is applied:
+            the purchase order is priced in the vendor&rsquo;s currency and MBEW in the
+            plant&rsquo;s.
+          </p>
+        </InfoPopover>
         {/* Where the day's figures came from. An inference must never be read
             as a record, so the card says which it was rather than leaving the
             reader to assume. */}
@@ -485,7 +740,26 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
         ) : null}
       </div>
 
-      {findings.length === 0 ? (
+      {row.verdictFigures ? <TheDaysFigures figures={row.verdictFigures} /> : null}
+
+      {verdict === "Awaiting price" ? (
+        /* NOT the green tick. This line has not been judged yet -- its
+           purchase order has not brought a price -- and a clean result is a
+           thing we have not reached, not a thing we found. The figures above
+           are real and are shown; the verdict over them is not. Caught
+           9-Dec-2026, when those figures went on the card and sat directly
+           above a tick saying nothing argued against the line. */
+        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 px-4 py-3">
+          <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <p className="text-[14px] font-semibold text-foreground">{verdict}</p>
+            <p className="mt-0.5 text-[13px] text-foreground">
+              The figures above were taken down on the day. This line is waiting for its purchase
+              order to bring a price before it is judged against what a new one costs.
+            </p>
+          </div>
+        </div>
+      ) : findings.length === 0 ? (
         <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-i08-good-border bg-i08-good-tint px-4 py-3">
           <CircleCheck className="mt-0.5 size-4 shrink-0 text-i08-good-ink" aria-hidden="true" />
           <div>
@@ -536,6 +810,7 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
                       ))}
                     </ul>
                   )}
+                  {finding.table ? <VerdictWorking table={finding.table} /> : null}
                 </div>
               </div>
             </div>
@@ -551,52 +826,6 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
           a new one costs.
         </p>
       ) : null}
-    </Card>
-  )
-}
-
-function WhatTheRegisterNoticed({ signals }: { signals: RegisterSignal[] }) {
-  return (
-    <Card className="mt-4 px-5 pt-4.5 pb-5">
-      <h2 className="text-[15.5px] font-semibold text-foreground">What the register noticed</h2>
-      {signals.length === 0 ? (
-        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-i08-good-border bg-i08-good-tint px-4 py-3">
-          <CircleCheck className="mt-0.5 size-4 shrink-0 text-i08-good-ink" aria-hidden="true" />
-          <div>
-            <p className="text-[14px] font-semibold text-i08-good-ink">Nothing to query on this line</p>
-            <p className="mt-0.5 text-[13px] text-foreground">
-              No earlier request for this part is still waiting, and no repair of it is past its
-              promised date.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-col gap-2.5">
-          {signals.map((signal) => (
-            <div
-              key={signal.code}
-              className="rounded-lg border border-i08-warn-border bg-i08-warn-tint px-4 py-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-i08-warn-ink" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-i08-warn-ink">{signal.headline}</p>
-                  <p className="mt-0.5 text-[13px] text-foreground">{signal.detail}</p>
-                  {signal.evidence.length > 0 && (
-                    <ul className="mt-2.5 border-t border-foreground/10 pt-2.5 text-[12.5px] text-muted-foreground">
-                      {signal.evidence.map((line) => (
-                        <li key={line} className="mt-1 first:mt-0">
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </Card>
   )
 }
@@ -732,12 +961,20 @@ function PersonFact({
   )
 }
 
-/** One fact. `wide` spans the card and wraps, for a value too long to cut. */
-function Fact({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
+/**
+ * One fact. `wrap` lets a long value run onto a second line instead of being
+ * cut.
+ *
+ * It used to span both columns to do that, which left a hole beside it in the
+ * grid -- very visible on a short value like "GINCO", where half a row sat
+ * empty for no reason (10-Dec-2026). Wrapping inside its own column says the
+ * same thing and keeps every row full.
+ */
+function Fact({ label, wrap = false, children }: { label: string; wrap?: boolean; children: ReactNode }) {
   return (
-    <div className={cn("min-w-0", wide && "col-span-2")}>
+    <div className="min-w-0">
       <dt className="text-[12.5px] text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-0.5 text-[14.5px] font-medium text-foreground", wide ? "break-words" : "truncate")}>
+      <dd className={cn("mt-0.5 text-[14.5px] font-medium text-foreground", wrap ? "break-words" : "truncate")}>
         {children}
       </dd>
     </div>

@@ -1,6 +1,5 @@
 import type { RepairChain } from "@/features/initiative-8/types/repair"
 import {
-  LEAD_TIME_VERDICT_LABEL,
   OVERDUE_STATUS_LABEL,
   isPrOnly,
   overdueStatusOf,
@@ -60,6 +59,20 @@ export const REGISTER_CSV_HEADERS = [
   "Reservation",
   // The assistant session behind the line, or Non-AI (8-Dec-2026).
   "Session",
+  // The word beside the session, not folded into it (10-Dec-2026). On screen
+  // one column carries both -- a session ID where there is one, the verdict
+  // otherwise -- because a row has only one of the two to show. A spreadsheet
+  // is filtered and sorted a column at a time, so "We disagree" has to be a
+  // value of its own. Without it the money column below had no column saying
+  // what earned it.
+  // Blank where there was nothing to conclude, matching the dash on screen,
+  // and NA on a line raised before this environment started judging.
+  "Verdict",
+  // What a decision we disagree with would have avoided spending (9-Dec-2026).
+  // Blank on every other line. NO currency column beside it, because the two
+  // prices behind the figure are not in one -- a spreadsheet that summed it
+  // would be adding rand to dollars.
+  "Would have avoided",
   // Beside Line status: both say what the row IS, where everything after them
   // says how it is going. A spreadsheet filtered on the repair columns is
   // reading nonsense on a new-buy row without this one.
@@ -92,7 +105,9 @@ export const REGISTER_CSV_HEADERS = [
   // table is already wide, and Days open covers the PR date -- but a
   // spreadsheet has no width to run out of.
   "Reservation created",
-  "Qty under repair",
+  "Ordered",
+  "Received",
+  "Outstanding",
   "Repair status",
   "Days in current stage",
   "Expected return",
@@ -100,15 +115,18 @@ export const REGISTER_CSV_HEADERS = [
   "Days open",
   "Days elapsed",
   "Aging band",
-  "Lead-time status",
   "Planned lead time (days)",
-  "Days over lead time",
   "Declaration status",
   "Declared by",
   "Declared at",
   "Criticality",
-  "Stock on hand",
-  "Reorder point",
+  // The shelf as it stood when the line was raised, read and written down
+  // then (9-Dec-2026). These used to carry TODAY's MARD and MARC -- the same
+  // number on every row of a part, whatever the row's date -- which read like
+  // the row's own history and was not. SAP keeps no history for either, so a
+  // line raised before this environment started reading them says NA.
+  "Stock on hand when raised",
+  "Reorder point when raised",
   // Not "Repair PR" again: that is the second column now, the one naming the
   // row, and two columns of the same name make `indexOf` a coin toss for
   // anyone reading the file by its headers. The PO keeps its place here.
@@ -158,6 +176,23 @@ function personColumns(c: RepairChain): string[] {
   ]
 }
 
+/**
+ * One of the day's figures, or the word that says why it is missing.
+ *
+ * Two different blanks, deliberately kept apart. `NA` means we were not
+ * reading when this line was raised, and never will be for it. `Not planned`
+ * means we have the row and SAP simply holds no reorder point for that part,
+ * which is most of the series -- printing NA for both would read as "we do
+ * not know" when the answer is "there isn't one".
+ */
+function dayFigure(c: RepairChain, field: "stockOnDay" | "reorderPoint"): string {
+  const figures = c.verdictFigures
+  if (!figures) return "NA"
+  const value = figures[field]
+  if (value === undefined) return field === "reorderPoint" ? "Not planned" : "NA"
+  return value
+}
+
 export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] {
   return chains.map((c) => {
     const requested = isPrOnly(c)
@@ -167,6 +202,8 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       repairPrLabel(c),
       reservationLabel(c) ?? "NA",
       c.declarationSessionReference ?? c.declarationSessionId ?? "Non-AI",
+      c.verdict ?? "",
+      c.verdictAvoidedValue ?? "",
       c.lineType === "NEW_PURCHASE" ? "New purchase" : "Sent for repair",
       c.sapDocType ?? "",
       c.lineStatus === "CLOSED" ? "Closed" : "Open",
@@ -178,32 +215,29 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       // when SAP carries none.
       requesterText(c) ?? "",
       ...personColumns(c),
+      c.orderedQty ?? "",
+      c.receivedQty ?? "",
       c.qtyUnderRepair,
       requested ? REPAIR_REQUESTED : c.repairStatus,
       c.daysInCurrentStage ?? "",
       c.expectedReturn ?? "",
       requested ? NO_PO_YET : OVERDUE_STATUS_LABEL[overdueStatusOf(c)],
       // As the register shows it: a closed line reads Received or Closed.
-      closedLineText(c) ?? c.daysOpen,
+      closedLineText(c) ?? c.daysOpen ?? "",
       c.daysElapsed ?? "",
-      c.agingBucket,
-      // The label the screen shows, not the raw enum -- the same reason the
-      // overdue column above exports through OVERDUE_STATUS_LABEL. A line with
-      // no benchmark exports as an empty cell rather than "NO_LEAD_TIME", so a
-      // spreadsheet filter cannot group it with the verdicts.
-      c.leadTimeStatus && c.leadTimeStatus !== "NO_LEAD_TIME"
-        ? LEAD_TIME_VERDICT_LABEL[c.leadTimeStatus]
-        : "",
+      c.agingBucket ?? "",
+      // No lead-time verdict and no days-over figure since 11-Dec-2026 (user):
+      // "beyond lead time" was a second kind of late with no promise behind
+      // it. The planned time itself stays -- a neutral fact about the part.
       c.leadTimeDays ?? "",
-      c.daysOverLeadTime ?? "",
       c.declarationStatus,
       c.declaredBy ?? "",
       c.declaredAt ?? "",
       c.criticality ?? "",
-      c.stockOnHand ?? "",
-      c.reorderPoint ?? "",
+      dayFigure(c, "stockOnDay"),
+      dayFigure(c, "reorderPoint"),
       documentLabel(c.repairPO),
-      c.raisedAt,
+      c.raisedAt ?? "",
     ]
   })
 }

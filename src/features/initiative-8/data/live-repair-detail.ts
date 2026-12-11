@@ -43,16 +43,6 @@ export type LiveRepairDetail = {
   /** Every repair and purchase of this part, newest first. Empty from a
    *  backend older than the panel, and on a part with nothing else recorded. */
   history: MaterialHistoryRow[]
-  /** What the register noticed. Empty means nothing is wrong. */
-  signals: RegisterSignal[]
-}
-
-/** One thing worth a look, with the documents that say so. */
-export type RegisterSignal = {
-  code: string
-  headline: string
-  detail: string
-  evidence: string[]
 }
 
 /** One row of the "every requisition for this material" panel. */
@@ -181,12 +171,6 @@ export async function loadLiveRepairDetail(
       .filter((stage) => !DROPPED_STAGES.has(stage.stage))
       .map(toTimelineEvent),
     history: (detail.materialHistory ?? []).map((item) => toHistoryRow(item, chain)),
-    signals: (detail.signals ?? []).map((signal) => ({
-      code: signal.code,
-      headline: signal.headline,
-      detail: signal.detail,
-      evidence: signal.evidence ?? [],
-    })),
   }
 }
 

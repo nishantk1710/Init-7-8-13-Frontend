@@ -57,6 +57,8 @@ import type {
   DeclarationCondition,
   RepairChain,
   RepairStatus,
+  RepairVerdictFigures,
+  RepairVerdictFinding,
 } from "@/features/initiative-8/types/repair"
 import {
   DECLARATION_STATUSES,
@@ -133,6 +135,48 @@ function lineKindOf(row: ApiRepairChain): RepairChain["lineKind"] {
 }
 
 /** One API row as the `RepairChain` every Initiative 8 component already takes. */
+/** The findings, with the working under each one carried across. The API
+ *  nulls what it has nothing for; the domain shape leaves it out. */
+function verdictFindingsOf(row: ApiRepairChain): RepairVerdictFinding[] | undefined {
+  if (!row.verdictFindings) return undefined
+  return row.verdictFindings.map((f) => ({
+    code: f.code,
+    headline: f.headline,
+    detail: f.detail,
+    evidence: f.evidence,
+    table: f.table
+      ? {
+          columns: f.table.columns,
+          rows: f.table.rows,
+          total: orUndefined(f.table.total),
+          note: orUndefined(f.table.note),
+        }
+      : undefined,
+  }))
+}
+
+/** The day's figures behind the verdict (9-Dec-2026). */
+function verdictFiguresOf(row: ApiRepairChain): RepairVerdictFigures | undefined {
+  const f = row.verdictFigures
+  if (!f) return undefined
+  return {
+    day: orUndefined(f.day),
+    dayBasis: orUndefined(f.dayBasis),
+    stockOnDay: orUndefined(f.stockOnDay),
+    stockIsFloor: f.stockIsFloor === true,
+    stockConditionUnknown: f.stockConditionUnknown === true,
+    reorderPoint: orUndefined(f.reorderPoint),
+    openPoOnDay: orUndefined(f.openPoOnDay),
+    openPoLines: orUndefined(f.openPoLines),
+    openPoAll: orUndefined(f.openPoAll),
+    // Absent means yes: a backend that does not send it is one where every
+    // line could be dated, which is the ordinary case.
+    poDatingKnown: f.poDatingKnown !== false,
+    lineValue: orUndefined(f.lineValue),
+    newPrice: orUndefined(f.newPrice),
+  }
+}
+
 export function toRepairChain(row: ApiRepairChain): RepairChain {
   return {
     id: row.id,
@@ -162,6 +206,8 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     stockConditionKnown: orUndefined(row.stockConditionKnown),
     reorderPoint: toNumber(row.reorderPoint),
     qtyUnderRepair: toNumber(row.qtyUnderRepair) ?? 0,
+    orderedQty: toNumber(row.orderedQty),
+    receivedQty: toNumber(row.receivedQty),
 
     repairPR: document_(row.repairPr) ?? {
       type: "PR",
@@ -181,10 +227,11 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     verdict: row.verdict ?? undefined,
     verdictHeadline: row.verdictHeadline ?? undefined,
     verdictRules: row.verdictRules ?? undefined,
-    verdictFindings: row.verdictFindings ?? undefined,
+    verdictFindings: verdictFindingsOf(row),
+    verdictFigures: verdictFiguresOf(row),
+    verdictAvoidedValue: toNumber(row.verdictAvoidedValue),
     verdictCaptured: row.verdictCaptured ?? undefined,
     verdictPriceChecked: row.verdictPriceChecked ?? undefined,
-    flagged: row.flagged === true,
     raisedBy: row.raisedBy ?? undefined,
     raisedByName: orUndefined(row.raisedByName),
     reservedBy: row.reservedBy ?? undefined,
@@ -209,25 +256,23 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     repairStatus: oneOf(row.repairStatus, REPAIR_STATUS_ORDER, row.repairPo ? "PO Issued" : "PR Raised"),
     declarationStatus: oneOf(row.declarationStatus, DECLARATION_STATUSES, "Required"),
     overdueStatus: row.overdueStatus,
-    // A second signal beside overdueStatus, never a replacement for it: this
-    // one measures against MARC.PLIFZ, the material's planned delivery time,
-    // and a row can be ON_TIME and BEYOND_LEAD_TIME at the same time.
-    leadTimeStatus: row.leadTimeStatus,
-
-    // Both run to the reference date: the line is open in SAP. daysElapsed is
-    // what the lead-time verdict is measured on; daysOpen is the same clock,
-    // served for the column.
-    daysOpen: row.daysOpen ?? 0,
+    // Both run to the reference date: the line is open in SAP.
+    // NOT `?? 0`: a line with no requisition has no clock, and 0 renders as
+    // "raised today" rather than "we cannot say" (11-Dec-2026).
+    daysOpen: orUndefined(row.daysOpen),
     daysElapsed: orUndefined(row.daysElapsed),
     // Not a closed-set oneOf(): the bands are backend configuration
     // (I8_AGING_BAND_BOUNDARIES) and can change without a frontend deploy, so
     // any non-empty string from the API is trusted as-is.
-    agingBucket: row.agingBucket ?? DEFAULT_AGING_BUCKETS[0],
+    agingBucket: (row.agingBucket as RepairChain["agingBucket"]) ?? undefined,
 
     // Dates: the API sends ISO, everything in this app renders "28 Jul 2026".
     // i08Date is the one place that conversion happens.
-    raisedAt: i08Date(row.raisedAt),
+    // i08Date turns null into "—", which is truthy, so the undated case has
+    // to be caught before it rather than after.
+    raisedAt: row.raisedAt ? i08Date(row.raisedAt) : undefined,
     poIssuedAt: row.poIssuedAt ? i08Date(row.poIssuedAt) : undefined,
+    prRaisedAt: row.prRaisedAt ? i08Date(row.prRaisedAt) : undefined,
     daysInCurrentStage: row.daysInCurrentStage ?? undefined,
     sentToVendorAt: row.sentToVendorAt ? i08Date(row.sentToVendorAt) : undefined,
     // Undefined on the 63 lines with no schedule line. Nobody ever agreed a
@@ -247,11 +292,10 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     // extract has rows for plant 1300 only.
     newUnitLeadTimeDays: orUndefined(row.newUnitLeadTimeDays),
 
-    // Same MARC gap, same 357 lines: no planned delivery time means no
-    // lead-time verdict, which the status reports as NO_LEAD_TIME rather than
-    // as compliance.
+    // How long the part normally takes. A neutral fact that reaches the Excel
+    // export only -- nothing judges a line against it since the lead-time
+    // verdict went on 11-Dec-2026.
     leadTimeDays: orUndefined(row.leadTimeDays),
-    daysOverLeadTime: orUndefined(row.daysOverLeadTime),
 
     // Undefined when ZMM065 has no rating -- never defaulted to NORMAL, which
     // would quietly downgrade an unrated part.
@@ -586,7 +630,22 @@ export type RegisterFilters = {
    */
   assistantUse?: string
   /**
-   * `daysOpen` or `-daysOpen`. Absent keeps the default order.
+   * The word the Session / Verdict column shows (9-Dec-2026): `We disagree`,
+   * `No concern`, `Not enough to tell`, `Awaiting price` or `NA`. Absent
+   * means every verdict.
+   *
+   * Beside `assistantUse` rather than folded into it: that one asks WHETHER
+   * the assistant was used, this one asks what we made of the decision, and
+   * a reader wanting the questioned lines was having to read all twelve
+   * thousand rows to find them.
+   *
+   * A line the assistant raised shows its session ID rather than a word, so
+   * it matches none of these -- `assistantUse=AI` is the filter for those.
+   */
+  verdict?: string
+  /**
+   * `daysOpen`, `-daysOpen`, `avoidedValue` or `-avoidedValue` (10-Dec-2026);
+   * a leading minus is descending. Absent keeps the default order.
    *
    * The server sorts, not the browser: the register is paged, so sorting the
    * rows a page already holds would order each page against itself.
@@ -603,7 +662,6 @@ export const REGISTER_VIEWS = [
   { value: "undeclared", label: "Not declared" },
   { value: "atVendor", label: "At vendor" },
   { value: "notOrdered", label: "No PO yet" },
-  { value: "needsLook", label: "Needs a look" },
 ] as const
 
 /**
@@ -627,12 +685,6 @@ export function registerViewChoices(
   return REGISTER_VIEWS.flatMap((view) => {
     const count = viewCounts[view.value === "" ? "all" : view.value]
     if (count === undefined) return []
-    // Hidden at zero unless it is the selected view: with the unified
-    // register off there is nothing for the signals to read, and an empty
-    // pill invites a click that can only disappoint.
-    if (screen && view.value === "needsLook" && screen.selected !== view.value && count === 0) {
-      return []
-    }
     if (
       screen &&
       view.value === "notOrdered" &&
@@ -697,6 +749,7 @@ const TEXT_FILTERS = [
   "lineStatus",
   "lineType",
   "assistantUse",
+  "verdict",
   "sort",
 ] as const
 
@@ -754,6 +807,7 @@ function registerQuery(filters: RegisterFilters): RegisterQuery {
     lineStatus: filters.lineStatus,
     lineType: filters.lineType,
     assistantUse: filters.assistantUse,
+    verdict: filters.verdict,
     sort: filters.sort,
   }
 }

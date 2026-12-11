@@ -74,7 +74,10 @@ export function OverviewFigures({
   const stockSplit = metrics.stock.plants.some((p) => p.usable !== undefined || p.damaged !== undefined)
   const stock = stockLines(metrics.stock.plants, formatCount)
   // The oldest PR still waiting for its PO: purchasing's queue.
-  const oldestRequest = requests.length > 0 ? Math.max(...requests.map((r) => r.daysOpen)) : undefined
+  // Only the requests with a clock: an undated line is not the oldest one,
+  // it is one nobody can age (11-Dec-2026).
+  const requestAges = requests.map((r) => r.daysOpen).filter((d): d is number => d !== undefined)
+  const oldestRequest = requestAges.length > 0 ? Math.max(...requestAges) : undefined
 
   return (
     <>
@@ -120,7 +123,9 @@ export function OverviewFigures({
             {formatCount(open.length)}
           </div>
           <div className="mt-0.5 text-[13px] text-muted-foreground">
-            {plural(metrics.qtyUnderRepair, "unit")} under repair · {plural(materials, "material")} ·{" "}
+            {/* "outstanding", not "under repair": this sums new purchases
+                too, and on 2-Dec-2026 only 40 of its 407 units were repairs. */}
+            {plural(metrics.qtyUnderRepair, "unit")} outstanding · {plural(materials, "material")} ·{" "}
             {plural(vendors, "vendor")}
           </div>
         </Tile>

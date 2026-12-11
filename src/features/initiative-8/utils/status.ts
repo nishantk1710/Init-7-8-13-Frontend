@@ -1,7 +1,6 @@
 import type {
   AgingBucket,
   DeclarationStatus,
-  LeadTimeStatus,
   OverdueStatus,
   RepairChain,
   RepairStatus,
@@ -77,32 +76,12 @@ export function isPrOnly(chain: Pick<RepairChain, "lineKind" | "repairPO">): boo
   return chain.lineKind === "PR" || chain.repairPO === undefined
 }
 
-/**
- * The lead-time states that carry an actual verdict.
- *
- * `NO_LEAD_TIME` is deliberately excluded. It is not a third verdict — it is
- * the absence of one, and the register renders it as a muted placeholder
- * rather than a badge for the same reason the criticality column does: a badge
- * beside two real verdicts reads as a third, and "we were never told how long
- * this takes" must not look like a finding of any kind.
- */
-export type LeadTimeVerdict = Exclude<LeadTimeStatus, "NO_LEAD_TIME">
-
-export const LEAD_TIME_VERDICT_LABEL: Record<LeadTimeVerdict, string> = {
-  BEYOND_LEAD_TIME: "Beyond",
-  WITHIN_LEAD_TIME: "Within",
-}
-
-/**
- * Verdict -> tone. "Beyond" is a warning and never a danger: the benchmark is
- * `MARC.PLIFZ`, a planned delivery time for procuring the material, and a line
- * past it has overrun a reference figure rather than broken a commitment
- * anybody made. The promised date is the Due Date Status column's job.
- */
-export const LEAD_TIME_VERDICT_TONE: Record<LeadTimeVerdict, Tone> = {
-  BEYOND_LEAD_TIME: "warning",
-  WITHIN_LEAD_TIME: "default",
-}
+/* The lead-time verdict was removed on 11-Dec-2026 (user). `LeadTimeVerdict`,
+   its label and tone maps, `isBeyondLeadTime` and `hasNoLeadTime` lived here
+   and were read by nothing but the Excel export: it never reached a screen.
+   See the note at the top of the backend's aging.py for why it went -- the
+   short version is that it was a second kind of late with no promise behind
+   it, and 1,718 of the 1,858 lines it flagged had nothing on order. */
 
 /**
  * ZMM065 criticality -> tone. Keyed by string, not a closed union: the ratings
@@ -208,33 +187,6 @@ export function overdueStatusOf(chain: RepairChain): OverdueStatus {
  */
 export function isOpenRepair(chain: RepairChain): boolean {
   return overdueStatusOf(chain) !== "RECEIVED"
-}
-
-/**
- * True when this line has run past its material's planned delivery time.
- *
- * Deliberately NOT folded into `isRepairOverdue()`. They answer different
- * questions — the promised date versus the normal turnaround — and a row can
- * be on time by one and beyond by the other. Merging them would collapse that
- * disagreement into a single verdict and lose the finding.
- *
- * No fallback arithmetic here, unlike `isRepairOverdue()`. The benchmark is
- * `MARC.PLIFZ` and only the backend has it: the scenario fixtures carry no
- * lead time, so a line with no `leadTimeStatus` is unknown, not compliant.
- */
-export function isBeyondLeadTime(chain: RepairChain): boolean {
-  return chain.leadTimeStatus === "BEYOND_LEAD_TIME"
-}
-
-/**
- * True when there is no planned delivery time to judge this line against.
- *
- * Its own state, the same way `hasNoDueDate` is — and a populous one: MARC
- * has rows for plant 1300 only, so all 357 Gamsberg lines land here. Render
- * it as "not known" and never as "within".
- */
-export function hasNoLeadTime(chain: RepairChain): boolean {
-  return chain.leadTimeStatus === undefined || chain.leadTimeStatus === "NO_LEAD_TIME"
 }
 
 /**

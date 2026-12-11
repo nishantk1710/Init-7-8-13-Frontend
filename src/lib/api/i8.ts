@@ -72,23 +72,6 @@ export type ApiOverdueStatus = "ON_TIME" | "OVERDUE" | "NO_DUE_DATE" | "NOT_ORDE
 export type ApiRegisterLineKind = "PO" | "PR"
 
 /**
- * Where a repair line stands against the material's planned delivery time.
- *
- * A SECOND, INDEPENDENT signal — not a fallback for `ApiOverdueStatus`. One
- * asks whether the line passed the date somebody promised on the PO; this asks
- * whether it has taken longer than this material normally takes. They can
- * disagree on the same row, and neither overrides the other.
- *
- * `NO_LEAD_TIME` covers both "MARC has no row for this material and plant" and
- * "PLIFZ is not maintained" — including every Gamsberg line, because the
- * planning extract omits that plant entirely.
- */
-export type ApiLeadTimeStatus =
-  | "WITHIN_LEAD_TIME"
-  | "BEYOND_LEAD_TIME"
-  | "NO_LEAD_TIME"
-
-/**
  * One row of `GET /api/i8/register`. One material + one repair PO line that
  * SAP still has open: since 19-Oct-2026 a line marked "Delivery completed",
  * deleted or blocked is not served, and goods receipts are not read -- so no
@@ -161,21 +144,51 @@ export type ApiRepairChain = {
   verdictHeadline?: string | null
   /** The rules that fired, for filtering without opening the findings. */
   verdictRules?: string[] | null
-  /** Headline, detail and evidence per finding — the line's own page. */
+  /** Headline, detail, evidence and the working per finding — the line's own
+   *  page. `table` carries the documents the finding was reached from
+   *  (9-Dec-2026), already formatted; null where the rule had none to show and
+   *  on every finding written before that date. */
   verdictFindings?: Array<{
     code: string
     headline: string
     detail: string
     evidence: string[]
+    table?: {
+      columns: string[]
+      rows: string[][]
+      total?: string | null
+      note?: string | null
+    } | null
   }> | null
+  /** What a questioned decision would have avoided spending (9-Dec-2026), on
+   *  the two rules that name a cost. Null on every other line. Carries NO
+   *  currency, because the figures behind it do not — see `repairCostCurrency`
+   *  for the same problem. Shown per line, never totalled. */
+  verdictAvoidedValue?: string | null
+  /** The day's figures the verdict rests on (9-Dec-2026): the shelf, the order
+   *  book and the prices as they stood when the line was raised. Written once
+   *  and never recomputed — the verdict is an opinion, these are a record.
+   *  Quantities arrive as SAP stores them, to three decimal places. */
+  verdictFigures?: {
+    day?: string | null
+    dayBasis?: string | null
+    stockOnDay?: string | null
+    stockIsFloor?: boolean | null
+    stockConditionUnknown?: boolean | null
+    reorderPoint?: string | null
+    openPoOnDay?: string | null
+    openPoLines?: number | null
+    openPoAll?: string | null
+    poDatingKnown?: boolean | null
+    lineValue?: string | null
+    newPrice?: string | null
+  } | null
   /** `Captured` where the shelf was read within the hour of the line being
    *  raised, `Rebuilt` where it was worked back from today's figures. Shown so
    *  an inference is never read as a record. */
   verdictCaptured?: string | null
   /** False on a repair judged without ever getting a price. */
   verdictPriceChecked?: boolean | null
-  /** Whether the register noticed something about this part (1-Dec-2026). */
-  flagged?: boolean | null
   /** EBAN.ERNAM — the SAP user who keyed the requisition in (2-Dec-2026). */
   raisedBy?: string | null
   /** That user's name from SAP's user master (UserDetailsSet); null where
@@ -216,7 +229,6 @@ export type ApiRepairChain = {
    *  "PR Raised" on a PR row (no PO yet). */
   repairStatus: string
   overdueStatus: ApiOverdueStatus
-  leadTimeStatus: ApiLeadTimeStatus
   /** `Historical`: raised before declarations began (the attestation
    *  cutover), so never required. Absent on an older backend. */
   declarationStatus: "Required" | "Completed" | "Flagged" | "Historical"
@@ -232,14 +244,13 @@ export type ApiRepairChain = {
    * Null on every Gamsberg line: the planning extract omits plant 1500.
    */
   leadTimeDays: number | null
-  /** Raised to today. What `leadTimeStatus` is measured on. */
+  /** Raised to today. */
   daysElapsed: number | null
   /**
    * Positive once past the planned time, negative while inside it. Null when
    * there is no lead time to measure against — NOT 0, so "nobody told us how
    * long this takes" cannot average in as "finished exactly on time".
    */
-  daysOverLeadTime: number | null
   daysInCurrentStage: number | null
   /** Negative once the promised date has passed. Null when there is no date. */
   daysRemainingInRepair: number | null
@@ -247,10 +258,17 @@ export type ApiRepairChain = {
   /** ISO dates — `YYYY-MM-DD`, not display strings. */
   raisedAt: string | null
   poIssuedAt: string | null
+  /** EBAN.BADAT -- the day the part was asked for. Null on a line with no
+   *  requisition behind it (a framework order released against a contract).
+   *  Absent from a backend older than 11-Dec-2026. */
+  prRaisedAt?: string | null
   sentToVendorAt: string | null
   expectedReturn: string | null
 
   orderedQty: string
+  /** How many came back: 101 less 102, less 122 plus 123. Absent from a
+   *  backend older than 11-Dec-2026. */
+  receivedQty?: string
   unit: string | null
   /** Net order price of the repair line, in `repairCostCurrency`. Decimal, sent
    *  as a string. Null when there is no price, a zero, or a placeholder. */
@@ -332,7 +350,6 @@ export type ApiRegisterMeta = {
   /** The population the count below was measured over. Short of `totalLines`
    *  while the planning extract omits Gamsberg. */
   linesWithLeadTime: number
-  linesBeyondLeadTime: number
   linesOnEightySeries: number
   linesWithPoHeader: number
   linesCorroboratedByDocType: number
@@ -407,9 +424,6 @@ export type ApiRegisterViewCounts = {
   /** PR rows (PR raised, no PO yet) among the filtered lines; 0 while
    *  the backend does not serve them. Absent on an older backend. */
   notOrdered?: number
-  /** Rows whose part the register noticed something about (1-Dec-2026).
-   *  Absent on an older backend; 0 while the unified register is off. */
-  needsLook?: number
 }
 
 export type ApiUniverseItem = {
@@ -482,14 +496,6 @@ export type ApiLifecycleStage = {
   daysSince: number | null
 }
 
-/** One thing the register noticed about a part (1-Dec-2026). */
-export type ApiRegisterSignal = {
-  code: string
-  headline: string
-  detail: string
-  evidence?: string[]
-}
-
 /** One earlier repair or purchase of the same material (1-Dec-2026). */
 export type ApiMaterialHistoryItem = {
   raisedAt: string | null
@@ -508,8 +514,6 @@ export type ApiRepairDetail = {
   timeline: ApiLifecycleStage[]
   /** Newest first. Absent from a backend older than the panel. */
   materialHistory?: ApiMaterialHistoryItem[]
-  /** Empty is the normal answer: nothing is wrong, not nothing was checked. */
-  signals?: ApiRegisterSignal[]
 }
 
 export type ApiUniverseDetail = {
@@ -749,8 +753,19 @@ export type RegisterQuery = {
    * (9-Dec-2026). Omitted means both. `AI` matches nothing today.
    */
   assistantUse?: string
-  /** `daysOpen` or `-daysOpen` (the minus is descending). Omitted keeps the
-   *  default order: PO rows, then PRs. */
+  /**
+   * The word the Session / Verdict column shows (9-Dec-2026): `We disagree`,
+   * `No concern`, `Not enough to tell`, `Awaiting price` or `NA`. Matched
+   * case-insensitively; omitted means every verdict.
+   *
+   * A line the assistant raised shows its session ID rather than a word and
+   * matches none of these -- `assistantUse=AI` is the filter for those.
+   */
+  verdict?: string
+  /** `daysOpen` or `avoidedValue`, each with an optional leading minus for
+   *  descending (10-Dec-2026). Omitted keeps the default order: PO rows, then
+   *  PRs. Sorting on `avoidedValue` costs one read of the verdict table,
+   *  because every matching row needs a value before the page is cut. */
   sort?: string
   /**
    * Anything the row shows (9-Dec-2026): material number or description, the
