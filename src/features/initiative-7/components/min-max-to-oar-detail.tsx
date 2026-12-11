@@ -43,7 +43,16 @@ const NONE = <span className="text-muted-foreground">—</span>
  * used, and the Reason), then the material's own facts. Its own component: nothing is shared with the OAR /
  * Stock item review panel.
  */
-export function MinMaxToOarDetail({ row, onChanged }: { row: ApiReverseRecommendation; onChanged?: () => void }) {
+export function MinMaxToOarDetail({
+  row,
+  onChanged,
+  showRequest = true,
+}: {
+  row: ApiReverseRecommendation
+  onChanged?: () => void
+  /** False where the request is shown and decided beside this (the Action Center's decision page). */
+  showRequest?: boolean
+}) {
   const { data, loading, error } = useReverseConsumption(row.material, row.plant)
   const minbe = parseDecimal(row.minbe)
   const mabst = parseDecimal(row.mabst)
@@ -161,7 +170,7 @@ export function MinMaxToOarDetail({ row, onChanged }: { row: ApiReverseRecommend
         </dl>
 
         {/* Below the material's own figures: the request (or the decision to ask) comes after what it is based on. */}
-        <ConvertToOarSection row={row} onChanged={onChanged} />
+        {showRequest && <ConvertToOarSection row={row} onChanged={onChanged} />}
       </div>
     </div>
   )

@@ -12,7 +12,7 @@
 
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, RefreshCw } from "lucide-react"
 
@@ -38,21 +38,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn, formatMoney } from "@/lib/utils"
-import { useLiveApprovalQueue, useLiveWorkflowState } from "@/features/initiative-7/hooks/use-live-approval-queue"
+import { useLiveWorkflowState } from "@/features/initiative-7/hooks/use-live-approval-queue"
 import { CRITICALITIES, type Recommendation } from "@/features/initiative-7/types/inventory"
 import { recHasRecommendedSafetyStock, safetyStockText } from "@/features/initiative-7/utils/safety-stock-display"
 import { stockFigure } from "@/features/initiative-7/utils/stock-figure"
+import { recommendationTab, type StatusTab } from "@/features/initiative-7/utils/action-center-status"
 
 const ALL = "all"
-
-type StatusTab = "pending" | "approved" | "rejected" | "returned"
-
-const STATUS_TABS: { key: StatusTab; label: string; tone: "warning" | "success" | "default" | "danger" }[] = [
-  { key: "pending", label: "Pending", tone: "warning" },
-  { key: "approved", label: "Approved", tone: "success" },
-  { key: "returned", label: "Returned", tone: "default" },
-  { key: "rejected", label: "Rejected", tone: "danger" },
-]
 
 const SORT_OPTIONS = [
   { value: "generated", label: "Most recent" },
@@ -61,13 +53,6 @@ const SORT_OPTIONS = [
 ] as const
 
 const RISK_ORDER: Record<Recommendation["risk"], number> = { critical: 0, high: 1, medium: 2, low: 3 }
-
-function statusTabFor(rec: Recommendation): StatusTab {
-  if (rec.status === "Approved" || rec.status === "Implemented") return "approved"
-  if (rec.status === "Rejected") return "rejected"
-  if (rec.status === "Returned") return "returned"
-  return "pending"
-}
 
 function ChangeSummary({ rec }: { rec: Recommendation }) {
   return (
@@ -166,31 +151,29 @@ function LiveApprovalWorkflowSidebar({ rec }: { rec: Recommendation | null }) {
   )
 }
 
-/** What the workspace is listing right now, for a page that wants to say so above it: the rows on screen, and how many
- * recommendations sit in the selected status before the criticality filter narrows them. */
-export type ApprovalsSummary = { shown: number; total: number }
-
+/** The Action Center's Inventory Planning list for one view (OAR to Stock item or Stock item) and one outcome tab. The
+ * page owns the data, the cards and the switches, so the cards, the toggle and this table always agree. */
 export function LiveApprovalsWorkspace({
-  onSummaryChange,
+  recommendations,
+  statusTab,
+  loading,
+  error,
+  refetch,
 }: {
-  /** Called with the figures whenever they change, and with `null` while loading, on an error, and on unmount. */
-  onSummaryChange?: (summary: ApprovalsSummary | null) => void
+  /** The recommendations of the selected view, in every outcome. */
+  recommendations: Recommendation[]
+  statusTab: StatusTab
+  loading: boolean
+  error: Error | null
+  refetch: () => void
 }) {
-  const { recommendations, loading, error, refetch } = useLiveApprovalQueue()
-  const [statusTab, setStatusTab] = useState<StatusTab>("pending")
   const [criticality, setCriticality] = useState<string>(ALL)
   const [sortBy, setSortBy] = useState<string>("generated")
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  const statusCounts = useMemo(() => {
-    const counts: Record<StatusTab, number> = { pending: 0, approved: 0, rejected: 0, returned: 0 }
-    for (const rec of recommendations) counts[statusTabFor(rec)] += 1
-    return counts
-  }, [recommendations])
-
   const rows = useMemo(() => {
     const scoped = recommendations.filter((rec) => {
-      if (statusTabFor(rec) !== statusTab) return false
+      if (recommendationTab(rec.status) !== statusTab) return false
       if (criticality !== ALL && rec.criticality !== criticality) return false
       return true
     })
@@ -203,15 +186,6 @@ export function LiveApprovalsWorkspace({
   }, [recommendations, statusTab, criticality, sortBy])
 
   const selected = rows.find((r) => r.id === selectedId) ?? rows[0] ?? null
-
-  // Say what is on screen, not what the aggregate feed holds. Nothing is claimed until the queue has loaded.
-  const ready = !loading && !error
-  const shown = rows.length
-  const total = statusCounts[statusTab]
-  useEffect(() => {
-    onSummaryChange?.(ready ? { shown, total } : null)
-  }, [onSummaryChange, ready, shown, total])
-  useEffect(() => () => onSummaryChange?.(null), [onSummaryChange])
 
   if (loading) {
     return (
@@ -240,28 +214,6 @@ export function LiveApprovalsWorkspace({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {STATUS_TABS.map((tab) => {
-          const isActive = statusTab === tab.key
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setStatusTab(tab.key)}
-              className={cn(
-                "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors",
-                isActive
-                  ? "border-warning/40 bg-warning/10 font-medium text-foreground"
-                  : "border-border bg-card text-muted-foreground hover:bg-muted/50"
-              )}
-            >
-              {tab.label}
-              <span className="font-semibold tabular-nums text-foreground">{statusCounts[tab.key]}</span>
-            </button>
-          )
-        })}
-      </div>
-
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2">
         <p className="text-xs text-muted-foreground">
           {rows.length} recommendation{rows.length === 1 ? "" : "s"} — live from the backend approval chain.
