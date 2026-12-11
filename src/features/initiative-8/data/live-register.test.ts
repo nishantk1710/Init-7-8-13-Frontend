@@ -56,13 +56,11 @@ function apiRow(overrides: Partial<ApiRepairChain> = {}): ApiRepairChain {
     vendorName: null,
     repairStatus: "PO Issued",
     overdueStatus: "OVERDUE",
-    leadTimeStatus: "BEYOND_LEAD_TIME",
     declarationStatus: "Required",
     daysOpen: 526,
     agingBucket: "60+",
     leadTimeDays: 31,
     daysElapsed: 526,
-    daysOverLeadTime: 495,
     daysInCurrentStage: 526,
     daysRemainingInRepair: -500,
     raisedAt: "2025-04-07",
@@ -807,13 +805,14 @@ describe("registerRowsToCsv", () => {
     })
   })
 
-  it("carries the overdue status and the lead-time verdict", () => {
+  it("carries the overdue status, the one kind of late there is", () => {
+    // "Lead-time status" and "Days over lead time" left the export on
+    // 11-Dec-2026 with the verdict behind them; the planned time itself stays.
     const [row] = registerRowsToCsv([toRepairChain(apiRow())])
     const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
     expect(cell("Overdue status")).toBe("Overdue")
-    // The label the screen shows, matching the overdue column beside it --
-    // not the raw enum.
-    expect(cell("Lead-time status")).toBe("Beyond")
+    expect(REGISTER_CSV_HEADERS).not.toContain("Lead-time status")
+    expect(REGISTER_CSV_HEADERS).not.toContain("Days over lead time")
     expect(cell("Repair PO")).toBe("4500001052/1310")
   })
 
@@ -849,15 +848,6 @@ describe("registerRowsToCsv", () => {
     // The PO is still written down, in the reference columns at the end.
     expect(cell(po, "Repair PO")).toBe("4500001052/1310")
     expect(cell(pr, "Repair PO")).toBe("")
-  })
-
-  it("exports no lead-time verdict where there is no benchmark", () => {
-    // An empty cell, never "NO_LEAD_TIME": a spreadsheet filter would otherwise
-    // group every unmaintained material in with the real verdicts, and every
-    // Gamsberg line lands here.
-    const [row] = registerRowsToCsv([toRepairChain(apiRow({ leadTimeStatus: "NO_LEAD_TIME" }))])
-    const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
-    expect(cell("Lead-time status")).toBe("")
   })
 
   it("follows the screen: status first, declaration next, reference columns last", () => {
@@ -1024,13 +1014,11 @@ describe("repair PRs with no PO yet (27-Oct-2026)", () => {
       vendorName: null,
       repairStatus: "PR Raised",
       overdueStatus: "NOT_ORDERED",
-      leadTimeStatus: "NO_LEAD_TIME",
       daysOpen: 12,
       daysElapsed: 12,
       daysInCurrentStage: 12,
       agingBucket: "0-15",
       daysRemainingInRepair: null,
-      daysOverLeadTime: null,
       raisedAt: "2026-05-28",
       poIssuedAt: null,
       expectedReturn: null,

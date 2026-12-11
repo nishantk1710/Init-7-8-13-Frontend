@@ -72,23 +72,6 @@ export type ApiOverdueStatus = "ON_TIME" | "OVERDUE" | "NO_DUE_DATE" | "NOT_ORDE
 export type ApiRegisterLineKind = "PO" | "PR"
 
 /**
- * Where a repair line stands against the material's planned delivery time.
- *
- * A SECOND, INDEPENDENT signal — not a fallback for `ApiOverdueStatus`. One
- * asks whether the line passed the date somebody promised on the PO; this asks
- * whether it has taken longer than this material normally takes. They can
- * disagree on the same row, and neither overrides the other.
- *
- * `NO_LEAD_TIME` covers both "MARC has no row for this material and plant" and
- * "PLIFZ is not maintained" — including every Gamsberg line, because the
- * planning extract omits that plant entirely.
- */
-export type ApiLeadTimeStatus =
-  | "WITHIN_LEAD_TIME"
-  | "BEYOND_LEAD_TIME"
-  | "NO_LEAD_TIME"
-
-/**
  * One row of `GET /api/i8/register`. One material + one repair PO line that
  * SAP still has open: since 19-Oct-2026 a line marked "Delivery completed",
  * deleted or blocked is not served, and goods receipts are not read -- so no
@@ -246,7 +229,6 @@ export type ApiRepairChain = {
    *  "PR Raised" on a PR row (no PO yet). */
   repairStatus: string
   overdueStatus: ApiOverdueStatus
-  leadTimeStatus: ApiLeadTimeStatus
   /** `Historical`: raised before declarations began (the attestation
    *  cutover), so never required. Absent on an older backend. */
   declarationStatus: "Required" | "Completed" | "Flagged" | "Historical"
@@ -262,14 +244,13 @@ export type ApiRepairChain = {
    * Null on every Gamsberg line: the planning extract omits plant 1500.
    */
   leadTimeDays: number | null
-  /** Raised to today. What `leadTimeStatus` is measured on. */
+  /** Raised to today. */
   daysElapsed: number | null
   /**
    * Positive once past the planned time, negative while inside it. Null when
    * there is no lead time to measure against — NOT 0, so "nobody told us how
    * long this takes" cannot average in as "finished exactly on time".
    */
-  daysOverLeadTime: number | null
   daysInCurrentStage: number | null
   /** Negative once the promised date has passed. Null when there is no date. */
   daysRemainingInRepair: number | null
@@ -366,7 +347,6 @@ export type ApiRegisterMeta = {
   /** The population the count below was measured over. Short of `totalLines`
    *  while the planning extract omits Gamsberg. */
   linesWithLeadTime: number
-  linesBeyondLeadTime: number
   linesOnEightySeries: number
   linesWithPoHeader: number
   linesCorroboratedByDocType: number

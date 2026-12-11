@@ -254,14 +254,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     repairStatus: oneOf(row.repairStatus, REPAIR_STATUS_ORDER, row.repairPo ? "PO Issued" : "PR Raised"),
     declarationStatus: oneOf(row.declarationStatus, DECLARATION_STATUSES, "Required"),
     overdueStatus: row.overdueStatus,
-    // A second signal beside overdueStatus, never a replacement for it: this
-    // one measures against MARC.PLIFZ, the material's planned delivery time,
-    // and a row can be ON_TIME and BEYOND_LEAD_TIME at the same time.
-    leadTimeStatus: row.leadTimeStatus,
-
-    // Both run to the reference date: the line is open in SAP. daysElapsed is
-    // what the lead-time verdict is measured on; daysOpen is the same clock,
-    // served for the column.
+    // Both run to the reference date: the line is open in SAP.
     // NOT `?? 0`: a line with no requisition has no clock, and 0 renders as
     // "raised today" rather than "we cannot say" (11-Dec-2026).
     daysOpen: orUndefined(row.daysOpen),
@@ -297,11 +290,10 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     // extract has rows for plant 1300 only.
     newUnitLeadTimeDays: orUndefined(row.newUnitLeadTimeDays),
 
-    // Same MARC gap, same 357 lines: no planned delivery time means no
-    // lead-time verdict, which the status reports as NO_LEAD_TIME rather than
-    // as compliance.
+    // How long the part normally takes. A neutral fact that reaches the Excel
+    // export only -- nothing judges a line against it since the lead-time
+    // verdict went on 11-Dec-2026.
     leadTimeDays: orUndefined(row.leadTimeDays),
-    daysOverLeadTime: orUndefined(row.daysOverLeadTime),
 
     // Undefined when ZMM065 has no rating -- never defaulted to NORMAL, which
     // would quietly downgrade an unrated part.

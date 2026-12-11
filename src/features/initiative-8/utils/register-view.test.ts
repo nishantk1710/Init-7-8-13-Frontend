@@ -41,7 +41,6 @@ const base = {
   repairStatus: "PO Issued",
   declarationStatus: "Historical",
   overdueStatus: "OVERDUE",
-  leadTimeStatus: "BEYOND_LEAD_TIME",
   daysOpen: 574,
   agingBucket: "60+",
   qtyUnderRepair: 1,

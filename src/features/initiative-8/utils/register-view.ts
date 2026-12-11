@@ -1,6 +1,5 @@
 import type { RepairChain } from "@/features/initiative-8/types/repair"
 import {
-  LEAD_TIME_VERDICT_LABEL,
   OVERDUE_STATUS_LABEL,
   isPrOnly,
   overdueStatusOf,
@@ -114,9 +113,7 @@ export const REGISTER_CSV_HEADERS = [
   "Days open",
   "Days elapsed",
   "Aging band",
-  "Lead-time status",
   "Planned lead time (days)",
-  "Days over lead time",
   "Declaration status",
   "Declared by",
   "Declared at",
@@ -225,15 +222,10 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       closedLineText(c) ?? c.daysOpen ?? "",
       c.daysElapsed ?? "",
       c.agingBucket ?? "",
-      // The label the screen shows, not the raw enum -- the same reason the
-      // overdue column above exports through OVERDUE_STATUS_LABEL. A line with
-      // no benchmark exports as an empty cell rather than "NO_LEAD_TIME", so a
-      // spreadsheet filter cannot group it with the verdicts.
-      c.leadTimeStatus && c.leadTimeStatus !== "NO_LEAD_TIME"
-        ? LEAD_TIME_VERDICT_LABEL[c.leadTimeStatus]
-        : "",
+      // No lead-time verdict and no days-over figure since 11-Dec-2026 (user):
+      // "beyond lead time" was a second kind of late with no promise behind
+      // it. The planned time itself stays -- a neutral fact about the part.
       c.leadTimeDays ?? "",
-      c.daysOverLeadTime ?? "",
       c.declarationStatus,
       c.declaredBy ?? "",
       c.declaredAt ?? "",
