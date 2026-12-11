@@ -5,11 +5,12 @@
  * `I13_VERDICT_PREVIEW_ENABLED` is on -- otherwise the routes answer 404 and the
  * tab looks as it always has.
  *
- * Same words as I08's register: **We disagree** (the assistant would have
- * suggested less) or **No concern** (the same or more). The saving is judged
- * by the backend on what the reservation had to **buy new** -- reserved less
- * the stock and open PO on the day -- so a reservation the shelf covered saves
- * nothing; `savingReason` says why, with the numbers.
+ * Same words as I08's register. The backend judges both the verdict and the
+ * saving on what the reservation had to **buy new** -- reserved less the stock
+ * and open PO on the day: **We disagree** only where the assistant would have
+ * bought less and that much was not used (a saving); **No concern** where the
+ * shelf or an open PO covered it, the buying was used anyway, or the assistant
+ * would have suggested the same or more. `savingReason` says why, with the numbers.
  *
  * Colour: a saving the assistant would have made is red (money that could
  * have been saved); everything else is green.
@@ -98,10 +99,12 @@ export function verdictNote(entry: VerdictEntry): string {
       ? `Could have saved ${rand(entry.savingValue)}`
       : `Could have saved ${amount(entry.savingQty)}, no price`
   }
-  if (entry.verdict === "We disagree") {
-    return entry.boughtNew === 0 ? "No saving: nothing bought new" : "No saving: it was used"
+  if (entry.verdict === "No concern") {
+    if (entry.outcome === "AI lower") {
+      return (entry.boughtNew ?? 0) <= 0 ? "Covered by stock: nothing to buy" : "Needed: it was used"
+    }
+    return entry.outcome === "Same" ? "AI agrees" : "AI would have suggested more"
   }
-  if (entry.verdict === "No concern") return entry.outcome === "Same" ? "AI agrees" : "AI would have suggested more"
   if (entry.verdict === "Guide only") return "Used in bursts: guide only"
   return "Too little history for a suggestion"
 }
@@ -109,23 +112,21 @@ export function verdictNote(entry: VerdictEntry): string {
 /** The ledger's Verdict filter (`?verdict=`): the backend's classes. */
 export const VERDICT_FILTERS = [
   "disagree",
-  "disagree-saving",
-  "disagree-no-saving",
+  "covered",
+  "justified",
+  "same-higher",
   "no-concern",
-  "same",
-  "higher",
   "guide",
   "not-enough",
 ] as const
 export type VerdictFilter = (typeof VERDICT_FILTERS)[number]
 
 export const VERDICT_FILTER_LABELS: Record<VerdictFilter, string> = {
-  disagree: "We disagree (all)",
-  "disagree-saving": "We disagree · could have saved",
-  "disagree-no-saving": "We disagree · no saving",
-  "no-concern": "No concern (same + AI higher)",
-  same: "Same",
-  higher: "AI higher",
+  disagree: "We disagree · could have saved",
+  covered: "No concern · covered by stock / open PO",
+  justified: "No concern · buying was needed",
+  "same-higher": "No concern · AI same or higher",
+  "no-concern": "No concern (all)",
   guide: "Guide only",
   "not-enough": "Not enough to tell",
 }

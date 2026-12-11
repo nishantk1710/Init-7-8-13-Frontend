@@ -13,27 +13,27 @@ import { formatApiDate } from "@/lib/api/format"
 export function VerdictListTable({ entries }: { entries: VerdictEntry[] }) {
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
-      <Table className="min-w-[1240px] table-fixed">
+      <Table className="min-w-[990px] table-fixed">
         <TableHeader>
           <TableRow>
-            <ColumnHead source="material" className="w-[11%]">Material</ColumnHead>
-            <ColumnHead source="reservation" className="w-[8%]">Reservation</ColumnHead>
-            <ColumnHead source="created" className="w-[7%]">Created</ColumnHead>
-            <ColumnHead source="reservedQty" className="w-[6%] text-right">Reserved</ColumnHead>
+            <ColumnHead source="material" className="whitespace-normal leading-tight w-[12%]">Material</ColumnHead>
+            <ColumnHead source="reservation" className="whitespace-normal leading-tight w-[9%]">Reservation</ColumnHead>
+            <ColumnHead source="created" className="whitespace-normal leading-tight w-[8%]">Created</ColumnHead>
+            <ColumnHead source="reservedQty" className="whitespace-normal leading-tight w-[6%] text-right">Reserved</ColumnHead>
             <ColumnHead source="stockOnDay"
-              className="w-[7%] text-right"
-              note="Unrestricted stock on the day it was created (MARD-LABST less the movements since), after what earlier reservations of the material raised that day took">Stock (day)</ColumnHead>
-            <ColumnHead source="openPoOnDay" className="w-[6%] text-right" note="Open, dependable PO quantity on the day it was created">Open PO (day)</ColumnHead>
+              className="whitespace-normal leading-tight w-[6%] text-right"
+              note="Unrestricted stock on the day it was created (MARD-LABST less the movements since), after what earlier reservations of the material raised that day took">Stock that day</ColumnHead>
+            <ColumnHead source="openPoOnDay" className="whitespace-normal leading-tight w-[6%] text-right" note="Open, dependable PO quantity on the day it was created">Open PO that day</ColumnHead>
             <ColumnHead source="boughtNew"
-              className="w-[6%] text-right"
-              note="What the reservation had to buy new: reserved less stock and open PO on the day. 0 = issued from stock, nothing bought">Bought (new)</ColumnHead>
+              className="whitespace-normal leading-tight w-[6%] text-right"
+              note="What the reservation had to buy new: reserved less stock and open PO on the day. 0 = issued from stock, nothing bought">Bought new</ColumnHead>
             <ColumnHead source="aiQuantity"
-              className="w-[6%] text-right"
+              className="whitespace-normal leading-tight w-[6%] text-right"
               note="What the assistant would have had bought that day: its need for the window less stock and open PO">AI</ColumnHead>
-            <ColumnHead source="issuedOnReservation" className="w-[6%] text-right" note="Issued against the reservation so far (MSEG 201/261 less reversals)">Issued</ColumnHead>
-            <ColumnHead source="verdict" className="w-[27%]">Verdict and why</ColumnHead>
+            <ColumnHead source="issuedOnReservation" className="whitespace-normal leading-tight w-[5%] text-right" note="Issued against the reservation so far (MSEG 201/261 less reversals)">Issued</ColumnHead>
+            <ColumnHead source="verdict" className="whitespace-normal leading-tight w-[26%]">Verdict and why</ColumnHead>
             <ColumnHead source="saving"
-              className="w-[10%] text-right"
+              className="whitespace-normal leading-tight w-[10%] text-right pr-3"
               note="(Bought new − the larger of the assistant's quantity and what was used) × MBEW unit price. Red: could have been saved">Saving</ColumnHead>
           </TableRow>
         </TableHeader>
@@ -51,12 +51,12 @@ export function VerdictListTable({ entries }: { entries: VerdictEntry[] }) {
                   {e.reservation}/{e.item}
                 </span>
               </TableCell>
-              <TableCell className="text-sm">{formatApiDate(e.raisedOn)}</TableCell>
+              <TableCell className="whitespace-nowrap text-xs">{formatApiDate(e.raisedOn)}</TableCell>
               <Num value={e.reserved} unit={e.unit} />
               <TableCell className="text-right tabular-nums">
                 {e.stockOnDay === null ? <span className="text-muted-foreground">—</span> : amount(e.stockOnDay)}
                 {e.claimedSameDay ? (
-                  <div className="text-[10px] leading-tight text-muted-foreground">
+                  <div className="whitespace-normal text-[10px] leading-tight text-muted-foreground">
                     after {amount(e.claimedSameDay)} reserved earlier that day
                   </div>
                 ) : null}
@@ -71,7 +71,7 @@ export function VerdictListTable({ entries }: { entries: VerdictEntry[] }) {
                 {e.pattern && <div className="text-[10px] text-muted-foreground">{e.pattern.toLowerCase()}</div>}
               </TableCell>
               <Num value={e.issued} />
-              <TableCell className="whitespace-normal">
+              <TableCell className="whitespace-normal break-words">
                 <VerdictSummary entry={e} full />
               </TableCell>
               <TableCell className="text-right">
