@@ -1,8 +1,9 @@
-// The admin-configured OAR approval chain. Calls /api/v1/i7/approval-chain.
-// The PUT is not retried (see apiFetch's callers for writes): saving twice is harmless, but a stale retry could
-// overwrite a newer save.
+// The admin-configured approval chains. Calls /api/v1/i7/approval-chain/{kind}.
+// "oar" is the Convert to OAR chain; "stock" is the chain stock items (ROP/Max) follow.
 
 import { apiFetch } from "@/lib/api/client"
+
+export type ApprovalChainKind = "oar" | "stock"
 
 export interface ApiApprovalChainConfig {
   /** Approver roles in approval order, first role first. */
@@ -13,19 +14,19 @@ export interface ApiApprovalChainConfig {
   is_default: boolean
 }
 
-export function fetchApprovalChain(): Promise<ApiApprovalChainConfig> {
-  return apiFetch<ApiApprovalChainConfig>("/v1/i7/approval-chain")
+export function fetchApprovalChain(kind: ApprovalChainKind): Promise<ApiApprovalChainConfig> {
+  return apiFetch<ApiApprovalChainConfig>(`/v1/i7/approval-chain/${kind}`)
 }
 
-/** The chain most recently saved in this browser session; the workflow cards show it without waiting for a reload. */
-let lastSavedChain: string[] | null = null
-export const getLastSavedChain = (): string[] | null => lastSavedChain
+/** The chains most recently saved in this browser session; the workflow cards show them without waiting for a reload. */
+const lastSaved: Partial<Record<ApprovalChainKind, string[]>> = {}
+export const getLastSavedChain = (kind: ApprovalChainKind): string[] | null => lastSaved[kind] ?? null
 
-export async function saveApprovalChain(chain: string[]): Promise<ApiApprovalChainConfig> {
-  const result = await apiFetch<ApiApprovalChainConfig>("/v1/i7/approval-chain", {
+export async function saveApprovalChain(kind: ApprovalChainKind, chain: string[]): Promise<ApiApprovalChainConfig> {
+  const result = await apiFetch<ApiApprovalChainConfig>(`/v1/i7/approval-chain/${kind}`, {
     method: "PUT",
     body: JSON.stringify({ chain }),
   })
-  lastSavedChain = [...result.chain]
+  lastSaved[kind] = [...result.chain]
   return result
 }
