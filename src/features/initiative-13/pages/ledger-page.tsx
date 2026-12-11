@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
-import { ListChecks, MessagesSquare, Rows3, Unlink } from "lucide-react"
+import { ListChecks, MessagesSquare, PiggyBank, Rows3, Scale, Unlink } from "lucide-react"
 
 import { TablePagination } from "@/components/shared/table-pagination"
 import { DataUpdatedNote } from "@/features/initiative-13/components/data-updated-note"
@@ -15,8 +15,24 @@ import { SheetExport } from "@/features/initiative-13/components/sheet-export"
 import { I13UrlFilters } from "@/features/initiative-13/components/url-filters"
 import { ReservationLedgerTable } from "@/features/initiative-13/components/reservation-ledger-table"
 import { loadLiveLedger, loadLiveReservationLedger } from "@/features/initiative-13/data/live-loaders"
+import {
+  isVerdictFilter,
+  rand,
+  VERDICT_FILTER_LABELS,
+  VERDICT_FILTERS,
+  verdictKey,
+  type VerdictEntry,
+  type VerdictSummary,
+} from "@/features/initiative-13/utils/verdict-preview"
+import {
+  getVerdictPreviewLookup,
+  getVerdictPreviewRows,
+  getVerdictPreviewSummary,
+} from "@/lib/api/i13-verdict-preview"
+import { VerdictListTable } from "@/features/initiative-13/components/verdict-list-table"
 import { percentLabel } from "@/features/initiative-13/utils/oar-display"
 import { pageHref, type I13SearchParams } from "@/features/initiative-13/utils/search-params"
+import { formatApiDate } from "@/lib/api/format"
 import { getSession } from "@/lib/api/assistant"
 import { sessionIdentity } from "@/lib/assistant/trace-format"
 import { DEFAULT_PAGE_SIZE, pageCountOf } from "@/lib/pagination"
@@ -155,11 +171,79 @@ async function sessionHeading(sessionId: string | undefined): Promise<string | n
 }
 
 /**
+ * The Verdict cards (prod results, `/i13/verdict-preview/summary`): what the
+ * assistant would have saved over every judged Non-AI reservation -- not just
+ * this page -- and how its quantities compare with what was reserved.
+ */
+function VerdictCards({ summary }: { summary: VerdictSummary }) {
+  const t = summary
+  const period = t.from && t.to ? `${formatApiDate(t.from)} – ${formatApiDate(t.to)}` : ""
+  const o = t.byOutcome
+  return (
+    <>
+      <KpiCard
+        accent="urgent"
+        label="Could have saved (Non-AI)"
+        icon={<PiggyBank className="size-3.5" aria-hidden />}
+        value={rand(t.savingValue)}
+        hint={
+          <>
+            {formatCount(t.withSaving)} reservations bought new more than the assistant would have, and more than was
+            used{t.unpricedWithSaving ? ` (${formatCount(t.unpricedWithSaving)} without a price)` : ""}.
+            {period && <> Prod reservations created {period}</>}
+            {t.loadedAt && <>, loaded {formatApiDate(t.loadedAt.slice(0, 10))}</>}.
+          </>
+        }
+        title={`Prod results (${t.sources.join(", ")}). Saving = (bought new − the larger of the assistant's quantity and what was used) × MBEW unit price; bought new = reserved − stock and open PO on the day. Reagents and production materials are left out.`}
+      />
+      <KpiCard
+        accent="urgent"
+        label="We disagree"
+        icon={<Scale className="size-3.5" aria-hidden />}
+        value={formatCount(t.disagree)}
+        hint={
+          <>
+            of {formatCount(t.rows)} Non-AI reservations judged: AI lower {formatCount(o["AI lower"])} · Same{" "}
+            {formatCount(o.Same)} · AI higher {formatCount(o["AI higher"])} · Guide only {formatCount(o["Guide only"])} ·
+            Not enough history {formatCount(o["Not enough history"] + o["No suggestion"])}
+          </>
+        }
+      />
+    </>
+  )
+}
+
+/** The page's own rows' verdicts, keyed reservation/item. */
+async function pageVerdicts(rows: { reservationNumber: string; reservationItem: string }[]) {
+  const found = await getVerdictPreviewLookup(rows.map((r) => verdictKey(r.reservationNumber, r.reservationItem)))
+  if (found === null) return null
+  return Object.fromEntries(found.map((e) => [verdictKey(e.reservation, e.item), e])) as Record<string, VerdictEntry>
+}
+
+/**
  * Server-paged: 105k reservation items is not a list to send to a browser, and
  * the route pages in SQL with a total.
  */
 async function ReservationsView({ searchParams }: { searchParams: I13SearchParams }) {
   const page = searchParams.page ?? 1
+  // The Verdict preview (prod results) is optional: off or failing, the tab is
+  // the plain ledger it always was.
+  const verdictSummary = await getVerdictPreviewSummary().catch(() => null)
+  // A picked verdict lists the prod rows, paged by the backend; the ledger
+  // fetch then only feeds the top cards and the plant list, so it stays on page 1.
+  const verdictFilter = verdictSummary && isVerdictFilter(searchParams.verdict) ? searchParams.verdict : null
+  const verdictList = verdictFilter
+    ? await getVerdictPreviewRows({
+        verdict: verdictFilter,
+        plant: searchParams.plant,
+        material: searchParams.material,
+        reservationNumber: searchParams.reservation?.trim() || undefined,
+        limit: DEFAULT_PAGE_SIZE,
+        offset: (page - 1) * DEFAULT_PAGE_SIZE,
+      }).catch(() => null)
+    : null
+  const verdictRows = verdictList?.items ?? null
+  const verdictTotal = verdictList ? (verdictList.total ?? verdictList.items.length) : 0
   let live: Awaited<ReturnType<typeof loadLiveReservationLedger>> | null = null
   let sessionLabel: string | null = null
   let loadError: string | null = null
@@ -177,7 +261,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           createdFrom: searchParams.createdFrom,
           createdTo: searchParams.createdTo,
         },
-        { page, pageSize: DEFAULT_PAGE_SIZE }
+        { page: verdictList ? 1 : page, pageSize: DEFAULT_PAGE_SIZE }
       ),
       sessionHeading(searchParams.session),
     ])
@@ -185,9 +269,11 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
     loadError = error instanceof Error ? error.message : String(error)
   }
   // Past the end goes to the last page. Outside the try: redirect() throws.
-  if (live?.total && page > pageCountOf(live.total, DEFAULT_PAGE_SIZE)) {
-    redirect(pageHref(PATH, searchParams, pageCountOf(live.total, DEFAULT_PAGE_SIZE)))
+  const pageTotal = verdictList ? verdictTotal : live?.total
+  if (pageTotal && page > pageCountOf(pageTotal, DEFAULT_PAGE_SIZE)) {
+    redirect(pageHref(PATH, searchParams, pageCountOf(pageTotal, DEFAULT_PAGE_SIZE)))
   }
+  const verdicts = verdictSummary && live && !verdictList ? await pageVerdicts(live.rows).catch(() => null) : null
 
   return (
     <OarScope>
@@ -217,7 +303,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           }
         />
         {live && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-2", verdictSummary && "xl:grid-cols-4")}>
             <KpiCard
               accent="primary"
               label="Total reservations"
@@ -232,6 +318,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
               value={formatCount(live.linkedCount)}
               hint={`of the ${formatCount(live.count)} rows on this page carry a session ID in their item text.`}
             />
+            {verdictSummary && <VerdictCards summary={verdictSummary} />}
           </div>
         )}
 
@@ -239,18 +326,43 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           <ViewToggle searchParams={searchParams} active="reservations" />
           <I13UrlFilters
             className="flex-1"
-            fields={["plant", "material", "reservation", "origin", "reservationStatus", "issued", "created"]}
+            fields={["plant", "material", "reservation", "origin", "reservationStatus", "issued", "created", "verdict"]}
             plants={live?.plantOptions}
+            verdictOptions={
+              verdictSummary
+                ? VERDICT_FILTERS.map((value) => ({
+                    value,
+                    label: `${VERDICT_FILTER_LABELS[value]} (${formatCount(verdictSummary.filterCounts[value])})`,
+                  }))
+                : undefined
+            }
           />
         </ToolbarRow>
 
         {live?.createdDatesMissing && <CreatedDatesPending />}
 
-        {live === null ? (
+        {verdictRows ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {formatCount(verdictTotal)} prod reservations · {VERDICT_FILTER_LABELS[verdictFilter!]}. Prod results:
+              stock and open PO as they stood the day each was created. Plant, material and reservation filters apply;
+              the stage and issue filters do not.
+            </p>
+            <VerdictListTable entries={verdictRows} />
+            <TablePagination
+              page={page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              total={verdictTotal}
+              count={verdictRows.length}
+              noun="reservations"
+              hrefFor={(p) => pageHref(PATH, searchParams, p)}
+            />
+          </>
+        ) : live === null ? (
           <LoadFailure what="reservation ledger" message={loadError} />
         ) : (
           <>
-            <ReservationLedgerTable rows={live.rows} />
+            <ReservationLedgerTable rows={live.rows} verdicts={verdicts} />
             <TablePagination
               page={page}
               pageSize={DEFAULT_PAGE_SIZE}

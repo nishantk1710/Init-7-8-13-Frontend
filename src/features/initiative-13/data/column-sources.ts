@@ -73,6 +73,19 @@ export const COLUMN_SOURCES = {
   exceptionDetected: "Spares AI: when detection first raised it",
   exceptionDue: "Spares AI: response due date (5 days after assignment)",
   exceptionAction: "Spares AI: what can be done on the exception",
+
+  // --- verdict (prod results, Reservations tab)
+  verdict:
+    "Calculated (prod run): the assistant's quantity on the day the reservation was created vs what it had to buy new; saving × MBEW price",
+  stockOnDay:
+    "Calculated from SAP (prod): MARD-LABST less MSEG movements posted since the created date (RESB-CRDAT), after earlier same-day reservations",
+  openPoOnDay:
+    "Calculated from SAP (prod): EKPO lines created before the day less EKBE receipts, only where EKET-EINDT had not passed",
+  boughtNew: "Calculated: reserved (RESB-BDMNG) less stock and open PO on the day, never below 0",
+  aiQuantity:
+    "Spares AI: the demand-pattern suggestion from 24 months of MSEG 201/261 before the day, less stock and open PO on the day",
+  saving:
+    "Calculated: (bought new − the larger of the assistant's quantity and what was used) × MBEW unit price (I07)",
 } as const
 
 export type ColumnSource = keyof typeof COLUMN_SOURCES

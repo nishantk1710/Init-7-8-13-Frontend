@@ -53,6 +53,8 @@ export type I13SearchParams = {
   issued?: string
   /** Ledger screen, reservations view: `ai` or `non-ai` (8 Dec 2026). */
   origin?: string
+  /** Ledger screen, reservations view: one Verdict preview class (`disagree-saving`, `same`, ...). */
+  verdict?: string
   /** Ledger screen, both views: created on or after / on or before (`YYYY-MM-DD`, 10 Dec 2026). */
   createdFrom?: string
   createdTo?: string
@@ -108,6 +110,7 @@ export function parseSearchParams(raw: RawSearchParams): I13SearchParams {
     reservationStatus: single(raw.reservationStatus),
     issued: single(raw.issued),
     origin: single(raw.origin),
+    verdict: single(raw.verdict),
     createdFrom: isoDay(single(raw.createdFrom)),
     createdTo: isoDay(single(raw.createdTo)),
     source: single(raw.source),
