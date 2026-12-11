@@ -77,6 +77,7 @@ export function I13UrlFilters({
   layout = "bar",
   pin,
   planStatuses = PLAN_VS_ISSUED_STATUS_ORDER,
+  verdictOptions,
 }: {
   /** Which controls this screen wants. Not every screen filters by everything. */
   fields: readonly (
@@ -98,6 +99,7 @@ export function I13UrlFilters({
     | "planMaterial"
     | "document"
     | "reservationCreated"
+    | "verdict"
   )[]
   /** Bands seen in the data. Added to the full list, never instead of it. */
   agingBands?: string[]
@@ -115,6 +117,8 @@ export function I13UrlFilters({
   pin?: Record<string, string>
   /** The Acquired vs required statuses this view can hold (Direct from SAP has no "Awaiting reservation"). */
   planStatuses?: readonly PlanVsIssuedStatus[]
+  /** The Verdict preview's classes (ledger, reservations view); the control shows only when given. */
+  verdictOptions?: { value: string; label: string }[]
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -140,7 +144,7 @@ export function I13UrlFilters({
   const selectedPlant = searchParams.get("plant")
   const panel = layout === "panel"
   const Shell = panel ? PanelBar : FilterBar
-  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created"}
+  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","verdict":"Verdict"}
   /** In the panel every control sits under its own name; in the bar it is left bare. */
   const wrap = (field: string, node: ReactNode) =>
     panel ? (
@@ -311,6 +315,14 @@ export function I13UrlFilters({
             value={searchParams.get("origin") ?? ""}
             options={ORIGIN_FILTERS.map((value) => ({ value, label: ORIGIN_FILTER_LABELS[value] }))}
             onChange={(value) => push({ origin: value })}
+          />)}
+
+        {fields.includes("verdict") && verdictOptions && wrap("verdict", <UrlSelect
+            label="All verdicts"
+            width="sm:w-80"
+            value={searchParams.get("verdict") ?? ""}
+            options={verdictOptions}
+            onChange={(value) => push({ verdict: value })}
           />)}
 
         {fields.includes("issued") && wrap("issued", <UrlSelect

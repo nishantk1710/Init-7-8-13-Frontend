@@ -17,6 +17,7 @@ import { issuedUnknownReason, lifecycleView } from "@/features/initiative-13/uti
 import {
   TableBody,
   TableCell,
+  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
@@ -25,6 +26,13 @@ import { formatApiDate } from "@/lib/api/format"
 import type { ReservationLedgerRow } from "@/lib/api/i13"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn } from "@/lib/utils"
+import {
+  amount,
+  hasSaving,
+  verdictKey,
+  verdictNote,
+  type VerdictEntry,
+} from "@/features/initiative-13/utils/verdict-preview"
 
 /** A quantity in the material's base unit (MARA-MEINS); a bare 0 for zero. */
 function qty(value: number | null, unit: string | null | undefined) {
@@ -62,7 +70,14 @@ const LIFECYCLE_EDGE: Record<"default" | "success" | "warning", string> = {
  * reference the requester typed, and the line), not the line's internal
  * session ID. A reservation marked UAT exists only in the UAT overlay.
  */
-export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] }) {
+export function ReservationLedgerTable({
+  rows,
+  verdicts,
+}: {
+  rows: ReservationLedgerRow[]
+  /** The Verdict preview for the rows on this page (I13_VERDICT_PREVIEW_FILES); the column shows only with it. */
+  verdicts?: Record<string, VerdictEntry> | null
+}) {
   if (rows.length === 0) {
     return (
       <EmptyState
@@ -73,7 +88,11 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
   }
 
   return (
-    <DataTable className={FITTED_TABLE} widths={[14, 8, 8, 9, 11, 10, 7, 11, 9, 13]} minWidth={1200}>
+    <DataTable
+      className={FITTED_TABLE}
+      widths={verdicts ? [12, 8, 7, 8, 10, 9, 6, 10, 8, 12, 10] : [14, 8, 8, 9, 11, 10, 7, 11, 9, 13]}
+      minWidth={verdicts ? 1360 : 1200}
+    >
       <TableHeader>
         <TableRow>
           <ColumnHead source="material" className="w-[14%]">Material</ColumnHead>
@@ -113,7 +132,12 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
           >
             Issued
           </ColumnHead>
-          <ColumnHead className="w-[13%]" source="sessionItemText">Session (item text)</ColumnHead>
+          {verdicts && (
+            <TableHead className="w-[12%]" title="What the assistant would have suggested on the day the reservation was created (stock, open POs and 24 months of use as they stood then). We disagree = it would have suggested less; underneath, the saving: reserved less the larger of the suggestion and what was actually issued, at the MBEW price.">
+              <span className="cursor-help underline decoration-muted-foreground/50 decoration-dotted underline-offset-4">Verdict</span>
+            </TableHead>
+          )}
+          <ColumnHead className={verdicts ? "w-[10%]" : "w-[13%]"} source="sessionItemText">Session (item text)</ColumnHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -163,6 +187,11 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
               </div>
             </TableCell>
             <IssuedCell row={row} />
+            {verdicts && (
+              <TableCell className="whitespace-normal">
+                <VerdictCell row={row} entry={verdicts[verdictKey(row.reservationNumber, row.reservationItem)]} />
+              </TableCell>
+            )}
             <TableCell>
               {row.sessionId ? (
                 <Link
@@ -356,5 +385,74 @@ function LifecyclePill({ status }: { status: string }) {
     >
       {view.label}
     </StatusPill>
+  )
+}
+
+/**
+ * The Verdict preview for one reservation: I08's words, with the saving -- or
+ * why there is none -- underneath. The assistant's own working is on hover.
+ */
+function VerdictCell({ row, entry }: { row: ReservationLedgerRow; entry: VerdictEntry | undefined }) {
+  if (row.sessionId) {
+    return (
+      <span className="text-[11px] text-muted-foreground" title="Raised through the assistant: its own suggestion and saving are on the session.">
+        Via assistant
+      </span>
+    )
+  }
+  if (!entry) {
+    return (
+      <span
+        className="text-[11px] text-muted-foreground"
+        title="Not judged: raised before 1 Oct 2026 or without a created date, a reagent / production material, or not in the prod results loaded."
+      >
+        NA
+      </span>
+    )
+  }
+  return <VerdictSummary entry={entry} />
+}
+
+/**
+ * The verdict pill and one line under it: the saving in red (money the
+ * assistant would have saved), anything else in green. The full reason --
+ * bought new, available, the sum -- is on hover, with the assistant's working.
+ */
+export function VerdictSummary({ entry, full = false }: { entry: VerdictEntry; full?: boolean }) {
+  const disagrees = entry.verdict === "We disagree"
+  const pill = disagrees || entry.verdict === "No concern"
+  const saved = hasSaving(entry)
+  const title = [entry.savingReason, entry.reason && `How the assistant worked it out: ${entry.reason}`]
+    .filter(Boolean)
+    .join("\n\n")
+  return (
+    <div className="flex flex-col items-start gap-1" title={title || undefined}>
+      {pill ? (
+        <span
+          className={cn(
+            "inline-flex w-fit min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
+            disagrees && "border-destructive/30 bg-destructive/10 text-destructive",
+            !disagrees && "border-border bg-muted/40 text-muted-foreground",
+          )}
+        >
+          {entry.verdict}
+        </span>
+      ) : (
+        <span className="text-xs font-medium text-muted-foreground">{entry.verdict}</span>
+      )}
+      <span className={cn("text-[11px] leading-snug font-semibold", saved ? "text-destructive" : "text-success")}>
+        {verdictNote(entry)}
+      </span>
+      {full ? (
+        <span className="text-[11px] leading-snug text-muted-foreground">{entry.savingReason}</span>
+      ) : (
+        entry.suggested !== null && (
+          <span className="text-[10px] text-muted-foreground">
+            Reserved {amount(entry.reserved)}
+            {entry.boughtNew !== null && <> · bought new {amount(entry.boughtNew)}</>} · AI {amount(entry.suggested)}
+          </span>
+        )
+      )}
+    </div>
   )
 }
