@@ -486,6 +486,17 @@ export interface RepairChain {
   daysOverLeadTime?: number
   raisedAt: string
   poIssuedAt?: string
+
+  /**
+   * EBAN.BADAT: the day this part was asked for, as the Facts table shows it.
+   *
+   * Undefined when the line has no requisition at all -- a framework-order
+   * line released against a contract, 1,799 of the 1,946 new-purchase PO lines
+   * on the 2-Dec-2026 copy. The screen says "No PR" there rather than "Not
+   * recorded": nothing is missing, no PR was ever raised, and the two read
+   * very differently to somebody deciding whether to go and look for one.
+   */
+  prRaisedAt?: string
   sentToVendorAt?: string
 
   /**

@@ -273,6 +273,7 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     // i08Date is the one place that conversion happens.
     raisedAt: i08Date(row.raisedAt),
     poIssuedAt: row.poIssuedAt ? i08Date(row.poIssuedAt) : undefined,
+    prRaisedAt: row.prRaisedAt ? i08Date(row.prRaisedAt) : undefined,
     daysInCurrentStage: row.daysInCurrentStage ?? undefined,
     sentToVendorAt: row.sentToVendorAt ? i08Date(row.sentToVendorAt) : undefined,
     // Undefined on the 63 lines with no schedule line. Nobody ever agreed a

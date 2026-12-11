@@ -32,9 +32,12 @@ import type {
 } from "@/features/initiative-8/types/repair"
 import { conditionLabel, i08Date, i08Quantity, isUnsigned, plural, stageLabel } from "@/features/initiative-8/utils/format"
 import {
+  NO_PR_TEXT,
+  NO_PR_TITLE,
   NO_RESERVATION_TITLE,
   NO_USER_TEXT,
   closedLineText,
+  hasNoPr,
   hasNoReservation,
   poCreatedBy,
   prRaisedBy,
@@ -174,6 +177,10 @@ export function RepairDetailPage({
   // No PO yet: nothing to declare against, no vendor to chase, no date agreed.
   const requested = isPrOnly(chain)
   const isPurchase = chain.lineType === "NEW_PURCHASE"
+  // No requisition behind the line at all, which is not the same as one whose
+  // date SAP never sent -- see hasNoPr. Both the Repair PR row and the date
+  // below it read off this.
+  const noPr = hasNoPr(chain)
   const banner = requested ? repairRequestBanner(chain) : null
   // The split only when the backend knows it: false means only the total is
   // known, and the total is then what the page shows.
@@ -310,8 +317,16 @@ export function RepairDetailPage({
                   </Fact>
                 </>
               )}
+              {/* A line with no requisition rendered an EMPTY cell here until
+                  11-Dec-2026 -- the backend sends documentNumber "" and
+                  docRef returned "". A blank reads as a field somebody forgot;
+                  it is the commonest shape on the new-purchase half. */}
               <Fact label="Repair PR">
-                <span className="font-mono text-[13.5px]">{docRef(chain.repairPR)}</span>
+                {noPr ? (
+                  <Faint title={NO_PR_TITLE}>{NO_PR_TEXT}</Faint>
+                ) : (
+                  <span className="font-mono text-[13.5px]">{docRef(chain.repairPR)}</span>
+                )}
               </Fact>
               <Fact label="PR raised by">
                 <PersonFact
@@ -383,7 +398,40 @@ export function RepairDetailPage({
                   <Faint>Not recorded</Faint>
                 )}
               </Fact>
-              <Fact label={requested ? "PR raised on" : "Open since"}>{chain.poIssuedAt ?? chain.raisedAt}</Fact>
+              {/* Was `requested ? "PR raised on" : "Open since"` over
+                  `poIssuedAt ?? raisedAt` until 11-Dec-2026, so every PO row
+                  showed the PO header's date (EKKO.AEDAT) under a label about
+                  being open -- a different question from the one it looked
+                  like it was answering, and never the PR's date even though
+                  the PR is two rows above. Ruled by the user: show when the
+                  part was asked for, on every row, or say why there is none.
+
+                  The PO's own date is still on the page, in the timeline.
+
+                  NB the old value was the PO HEADER date whatever the code
+                  looked like. `raisedAt` reads EKPO.ERDAT and falls back to
+                  the header, and SAP does not send ERDAT at all -- it is not
+                  among raw_ekpo's 20 columns, so the view serves it null on
+                  all 543,308 rows (checked 11-Dec-2026). `poIssuedAt` and
+                  `raisedAt` are therefore the same date on every PO line, and
+                  "Days open" counts from it too. */}
+              <Fact label="PR raised on">
+                {chain.prRaisedAt ? (
+                  <span title="EBAN-BADAT: the day the requisition was raised in SAP.">
+                    {chain.prRaisedAt}
+                  </span>
+                ) : noPr ? (
+                  <Faint title={NO_PR_TITLE}>{NO_PR_TEXT}</Faint>
+                ) : (
+                  // Nothing on the 2-Dec-2026 copy reaches this: BADAT is set
+                  // on all 12,769 in-scope 80-series PRs. Kept because 0 today
+                  // is not 0 forever, and a PR whose date went missing is a
+                  // feed gap -- which is what this wording means.
+                  <Faint title="EBAN-BADAT. This line has a PR, but SAP sent no date on it.">
+                    Not recorded
+                  </Faint>
+                )}
+              </Fact>
               {/* Usable and damaged have to land on ONE row -- they are read
                   against each other. "Under repair" sat between them and the
                   pair fell across two rows, so it moved below them

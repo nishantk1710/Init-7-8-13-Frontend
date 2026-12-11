@@ -277,6 +277,10 @@ export type ApiRepairChain = {
   /** ISO dates — `YYYY-MM-DD`, not display strings. */
   raisedAt: string | null
   poIssuedAt: string | null
+  /** EBAN.BADAT -- the day the part was asked for. Null on a line with no
+   *  requisition behind it (a framework order released against a contract).
+   *  Absent from a backend older than 11-Dec-2026. */
+  prRaisedAt?: string | null
   sentToVendorAt: string | null
   expectedReturn: string | null
 
