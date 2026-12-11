@@ -5,7 +5,7 @@ import { PencilIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ApprovalChainEditor } from "@/features/initiative-7/components/approval-chain-editor"
-import { getLastSavedChain, type ApprovalChainKind } from "@/features/initiative-7/services/approval-chain-api"
+import type { ApprovalChainKind } from "@/features/initiative-7/services/approval-chain-api"
 import { useRoles } from "@/hooks/use-roles"
 import { ROLES } from "@/lib/auth/roles"
 
@@ -32,20 +32,18 @@ export function ApprovalChainEditToggle({
   children,
 }: {
   route: readonly string[]
-  /** Draws the steps for the route it is given: the saved chain once one has been saved, else the item's own. */
+  /** Draws the steps for the item's route. */
   children: (route: readonly string[]) => React.ReactNode
 }) {
   const { hasRole } = useRoles()
   const [editing, setEditing] = useState(false)
   const kind = chainKindOf(route)
-  const saved = kind ? getLastSavedChain(kind) : null
-  const shown = saved ?? route
 
-  if (!hasRole(ROLES.ADMIN) || !kind) return <>{children(shown)}</>
+  if (!hasRole(ROLES.ADMIN) || !kind) return <>{children(route)}</>
   if (editing) return <ApprovalChainEditor kind={kind} onClose={() => setEditing(false)} />
   return (
     <>
-      {children(shown)}
+      {children(route)}
       <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
         <PencilIcon /> Edit approvers
       </Button>
