@@ -249,6 +249,13 @@ export interface ApiReverseRequestListItem {
   chain_index: number
   confidence: string | null
   stock_value: ApiDecimalValue
+  /** The material's criticality tier as the recommendation saw it; absent from an older backend. */
+  criticality?: string | null
+  /** The reorder point (MINBE) and maximum stock (MABST) the conversion would set to zero; absent from an older backend. */
+  current_rop?: ApiDecimalValue
+  current_max_stock?: ApiDecimalValue
+  /** Reorder point x unit price in ZAR: the working capital the conversion would release; null when not valued. */
+  rop_value?: ApiDecimalValue
   submitted_by: string
   submitted_at: string
   updated_at: string

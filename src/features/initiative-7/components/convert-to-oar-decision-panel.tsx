@@ -1,10 +1,12 @@
 "use client"
 
 import { useId, useState } from "react"
+import { CircleCheck, CircleX, Pause, Play, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { useRoles } from "@/hooks/use-roles"
+import { cn } from "@/lib/utils"
 import { testLoginApprovalRole } from "@/lib/api/actor"
 import type { ReverseRequestState } from "@/features/initiative-7/hooks/use-reverse-request"
 import type { ReverseRequestAction } from "@/features/initiative-7/services/reverse-conversion-requests-api"
@@ -18,6 +20,16 @@ import {
   availableActions,
   isRequestOpen,
 } from "@/features/initiative-7/utils/reverse-request-state"
+
+/** The decision buttons, in the order a recommendation shows them. Which are enabled is the request's own rule
+ * (``availableActions``): a held request offers only Release hold, and only to the role holding the step. */
+const DECISION_BUTTONS: { action: ReverseRequestAction; icon: React.ReactNode }[] = [
+  { action: "APPROVE", icon: <CircleCheck className="size-3.5" /> },
+  { action: "SEND_BACK", icon: <RotateCcw className="size-3.5" /> },
+  { action: "HOLD", icon: <Pause className="size-3.5" /> },
+  { action: "RELEASE_HOLD", icon: <Play className="size-3.5" /> },
+  { action: "REJECT", icon: <CircleX className="size-3.5" /> },
+]
 
 /**
  * "Your decision" on a Convert to OAR request: where it is in the approval chain, and -- for the person who holds the
@@ -72,40 +84,44 @@ export function ConvertToOarDecisionPanel({
           Step {request.chain_index + 1} of {request.route.length} — awaiting{" "}
           <span className="font-medium text-foreground">{request.pending_role ?? "the next approver"}</span>
         </p>
-        {actions.length === 0 ? (
+        {actions.length === 0 && (
           <p className="text-[12px] text-muted-foreground">
             Acting as {actingRole} — this step is awaiting {request.pending_role ?? "the next approver"}. Only the{" "}
             {request.pending_role ?? "next approver"} can decide it.
           </p>
-        ) : (
-          <>
-            <label htmlFor={commentId} className="text-[11px] font-medium tracking-[0.5px] text-muted-foreground uppercase">
-              Comment (needed to send back, hold or reject)
-            </label>
-            <textarea
-              id={commentId}
-              value={comment}
-              onChange={(event) => setComment(event.target.value)}
-              rows={3}
-              maxLength={1000}
-              placeholder="Record the reasoning that will travel with this decision…"
-              className="w-full min-w-0 resize-y rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-            />
-            <div className="flex flex-wrap gap-2">
-              {actions.map((action) => (
-                <Button
-                  key={action}
-                  variant={action === "APPROVE" ? "default" : "outline"}
-                  className="min-h-11 px-4"
-                  disabled={busy || (actionNeedsComment(action) && comment.trim() === "")}
-                  onClick={() => decide(action)}
-                >
-                  {ACTION_LABEL[action]}
-                </Button>
-              ))}
-            </div>
-          </>
         )}
+        {/* Shown to everyone, as on a recommendation: the buttons are disabled unless this person holds the pending
+            step, so a reviewer sees what the decision offers even when it is not theirs to take. */}
+        <label htmlFor={commentId} className="text-[11px] font-medium tracking-[0.5px] text-muted-foreground uppercase">
+          Comment (required for Reject / Send back / Hold)
+        </label>
+        <textarea
+          id={commentId}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+          rows={3}
+          maxLength={1000}
+          placeholder="Record the reasoning that will travel with this decision…"
+          className="w-full min-w-0 resize-y rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          {DECISION_BUTTONS.map(({ action, icon }) => (
+            <Button
+              key={action}
+              size="sm"
+              variant={action === "APPROVE" ? "default" : "outline"}
+              className={cn(
+                action === "APPROVE" && "bg-success text-white hover:bg-success/90",
+                action === "REJECT" && "border-destructive/40 text-destructive hover:bg-destructive/10",
+              )}
+              disabled={busy || !actions.includes(action) || (actionNeedsComment(action) && comment.trim() === "")}
+              onClick={() => decide(action)}
+            >
+              {icon}
+              {action === "APPROVE" ? `Approve as ${actingRole}` : ACTION_LABEL[action]}
+            </Button>
+          ))}
+        </div>
       </>
     )
   }
