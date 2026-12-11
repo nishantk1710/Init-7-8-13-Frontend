@@ -3,6 +3,7 @@ import { ChevronLeft, Info, TriangleAlert } from "lucide-react"
 
 import { AssessmentCard, AssessmentCaveats } from "@/components/assistant/assessment-card"
 import { OutcomeChip, TonePill } from "@/components/assistant/session-chips"
+import { LineApproval } from "@/components/assistant/request/approval-stepper"
 import { Chip, CopyReferenceButton } from "@/components/assistant/request/request-parts"
 import { UatReservationTools } from "@/components/assistant/uat-reservation-tools"
 import type { ApiPlan, ApiQuantitySuggestion, SessionTraceResponse } from "@/lib/api/assistant"
@@ -155,6 +156,13 @@ export function SessionTrace({
           marker={linked.linked ? "done" : "waiting"}
           last
         >
+          {/* Only once an SAP reservation request names the line: the trace does not say whether
+              the line was declined, so "not raised yet" is left to the request page. */}
+          {trace.approval && (
+            <div className="rounded-xl border border-border bg-card p-4">
+              <LineApproval approval={trace.approval} needsReservation={false} />
+            </div>
+          )}
           <LinkedPanel
             view={linked}
             reference={reference.value}

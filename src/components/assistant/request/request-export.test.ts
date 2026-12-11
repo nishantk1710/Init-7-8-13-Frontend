@@ -142,6 +142,50 @@ describe("requestExportModel", () => {
     expect(cell(repairable, 1, "Declaration")).toEqual(["Not declared"])
   })
 
+  it("adds an SAP approval column only when the backend tracks it", () => {
+    expect(model.columns).not.toContain("SAP approval")
+    const tracked = requestExportModel({
+      ...request,
+      approvalStatus: "pending",
+      sapRequests: ["RR10235775"],
+      lines: [
+        line({ approval: null }),
+        line({ lineNo: 2, decision: "use_existing", approval: null }),
+        line({
+          lineNo: 3,
+          approval: {
+            status: "pending",
+            rrNumber: "RR10235775",
+            rrItem: "20",
+            itemValue: "65794.000",
+            departmentCode: "10100",
+            rrCreatedOn: "2026-11-03",
+            currentLevel: 2,
+            levelsNeeded: 2,
+            pendingSince: "2026-11-04",
+            pendingDays: 3,
+            overdue: true,
+            approvers: [],
+            levels: [],
+            reservationNumber: null,
+            checkedAt: "2026-11-07T10:00:00Z",
+            earlier: [],
+          },
+        }),
+      ],
+    })
+    expect(tracked.columns.slice(-2)).toEqual(["SAP approval", "SAP link"])
+    expect(cell(tracked, 0, "SAP approval")).toEqual(["Not raised in SAP"])
+    expect(cell(tracked, 1, "SAP approval")).toEqual(["—"])
+    expect(cell(tracked, 2, "SAP approval")).toEqual([
+      "Pending HOD approval",
+      "Waiting on HOD 2 of 2",
+      "RR10235775 · item 20 · R 65,794 · needs HOD 1 and 2",
+      "Waiting 3 days, since 04 Nov 2026",
+    ])
+    expect(tracked.details).toContainEqual(["SAP approval", "Pending HOD approval · RR10235775"])
+  })
+
   it("gives an OAR-only request no declaration column", () => {
     const oar = requestExportModel({ ...request, lines: [request.lines[1]] })
     expect(oar.columns).not.toContain("Declaration")

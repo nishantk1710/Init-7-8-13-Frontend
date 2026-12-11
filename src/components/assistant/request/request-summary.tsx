@@ -5,6 +5,7 @@ import Link from "next/link"
 import { CircleSlash, FlaskConical, Loader2, PiggyBank } from "lucide-react"
 import { toast } from "sonner"
 
+import { LineApproval } from "@/components/assistant/request/approval-stepper"
 import { RequestCreatedDialog } from "@/components/assistant/request/request-created-dialog"
 import { NotEnabledNotice } from "@/components/assistant/request/request-builder"
 import { downloadRequest } from "@/components/assistant/request/request-export"
@@ -28,6 +29,7 @@ import {
   requestSavings,
   savingSentence,
 } from "@/lib/assistant/request/record"
+import { APPROVAL_STATUS_LABEL, APPROVAL_TONE } from "@/lib/assistant/rr-approval"
 import { declarationViewOf } from "@/lib/assistant/session-view"
 import { formatInstant } from "@/lib/assistant/trace-format"
 import { cn, formatZAR } from "@/lib/utils"
@@ -105,6 +107,19 @@ export function RequestSummary({ requestId }: { requestId: string }) {
             {formatInstant(request.issuedAt)}
           </dd>
         </div>
+        {request.approvalStatus && (
+          <div className="flex items-center gap-1.5">
+            <dt className="text-muted-foreground">SAP approval</dt>
+            <dd className="flex flex-wrap items-center gap-1.5">
+              <Chip tone={APPROVAL_TONE[request.approvalStatus]}>{APPROVAL_STATUS_LABEL[request.approvalStatus]}</Chip>
+              {(request.sapRequests ?? []).map((rr) => (
+                <span key={rr} className="font-mono text-xs font-semibold text-foreground">
+                  {rr}
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
       </dl>
 
       <section className="flex flex-col gap-3">
@@ -403,6 +418,11 @@ function LineCard({ line }: { line: ApiRequestLine }) {
           )}
         </Field>
       </div>
+      {line.approval !== undefined && (line.approval !== null || !isDeclined(line)) && (
+        <div className="border-t border-border py-4 pr-4 pl-5">
+          <LineApproval approval={line.approval} needsReservation={!isDeclined(line)} />
+        </div>
+      )}
     </article>
   )
 }
