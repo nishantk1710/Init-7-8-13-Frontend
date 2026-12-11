@@ -152,7 +152,7 @@ const CRITICALITY_MAP: Record<string, Criticality> = {
  * through `CriticalityInfo.value` on the detail response, which the UI can
  * still read directly where it needs the true value rather than this
  * display reduction. */
-function mapCriticality(raw: string | null): Criticality {
+export function mapCriticality(raw: string | null): Criticality {
   if (!raw) return "Low"
   return CRITICALITY_MAP[raw.toUpperCase()] ?? "Low"
 }
