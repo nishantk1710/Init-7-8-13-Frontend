@@ -48,8 +48,10 @@ export const I08_COLUMN_SOURCES = {
     "Calculated from SAP: At vendor once a 541 on the line is attributable (MSEG), PO issued until then; PR raised while EBAN has no PO yet",
   expectedBack:
     "SAP: the earliest EKET-EINDT over the line's schedule lines · a line with no EKET row has no date agreed, which is not the same as on time",
+  raisedAt:
+    "SAP: EBAN-BADAT — the date on the requisition the line was raised from · a line bought straight off a contract has no requisition and so no date, and reads No PR",
   daysOpen:
-    "Calculated from SAP: data date − the date the line was raised (EKKO-AEDAT; EKPO's own creation date is not delivered) · a closed line (EKPO-ELIKZ) reads Received, or Closed, not received where nothing came back",
+    "Calculated from SAP: data date − EBAN-BADAT, the date the line's requisition was raised · blank where the line has no requisition (bought off a contract), since there is nothing to count from · a closed line (EKPO-ELIKZ) reads Received, or Closed, not received where nothing came back",
   declaration: "Spares AI: the condition declared in the reservation assistant, by whoever took the faulty unit out",
   qtyUnderRepair:
     "Calculated from SAP: EKPO-MENGE less what has been received against the line (MSEG 101 less 102, less 122 plus 123)",

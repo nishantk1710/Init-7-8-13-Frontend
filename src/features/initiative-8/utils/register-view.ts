@@ -222,9 +222,9 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       c.expectedReturn ?? "",
       requested ? NO_PO_YET : OVERDUE_STATUS_LABEL[overdueStatusOf(c)],
       // As the register shows it: a closed line reads Received or Closed.
-      closedLineText(c) ?? c.daysOpen,
+      closedLineText(c) ?? c.daysOpen ?? "",
       c.daysElapsed ?? "",
-      c.agingBucket,
+      c.agingBucket ?? "",
       // The label the screen shows, not the raw enum -- the same reason the
       // overdue column above exports through OVERDUE_STATUS_LABEL. A line with
       // no benchmark exports as an empty cell rather than "NO_LEAD_TIME", so a
@@ -241,7 +241,7 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       dayFigure(c, "stockOnDay"),
       dayFigure(c, "reorderPoint"),
       documentLabel(c.repairPO),
-      c.raisedAt,
+      c.raisedAt ?? "",
     ]
   })
 }

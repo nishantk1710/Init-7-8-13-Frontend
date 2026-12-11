@@ -231,7 +231,7 @@ export function RepairDetailPage({
         // is nothing to be late against and nothing will chase it.
         <Banner tone="warn" icon={<Calendar className="mt-0.5 size-[18px] shrink-0" />}>
           <b className="font-semibold">No return date agreed.</b> This line can never read as late, so nothing will
-          chase it. It has been open {plural(chain.daysOpen, "day")}.
+          chase it.{chain.daysOpen !== undefined && ` It has been open ${plural(chain.daysOpen, "day")}.`}
         </Banner>
       )}
       {chain.declarationStatus === "Flagged" && (
@@ -248,7 +248,13 @@ export function RepairDetailPage({
           {chain.daysInCurrentStage !== undefined ? `, for ${plural(chain.daysInCurrentStage, "day")}` : ""}
         </span>
         {/* A closed line is not open (7-Dec-2026): it says what became of it. */}
-        <span>{closed ? closedLineText(chain) : `Open ${plural(chain.daysOpen, "day")}`}</span>
+        <span title={chain.daysOpen === undefined ? "Raised from no requisition, so there is no date to count from. Not a missing value." : undefined}>
+          {closed
+            ? closedLineText(chain)
+            : chain.daysOpen === undefined
+              ? "Open, no date to count from"
+              : `Open ${plural(chain.daysOpen, "day")}`}
+        </span>
         <span className="inline-flex items-center gap-1.5">
           Declaration
           <StatusDot tone={declarationDisplay(chain.declarationStatus).tone}>

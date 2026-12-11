@@ -262,16 +262,20 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     // Both run to the reference date: the line is open in SAP. daysElapsed is
     // what the lead-time verdict is measured on; daysOpen is the same clock,
     // served for the column.
-    daysOpen: row.daysOpen ?? 0,
+    // NOT `?? 0`: a line with no requisition has no clock, and 0 renders as
+    // "raised today" rather than "we cannot say" (11-Dec-2026).
+    daysOpen: orUndefined(row.daysOpen),
     daysElapsed: orUndefined(row.daysElapsed),
     // Not a closed-set oneOf(): the bands are backend configuration
     // (I8_AGING_BAND_BOUNDARIES) and can change without a frontend deploy, so
     // any non-empty string from the API is trusted as-is.
-    agingBucket: row.agingBucket ?? DEFAULT_AGING_BUCKETS[0],
+    agingBucket: (row.agingBucket as RepairChain["agingBucket"]) ?? undefined,
 
     // Dates: the API sends ISO, everything in this app renders "28 Jul 2026".
     // i08Date is the one place that conversion happens.
-    raisedAt: i08Date(row.raisedAt),
+    // i08Date turns null into "—", which is truthy, so the undated case has
+    // to be caught before it rather than after.
+    raisedAt: row.raisedAt ? i08Date(row.raisedAt) : undefined,
     poIssuedAt: row.poIssuedAt ? i08Date(row.poIssuedAt) : undefined,
     prRaisedAt: row.prRaisedAt ? i08Date(row.prRaisedAt) : undefined,
     daysInCurrentStage: row.daysInCurrentStage ?? undefined,

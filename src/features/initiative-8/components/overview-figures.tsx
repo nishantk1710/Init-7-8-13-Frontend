@@ -74,7 +74,10 @@ export function OverviewFigures({
   const stockSplit = metrics.stock.plants.some((p) => p.usable !== undefined || p.damaged !== undefined)
   const stock = stockLines(metrics.stock.plants, formatCount)
   // The oldest PR still waiting for its PO: purchasing's queue.
-  const oldestRequest = requests.length > 0 ? Math.max(...requests.map((r) => r.daysOpen)) : undefined
+  // Only the requests with a clock: an undated line is not the oldest one,
+  // it is one nobody can age (11-Dec-2026).
+  const requestAges = requests.map((r) => r.daysOpen).filter((d): d is number => d !== undefined)
+  const oldestRequest = requestAges.length > 0 ? Math.max(...requestAges) : undefined
 
   return (
     <>

@@ -452,8 +452,13 @@ export interface RepairChain {
    * line then leaves the register. The backend serves the same number as
    * `daysElapsed`, and `agingBucket` is the band this falls in.
    */
-  daysOpen: number
-  agingBucket: AgingBucket
+  daysOpen?: number
+  /**
+   * Undefined on a line raised from no requisition (11-Dec-2026). There is no
+   * date to count from, and 0 would read as "raised today" on the 1,799
+   * contract-release lines that have one.
+   */
+  agingBucket?: AgingBucket
 
   /**
    * The repair's duration so far: raised to the reference date. The same clock
@@ -484,7 +489,8 @@ export interface RepairChain {
    * unmeasurable line cannot average in as "finished exactly on time".
    */
   daysOverLeadTime?: number
-  raisedAt: string
+  /** Undefined where the line has no requisition behind it. */
+  raisedAt?: string
   poIssuedAt?: string
 
   /**
