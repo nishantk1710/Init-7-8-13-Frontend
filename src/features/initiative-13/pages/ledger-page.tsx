@@ -179,6 +179,7 @@ function VerdictCards({ summary }: { summary: VerdictSummary }) {
   const t = summary
   const period = t.from && t.to ? `${formatApiDate(t.from)} – ${formatApiDate(t.to)}` : ""
   const o = t.byOutcome
+  const c = t.filterCounts
   return (
     <>
       <KpiCard
@@ -203,9 +204,10 @@ function VerdictCards({ summary }: { summary: VerdictSummary }) {
         value={formatCount(t.disagree)}
         hint={
           <>
-            of {formatCount(t.rows)} Non-AI reservations judged: AI lower {formatCount(o["AI lower"])} · Same{" "}
-            {formatCount(o.Same)} · AI higher {formatCount(o["AI higher"])} · Guide only {formatCount(o["Guide only"])} ·
-            Not enough history {formatCount(o["Not enough history"] + o["No suggestion"])}
+            of {formatCount(t.rows)} Non-AI reservations judged: the assistant would have bought less, and it was not
+            used. No concern {formatCount(c["no-concern"])} (covered by stock / open PO {formatCount(c.covered)} · buying
+            needed {formatCount(c.justified)} · AI same or higher {formatCount(c["same-higher"])}) · Guide only{" "}
+            {formatCount(o["Guide only"])} · Not enough history {formatCount(o["Not enough history"] + o["No suggestion"])}
           </>
         }
       />

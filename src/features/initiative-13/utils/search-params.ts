@@ -53,7 +53,7 @@ export type I13SearchParams = {
   issued?: string
   /** Ledger screen, reservations view: `ai` or `non-ai` (8 Dec 2026). */
   origin?: string
-  /** Ledger screen, reservations view: one Verdict preview class (`disagree-saving`, `same`, ...). */
+  /** Ledger screen, reservations view: one Verdict preview class (`disagree`, `covered`, ...). */
   verdict?: string
   /** Ledger screen, both views: created on or after / on or before (`YYYY-MM-DD`, 10 Dec 2026). */
   createdFrom?: string

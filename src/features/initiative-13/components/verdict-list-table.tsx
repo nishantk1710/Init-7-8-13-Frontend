@@ -56,7 +56,7 @@ export function VerdictListTable({ entries }: { entries: VerdictEntry[] }) {
               <TableCell className="text-right tabular-nums">
                 {e.stockOnDay === null ? <span className="text-muted-foreground">—</span> : amount(e.stockOnDay)}
                 {e.claimedSameDay ? (
-                  <div className="text-[10px] leading-tight text-muted-foreground">
+                  <div className="whitespace-normal text-[10px] leading-tight text-muted-foreground">
                     after {amount(e.claimedSameDay)} reserved earlier that day
                   </div>
                 ) : null}

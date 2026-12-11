@@ -132,7 +132,7 @@ export function ReservationLedgerTable({
             Issued
           </ColumnHead>
           {verdicts && (
-            <ColumnHead source="verdict" className="w-[12%]" note="What the assistant would have suggested on the day the reservation was created (stock, open POs and 24 months of use as they stood then). We disagree = it would have suggested less; underneath, the saving: reserved less the larger of the suggestion and what was actually issued, at the MBEW price.">
+            <ColumnHead source="verdict" className="w-[12%]" note="What the assistant would have suggested on the day the reservation was created (stock, open POs and 24 months of use as they stood then). We disagree = it would have bought new less than the reservation did, and that much was not used; underneath, the saving: bought new (reserved less stock and open PO that day) less the larger of the suggestion and what was used, at the MBEW price. Covered by stock, used anyway, same or AI higher = No concern.">
               Verdict
             </ColumnHead>
           )}
