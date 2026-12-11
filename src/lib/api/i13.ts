@@ -46,6 +46,7 @@ import {
   PLAN_VS_ISSUED_STATUSES,
   PROCUREMENT_STATUSES,
   ROUTING_STATUSES,
+  OWNER_SOURCES,
   type ActException,
   type ActExceptionDetail,
   type ActExceptionEvent,
@@ -231,6 +232,9 @@ function toActException(raw: RawRecord): ActException {
     ledgerEntryId: str(raw.ledger_entry_id),
 
     ownerRequesterId: str(raw.owner_requester_id),
+    ownerSource: raw.owner_source ? oneOf(raw.owner_source as string, OWNER_SOURCES, "NONE") : null,
+    ownerName: str(raw.owner_name),
+    ownerReachable: typeof raw.owner_reachable === "boolean" ? raw.owner_reachable : null,
 
     detectedAt: String(raw.detected_at ?? ""),
     requesterDueAt: str(raw.requester_due_at),
@@ -527,6 +531,9 @@ export type LedgerListFilters = {
   document?: string
   /** `true`: lines a reservation raised (RESB-BANFN); `false`: stock refills. */
   hasReservation?: boolean
+  /** Created on or after / on or before (`YYYY-MM-DD`, inclusive): the PR's date, or the PO's for a PO with no PR. */
+  createdFrom?: string
+  createdTo?: string
 }
 
 function ledgerFilterQuery(params?: LedgerListFilters) {
@@ -538,6 +545,8 @@ function ledgerFilterQuery(params?: LedgerListFilters) {
     delivery_status: params?.deliveryStatus,
     document: params?.document,
     has_reservation: params?.hasReservation === undefined ? undefined : String(params.hasReservation),
+    created_from: params?.createdFrom,
+    created_to: params?.createdTo,
   }
 }
 
@@ -1367,6 +1376,9 @@ export function getI13ReservationLedgerList(params?: {
   lifecycleStatus?: string
   /** true: made through the assistant only; false: Non-AI only (8 Dec 2026). */
   ai?: boolean
+  /** Created (RESB-CRDAT) on or after / on or before, `YYYY-MM-DD`, inclusive. */
+  createdFrom?: string
+  createdTo?: string
   limit?: number
   offset?: number
 }): Promise<ApiList<ReservationLedgerRow>> {
@@ -1377,6 +1389,8 @@ export function getI13ReservationLedgerList(params?: {
     reservation_number: params?.reservationNumber,
     lifecycle_status: params?.lifecycleStatus,
     ai: params?.ai,
+    created_from: params?.createdFrom,
+    created_to: params?.createdTo,
     limit: params?.limit ?? 1000,
     offset: params?.offset,
   })

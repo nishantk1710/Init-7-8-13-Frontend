@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  createdDatesMissing,
+  createdRangeQuery,
+  isoDay,
+  quickRange,
+  quickRangeOf,
+  saToday,
+} from "@/features/initiative-13/utils/created-range"
+
+describe("isoDay", () => {
+  it("keeps a real YYYY-MM-DD day only", () => {
+    expect(isoDay("2026-12-10")).toBe("2026-12-10")
+    expect(isoDay("2026-02-30")).toBeUndefined()
+    expect(isoDay("10/12/2026")).toBeUndefined()
+    expect(isoDay("")).toBeUndefined()
+    expect(isoDay(undefined)).toBeUndefined()
+  })
+})
+
+describe("createdRangeQuery", () => {
+  it("drops invalid days and puts a reversed range right", () => {
+    expect(createdRangeQuery("2026-12-10", "2026-12-01")).toEqual({ createdFrom: "2026-12-01", createdTo: "2026-12-10" })
+    expect(createdRangeQuery("nonsense", "2026-12-01")).toEqual({ createdFrom: undefined, createdTo: "2026-12-01" })
+    expect(createdRangeQuery(undefined, undefined)).toEqual({ createdFrom: undefined, createdTo: undefined })
+  })
+})
+
+describe("quick ranges", () => {
+  it("end today and include it", () => {
+    expect(quickRange("last7", "2026-12-10")).toEqual({ createdFrom: "2026-12-04", createdTo: "2026-12-10" })
+    expect(quickRange("last30", "2026-12-10")).toEqual({ createdFrom: "2026-11-11", createdTo: "2026-12-10" })
+    expect(quickRange("thisMonth", "2026-12-10")).toEqual({ createdFrom: "2026-12-01", createdTo: "2026-12-10" })
+    expect(quickRange("last7", "2027-01-02")).toEqual({ createdFrom: "2026-12-27", createdTo: "2027-01-02" })
+  })
+
+  it("are recognised from the URL", () => {
+    expect(quickRangeOf({ createdFrom: "2026-12-04", createdTo: "2026-12-10" }, "2026-12-10")).toBe("last7")
+    expect(quickRangeOf({ createdFrom: "2026-12-03", createdTo: "2026-12-10" }, "2026-12-10")).toBeUndefined()
+  })
+
+  it("take today in South Africa", () => {
+    // 23:30 UTC on 9 Dec is 01:30 on 10 Dec in Johannesburg.
+    expect(saToday(new Date("2026-12-09T23:30:00Z"))).toBe("2026-12-10")
+  })
+})
+
+describe("createdDatesMissing", () => {
+  it("reads the backend's header", () => {
+    expect(createdDatesMissing(new Headers({ "X-I13-Created-Dates": "missing" }))).toBe(true)
+    expect(createdDatesMissing(new Headers({ "X-I13-Created-Dates": "stored" }))).toBe(false)
+    expect(createdDatesMissing(new Headers())).toBe(false)
+    expect(createdDatesMissing(undefined)).toBe(false)
+  })
+})

@@ -54,6 +54,20 @@ export function formatApiDateTime(
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: true, // "02:42 pm"
+    timeZone: "Africa/Johannesburg",
+  })
+}
+
+/** An ISO timestamp as a South African time of day only, "02:42 pm". */
+export function formatApiTime(iso: string | null | undefined, fallback = "—"): string {
+  if (!iso) return fallback
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return fallback
+  return parsed.toLocaleTimeString("en-ZA", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
     timeZone: "Africa/Johannesburg",
   })
 }

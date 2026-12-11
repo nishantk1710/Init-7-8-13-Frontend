@@ -15,6 +15,7 @@
 //
 // Reports saved before the management view keep the older print view (report-print-view.tsx), unchanged.
 
+import { formatApiDateTime } from "@/lib/api/format"
 import { stockFigure } from "@/features/initiative-7/components/quarterly-management-view"
 import { valueChangeView } from "@/features/initiative-7/utils/value-change"
 import { Row, Section, Table } from "@/features/initiative-7/components/report-print-view"
@@ -113,7 +114,7 @@ export function ManagementPrintView({ report, management, materials, materialsTo
           </div>
           <div>
             <dt>Generated</dt>
-            <dd>{new Date(meta.generated_at).toLocaleString()}</dd>
+            <dd>{formatApiDateTime(meta.generated_at)}</dd>
           </div>
           <div>
             <dt>Report version</dt>

@@ -111,7 +111,7 @@ describe("mapStatus", () => {
       chain({ state: "retrying", attempts_made: 2, next_retry_at: "2026-12-16T10:30:00Z", latest_stages: [] }),
     )!
     expect(isActive(status)).toBe(true)
-    expect(statusText(status)).toMatch(/^Attempt 2 of 4 failed; retrying at \d\d:\d\d$/)
+    expect(statusText(status)).toMatch(/^Attempt 2 of 4 failed; retrying at \d\d:\d\d [ap]m$/i)
   })
 
   it("says the recommendations are unchanged when every attempt failed", () => {

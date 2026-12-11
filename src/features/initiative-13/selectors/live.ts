@@ -138,6 +138,7 @@ export const getInitiative13LiveActions = cache(async (): Promise<LiveActions> =
 const EVENT_LABEL: Record<string, string> = {
   DETECTED: "Exception detected",
   ROUTED_TO_REQUESTER: "Routed to requester",
+  OWNER_CHANGED: "Handed to a new owner",
   REQUESTER_CONFIRMED: "Reason given",
   JUSTIFICATION_ADDED: "Justification added",
   ESCALATED_TO_HOD: "Escalated to HOD",

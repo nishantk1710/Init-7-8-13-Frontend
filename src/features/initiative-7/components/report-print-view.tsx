@@ -39,6 +39,7 @@
 // same discipline the schema enforces (see AvailabilityStatus' docstring) --
 // "we did not measure this" must not read as "this is zero".
 
+import { formatApiDateTime } from "@/lib/api/format"
 import { AvailabilityValue, formatDecimal } from "@/features/initiative-7/components/availability-value"
 import { InventoryHealthCard } from "@/features/initiative-7/components/inventory-health-card"
 import { RecommendationStatusChart } from "@/features/initiative-7/components/recommendation-status-chart"
@@ -205,7 +206,6 @@ export function ReportPrintView({
   chartRecommendations = [],
 }: ReportPrintViewProps) {
   const meta = report.metadata
-  const generatedAt = new Date(meta.generated_at)
   // Every live row reads "Unassigned" when MARC supplies no circuit; a column
   // of one repeated word is left out of the PDF.
   const showCircuit = hasRealCircuit(materials)
@@ -226,7 +226,7 @@ export function ReportPrintView({
           </div>
           <div>
             <dt>Generated</dt>
-            <dd>{generatedAt.toLocaleString()}</dd>
+            <dd>{formatApiDateTime(meta.generated_at)}</dd>
           </div>
           <div>
             <dt>Report version</dt>

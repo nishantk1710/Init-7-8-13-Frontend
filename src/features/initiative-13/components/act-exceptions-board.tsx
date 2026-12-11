@@ -11,7 +11,13 @@ import { DataTable, RowToggle, FITTED_TABLE } from "@/features/initiative-13/com
 import { StatusPill } from "@/features/initiative-13/components/ui/status-pill"
 import { relativeDue, type DisplayTone } from "@/features/initiative-13/utils/oar-display"
 import { EMPTY_LABEL } from "@/features/initiative-13/utils/empty-labels"
-import { ownerLabel } from "@/features/initiative-13/utils/owner-label"
+import {
+  SENT_TO_HOD_LABEL,
+  UNREACHABLE_HINT,
+  UNREACHABLE_LABEL,
+  ownerView,
+} from "@/features/initiative-13/utils/owner-label"
+import { PersonName } from "@/components/shared/person-name"
 import { Button } from "@/components/ui/button"
 import {
   TableBody,
@@ -245,14 +251,7 @@ export function ActExceptionsBoard({
                     {sapPlantLabel(exception.plant)}
                   </TableCell>
                   <TableCell className="font-semibold text-foreground">
-                    {ownerLabel(exception.ownerRequesterId) ?? (
-                      <span
-                        className="font-semibold text-destructive"
-                        title="No requester could be resolved, so this exception has never been routed and cannot escalate."
-                      >
-                        Unresolved
-                      </span>
-                    )}
+                    <OwnerCell exception={exception} />
                   </TableCell>
                   <TableCell>
                     <StatusPill tone={STATUS_TONE[exception.status]} title={EXCEPTION_STATUS_HINT[exception.status]} className="h-auto py-0.5 leading-tight whitespace-normal">
@@ -487,4 +486,48 @@ function whyCannotClear(exception: ActException): React.ReactNode[] {
   if (notIssued) reasons.push(<p key="not-issued">{notIssued}</p>)
   reasons.push(<p key="clears">{CLEARS_WHEN[exception.exceptionType]}</p>)
   return reasons
+}
+
+/**
+ * Who owns the exception (11 Dec 2026): the reservation's SAP creator, the assistant's requester, or the
+ * goods recipient -- with where they came from, and a warning when no notification reaches them. Nobody at
+ * all reads "No owner in SAP, sent to HOD" once it has gone to the plant's HOD.
+ */
+function OwnerCell({ exception }: { exception: ActException }) {
+  const view = ownerView(exception)
+  if (view.kind === "sentToHod") {
+    return (
+      <span
+        className="font-semibold text-warning"
+        title="Nobody in SAP could be asked -- the reservation has no creator or goods recipient -- so it went straight to the plant's HOD."
+      >
+        {SENT_TO_HOD_LABEL}
+      </span>
+    )
+  }
+  if (view.kind === "unresolved") {
+    return (
+      <span
+        className="font-semibold text-destructive"
+        title="No owner could be found, and the plant has no HOD to send it to, so nobody has been asked yet."
+      >
+        Unresolved
+      </span>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span title={view.sapUserId ? `SAP user ${view.sapUserId}` : undefined}>
+        {view.personId ? <PersonName id={view.personId}>{view.text}</PersonName> : view.text}
+      </span>
+      {view.source && <span className="text-xs font-normal text-muted-foreground">{view.source}</span>}
+      {view.unreachable && (
+        <span className="w-fit">
+          <StatusPill tone="caution" title={UNREACHABLE_HINT} className="h-auto py-0.5 text-xs leading-tight">
+            {UNREACHABLE_LABEL}
+          </StatusPill>
+        </span>
+      )}
+    </div>
+  )
 }

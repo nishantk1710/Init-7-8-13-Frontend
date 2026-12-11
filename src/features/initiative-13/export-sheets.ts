@@ -14,8 +14,11 @@ import type {
   ActExceptionFilters,
   LedgerFilters,
   ProcurementLedgerFilters,
+  ReservationLedgerFilters,
 } from "@/features/initiative-13/data/live-loaders"
+import { createdRangeQuery } from "@/features/initiative-13/utils/created-range"
 import { PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
+import { OWNER_SOURCE_LABEL, SENT_TO_HOD_LABEL, ownerView } from "@/features/initiative-13/utils/owner-label"
 import { requiredByText } from "@/features/initiative-13/utils/required-by"
 import { aiQuery, lifecycleView, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
 import { reservationCreatedBy, reservationRequester } from "@/features/initiative-13/utils/sap-requester"
@@ -139,9 +142,7 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
 }
 
 /** Ledger, Reservations tab: the first `EXPORT_ROW_LIMIT` reservation items, newest first. */
-export async function exportReservationLedgerSheet(
-  filters: LedgerFilters & { session?: string; reservation?: string; reservationStatus?: string; issued?: string; origin?: string } = {}
-): Promise<Sheet> {
+export async function exportReservationLedgerSheet(filters: ReservationLedgerFilters = {}): Promise<Sheet> {
   const number = filters.reservation?.trim()
   const { rows, total } = await fetchUpTo(
     (limit, offset) =>
@@ -151,6 +152,7 @@ export async function exportReservationLedgerSheet(
         reservationNumber: number ? (/^\d+$/.test(number) ? number.replace(/^0+(?=\d)/, "") : number) : undefined,
         lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
         ai: aiQuery(filters.origin),
+        ...createdRangeQuery(filters.createdFrom, filters.createdTo),
         limit,
         offset,
       }),
@@ -219,6 +221,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
         document: filters.document || undefined,
         hasReservation:
           filters.reservationCreated === "yes" ? true : filters.reservationCreated === "no" ? false : undefined,
+        ...createdRangeQuery(filters.createdFrom, filters.createdTo),
         limit,
         offset,
       }),
@@ -303,7 +306,12 @@ export async function exportExceptionsSheet(filters: ActExceptionFilters = {}): 
       "MRP type",
       "Reservation",
       "Session",
+      // Who owns it (11 Dec 2026): SAP's name, the ID as SAP or the assistant holds it, where they came
+      // from, and whether a notification reaches them.
       "Owner",
+      "Owner ID",
+      "Owner source",
+      "Can be notified",
       "Detected",
       "Due",
       "Escalated",
@@ -320,7 +328,10 @@ export async function exportExceptionsSheet(filters: ActExceptionFilters = {}): 
       r.mrpType ?? null,
       reservation(r.reservationNumber, r.reservationItem),
       r.sessionId,
+      ownerText(r),
       r.ownerRequesterId,
+      r.ownerSource ? OWNER_SOURCE_LABEL[r.ownerSource] : null,
+      r.ownerReachable == null ? null : r.ownerReachable ? "Yes" : "No",
       r.detectedAt,
       r.requesterDueAt,
       r.escalatedAt,
@@ -374,4 +385,12 @@ export async function exportCapturedPlansSheet(filters: LedgerFilters = {}): Pro
       r.capturedBy,
     ]),
   }
+}
+
+/** The Owner column as the board shows it, in words (no name lookup on the server). */
+function ownerText(exception: Parameters<typeof ownerView>[0]): string | null {
+  const view = ownerView(exception)
+  if (view.kind === "sentToHod") return SENT_TO_HOD_LABEL
+  if (view.kind === "unresolved") return null
+  return view.text
 }

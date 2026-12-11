@@ -11,7 +11,12 @@ function render(rebuiltAt: string | null): string {
 describe("the Last rebuilt badge", () => {
   it("says when the results were rebuilt, with the date and the time", () => {
     const markup = render("2026-11-23T18:04:13Z")
-    expect(markup).toContain("Last rebuilt: 23 Nov 2026, 23:34")
+    expect(markup).toContain("Last rebuilt: 23 Nov 2026, 11:34 pm")
+  })
+
+  it("shows South Africa time when no zone is given", () => {
+    const markup = renderToStaticMarkup(createElement(LastRebuiltPill, { rebuiltAt: "2026-11-23T18:04:13Z" }))
+    expect(markup).toContain("Last rebuilt: 23 Nov 2026, 08:04 pm")
   })
 
   it("is an oval in the blue the Clear filters button uses", () => {
