@@ -152,8 +152,22 @@ export const NO_PR_TITLE =
  * received" where SAP closed it with nothing received -- a received line is
  * closed too, so "Closed" alone would not say which (user, 7-Dec-2026). As
  * Expected back says it.
+ *
+ * Reads `receivedQty`, NOT `qtyUnderRepair` (11-Dec-2026). Outstanding is
+ * forced to zero on every closed line now, so the old test made all 9,504 of
+ * them read "Received" -- including the 799 SAP shut with nothing received,
+ * which is exactly the case this wording exists to name. Received is the
+ * number that still tells them apart.
+ *
+ * A backend older than 11-Dec-2026 sends no `receivedQty`; there the old test
+ * is kept, which is what it meant on that backend.
  */
-export function closedLineText(c: { lineStatus?: string | null; qtyUnderRepair?: number | null }): string | null {
+export function closedLineText(c: {
+  lineStatus?: string | null
+  qtyUnderRepair?: number | null
+  receivedQty?: number | null
+}): string | null {
   if (c.lineStatus !== "CLOSED") return null
-  return c.qtyUnderRepair === 0 ? "Received" : "Closed, not received"
+  const received = c.receivedQty ?? (c.qtyUnderRepair === 0 ? 1 : 0)
+  return received > 0 ? "Received" : "Closed, not received"
 }

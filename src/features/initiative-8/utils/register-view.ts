@@ -105,7 +105,9 @@ export const REGISTER_CSV_HEADERS = [
   // table is already wide, and Days open covers the PR date -- but a
   // spreadsheet has no width to run out of.
   "Reservation created",
-  "Qty under repair",
+  "Ordered",
+  "Received",
+  "Outstanding",
   "Repair status",
   "Days in current stage",
   "Expected return",
@@ -213,6 +215,8 @@ export function registerRowsToCsv(chains: RepairChain[]): (string | number)[][] 
       // when SAP carries none.
       requesterText(c) ?? "",
       ...personColumns(c),
+      c.orderedQty ?? "",
+      c.receivedQty ?? "",
       c.qtyUnderRepair,
       requested ? REPAIR_REQUESTED : c.repairStatus,
       c.daysInCurrentStage ?? "",

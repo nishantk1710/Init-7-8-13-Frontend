@@ -266,6 +266,9 @@ export type ApiRepairChain = {
   expectedReturn: string | null
 
   orderedQty: string
+  /** How many came back: 101 less 102, less 122 plus 123. Absent from a
+   *  backend older than 11-Dec-2026. */
+  receivedQty?: string
   unit: string | null
   /** Net order price of the repair line, in `repairCostCurrency`. Decimal, sent
    *  as a string. Null when there is no price, a zero, or a placeholder. */

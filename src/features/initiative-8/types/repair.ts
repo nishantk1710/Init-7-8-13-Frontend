@@ -226,7 +226,23 @@ export interface RepairChain {
 
   /** Units out for repair: the whole ordered quantity until SAP closes the
    *  line (0 on a closed scenario fixture). */
+  /**
+   * Still to come: ordered less received, and ZERO once SAP closes the line.
+   *
+   * Shown as "Outstanding" (user, 11-Dec-2026). It was "Under repair", which
+   * was only ever true on a repair line -- and the register carries more new
+   * purchases than repairs, where nothing is being repaired at all. One
+   * column, one name, true on every row.
+   *
+   * The field keeps its old name here and on the wire: renaming it is 73 call
+   * sites across both repos and the assistant, for no behaviour change.
+   */
   qtyUnderRepair: number
+  /** EKPO.MENGE. Zero on a requisition with no PO yet. */
+  orderedQty?: number
+  /** How many came back. The number that tells a closed line that was
+   *  received from one SAP simply shut -- both read 0 outstanding. */
+  receivedQty?: number
   repairPR: SAPDocumentReference
   repairPO?: SAPDocumentReference
 

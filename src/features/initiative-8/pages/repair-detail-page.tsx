@@ -458,7 +458,42 @@ export function RepairDetailPage({
                   {chain.stockOnHand !== undefined ? i08Quantity(chain.stockOnHand) : <Faint>Not recorded</Faint>}
                 </Fact>
               )}
-              <Fact label="Under repair">{i08Quantity(chain.qtyUnderRepair)}</Fact>
+              {/* Three numbers, not one (user, 11-Dec-2026). "Under repair"
+                  alone could not tell a line that came back from one SAP shut
+                  with nothing received -- both read 0 once Outstanding is
+                  zeroed on a closed line. Received is what separates them.
+
+                  Three facts replace one, so the grid stays even and keeps no
+                  hole (the 10-Dec-2026 fix). */}
+              <Fact label="Ordered">
+                {chain.orderedQty ? (
+                  i08Quantity(chain.orderedQty)
+                ) : (
+                  <Faint title="No purchase order on this line yet, so nothing has been ordered.">
+                    Not ordered yet
+                  </Faint>
+                )}
+              </Fact>
+              <Fact label="Received">
+                {chain.receivedQty === undefined ? (
+                  <Faint>Not recorded</Faint>
+                ) : (
+                  i08Quantity(chain.receivedQty)
+                )}
+              </Fact>
+              {/* "Outstanding", not "Under repair": the same column covers new
+                  purchases, where nothing is being repaired. */}
+              <Fact label="Outstanding">
+                <span
+                  title={
+                    closed
+                      ? "SAP has closed this line, so nothing more is expected. Compare Ordered with Received to see what came back."
+                      : "Ordered less received: what has still to come."
+                  }
+                >
+                  {i08Quantity(chain.qtyUnderRepair)}
+                </span>
+              </Fact>
               <Fact label="Reorder point">
                 {chain.reorderPoint !== undefined ? i08Quantity(chain.reorderPoint) : <Faint>Not recorded</Faint>}
               </Fact>

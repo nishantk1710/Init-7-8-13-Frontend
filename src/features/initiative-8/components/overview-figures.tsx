@@ -123,7 +123,9 @@ export function OverviewFigures({
             {formatCount(open.length)}
           </div>
           <div className="mt-0.5 text-[13px] text-muted-foreground">
-            {plural(metrics.qtyUnderRepair, "unit")} under repair · {plural(materials, "material")} ·{" "}
+            {/* "outstanding", not "under repair": this sums new purchases
+                too, and on 2-Dec-2026 only 40 of its 407 units were repairs. */}
+            {plural(metrics.qtyUnderRepair, "unit")} outstanding · {plural(materials, "material")} ·{" "}
             {plural(vendors, "vendor")}
           </div>
         </Tile>

@@ -143,7 +143,7 @@ const OPTIONAL_COLUMNS = [
   // 11-Dec-2026: filtering on a value the table never shows is hard to trust,
   // and "Days open" is the same fact as a count rather than a date.
   { value: "raised", label: "Raised" },
-  { value: "qty", label: "Qty under repair" },
+  { value: "qty", label: "Outstanding" },
   { value: "crit", label: "Criticality" },
   { value: "po", label: "Repair PO" },
 ] as const
@@ -733,7 +733,7 @@ export function RepairRegisterTable({
                   {columns.includes("raised") && <Head source="raisedAt">Raised</Head>}
                   {columns.includes("qty") && (
                     <Head right source="qtyUnderRepair">
-                      Qty
+                      Outstanding
                     </Head>
                   )}
                   {columns.includes("crit") && <Head source="criticality">Criticality</Head>}

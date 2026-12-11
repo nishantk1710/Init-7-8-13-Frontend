@@ -206,6 +206,8 @@ export function toRepairChain(row: ApiRepairChain): RepairChain {
     stockConditionKnown: orUndefined(row.stockConditionKnown),
     reorderPoint: toNumber(row.reorderPoint),
     qtyUnderRepair: toNumber(row.qtyUnderRepair) ?? 0,
+    orderedQty: toNumber(row.orderedQty),
+    receivedQty: toNumber(row.receivedQty),
 
     repairPR: document_(row.repairPr) ?? {
       type: "PR",

@@ -54,7 +54,7 @@ export const I08_COLUMN_SOURCES = {
     "Calculated from SAP: data date − EBAN-BADAT, the date the line's requisition was raised · blank where the line has no requisition (bought off a contract), since there is nothing to count from · a closed line (EKPO-ELIKZ) reads Received, or Closed, not received where nothing came back",
   declaration: "Spares AI: the condition declared in the reservation assistant, by whoever took the faulty unit out",
   qtyUnderRepair:
-    "Calculated from SAP: EKPO-MENGE less what has been received against the line (MSEG 101 less 102, less 122 plus 123)",
+    "Calculated from SAP: EKPO-MENGE less what has come back (MSEG 101 less 102, less 122 plus 123) · zero once SAP marks the line Delivery completed (EKPO-ELIKZ), since nothing more is expected · called Outstanding because the same column covers new purchases, where nothing is under repair",
   criticality:
     "SAP: the ZMM065 criticality report, uploaded per plant — a report, not a field on the material master, so a plant with none reads Not rated",
 
