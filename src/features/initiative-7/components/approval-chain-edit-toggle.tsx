@@ -5,15 +5,22 @@ import { PencilIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ApprovalChainEditor } from "@/features/initiative-7/components/approval-chain-editor"
-import { getLastSavedChain } from "@/features/initiative-7/services/approval-chain-api"
+import { getLastSavedChain, type ApprovalChainKind } from "@/features/initiative-7/services/approval-chain-api"
 import { useRoles } from "@/hooks/use-roles"
 import { ROLES } from "@/lib/auth/roles"
 
-const OAR_ROLES = ["Inventory Controller", "Engineering Head", "Plant Head", "Commercial Head"]
+const CHAIN_ROLES: Record<ApprovalChainKind, readonly string[]> = {
+  oar: ["Inventory Controller", "Engineering Head", "Plant Head", "Commercial Head"],
+  stock: ["End User", "Engineering Manager", "Commercial Manager", "Warehouse Supervisor"],
+}
 
-/** True for a route made only of the four configurable OAR approvers (the ROP/Max chain is not configurable). */
-export function isConfigurableRoute(route: readonly string[]): boolean {
-  return route.length > 0 && route.every((role) => OAR_ROLES.includes(role))
+/** Which configurable chain a route belongs to (every role from one chain's four), or null when it is neither. */
+export function chainKindOf(route: readonly string[]): ApprovalChainKind | null {
+  if (route.length === 0) return null
+  for (const kind of ["oar", "stock"] as const) {
+    if (route.every((role) => CHAIN_ROLES[kind].includes(role))) return kind
+  }
+  return null
 }
 
 /**
@@ -30,11 +37,12 @@ export function ApprovalChainEditToggle({
 }) {
   const { hasRole } = useRoles()
   const [editing, setEditing] = useState(false)
-  const saved = getLastSavedChain()
-  const shown = saved && isConfigurableRoute(route) ? saved : route
+  const kind = chainKindOf(route)
+  const saved = kind ? getLastSavedChain(kind) : null
+  const shown = saved ?? route
 
-  if (!hasRole(ROLES.ADMIN) || !isConfigurableRoute(route)) return <>{children(shown)}</>
-  if (editing) return <ApprovalChainEditor onClose={() => setEditing(false)} />
+  if (!hasRole(ROLES.ADMIN) || !kind) return <>{children(shown)}</>
+  if (editing) return <ApprovalChainEditor kind={kind} onClose={() => setEditing(false)} />
   return (
     <>
       {children(shown)}

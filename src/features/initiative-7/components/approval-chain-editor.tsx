@@ -4,14 +4,14 @@ import { useEffect, useId, useState } from "react"
 import { MinusIcon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { fetchApprovalChain, saveApprovalChain } from "@/features/initiative-7/services/approval-chain-api"
+import { fetchApprovalChain, saveApprovalChain, type ApprovalChainKind } from "@/features/initiative-7/services/approval-chain-api"
 
 /**
- * Inline editor for the OAR approver chain, shown inside the Action Center's "Approval workflow" card.
+ * Inline editor for an approver chain (OAR conversions or stock items), shown inside the Action Center's "Approval workflow" card.
  * Remove (-) drops a role, Add Approver (+) appends one from the roles not already in the chain. Nothing changes
  * until Save; the backend refuses a save while OAR requests are mid-approval and its message is shown as it comes.
  */
-export function ApprovalChainEditor({ onClose }: { onClose: () => void }) {
+export function ApprovalChainEditor({ kind, onClose }: { kind: ApprovalChainKind; onClose: () => void }) {
   const pickerId = useId()
   const [saved, setSaved] = useState<string[] | null>(null)
   const [chain, setChain] = useState<string[]>([])
@@ -22,7 +22,7 @@ export function ApprovalChainEditor({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     let cancelled = false
-    fetchApprovalChain()
+    fetchApprovalChain(kind)
       .then((config) => {
         if (cancelled) return
         setSaved(config.chain)
@@ -33,7 +33,7 @@ export function ApprovalChainEditor({ onClose }: { onClose: () => void }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [kind])
 
   const addable = available.filter((role) => !chain.includes(role))
   const dirty = saved !== null && (saved.length !== chain.length || saved.some((role, i) => role !== chain[i]))
@@ -42,7 +42,7 @@ export function ApprovalChainEditor({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      await saveApprovalChain(chain)
+      await saveApprovalChain(kind, chain)
       onClose()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The chain could not be saved.")
