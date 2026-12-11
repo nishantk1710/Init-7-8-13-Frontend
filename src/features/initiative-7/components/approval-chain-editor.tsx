@@ -5,6 +5,7 @@ import { MinusIcon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { fetchApprovalChain, saveApprovalChain, type ApprovalChainKind } from "@/features/initiative-7/services/approval-chain-api"
+import { ApiError } from "@/lib/api/client"
 
 /**
  * Inline editor for an approver chain (OAR conversions or stock items), shown inside the Action Center's "Approval workflow" card.
@@ -43,10 +44,12 @@ export function ApprovalChainEditor({ kind, onClose }: { kind: ApprovalChainKind
     setError(null)
     try {
       await saveApprovalChain(kind, chain)
-      onClose()
+      // Items already in approval were moved onto the new chain on the server, so reload to show where each one now
+      // waits rather than draw the new chain over the old positions.
+      window.location.reload()
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The chain could not be saved.")
-    } finally {
+      if (failure instanceof ApiError) setError(failure.detailText())
+      else setError(failure instanceof Error ? failure.message : "The chain could not be saved.")
       setBusy(false)
     }
   }

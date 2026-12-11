@@ -18,15 +18,10 @@ export function fetchApprovalChain(kind: ApprovalChainKind): Promise<ApiApproval
   return apiFetch<ApiApprovalChainConfig>(`/v1/i7/approval-chain/${kind}`)
 }
 
-/** The chains most recently saved in this browser session; the workflow cards show them without waiting for a reload. */
-const lastSaved: Partial<Record<ApprovalChainKind, string[]>> = {}
-export const getLastSavedChain = (kind: ApprovalChainKind): string[] | null => lastSaved[kind] ?? null
-
-export async function saveApprovalChain(kind: ApprovalChainKind, chain: string[]): Promise<ApiApprovalChainConfig> {
-  const result = await apiFetch<ApiApprovalChainConfig>(`/v1/i7/approval-chain/${kind}`, {
+/** Save a new version of the chain. It applies at once, including to items already in approval. */
+export function saveApprovalChain(kind: ApprovalChainKind, chain: string[]): Promise<ApiApprovalChainConfig> {
+  return apiFetch<ApiApprovalChainConfig>(`/v1/i7/approval-chain/${kind}`, {
     method: "POST",
     body: JSON.stringify({ chain }),
   })
-  lastSaved[kind] = [...result.chain]
-  return result
 }
