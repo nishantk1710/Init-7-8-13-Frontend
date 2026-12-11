@@ -17,7 +17,6 @@ import { issuedUnknownReason, lifecycleView } from "@/features/initiative-13/uti
 import {
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
@@ -133,9 +132,9 @@ export function ReservationLedgerTable({
             Issued
           </ColumnHead>
           {verdicts && (
-            <TableHead className="w-[12%]" title="What the assistant would have suggested on the day the reservation was created (stock, open POs and 24 months of use as they stood then). We disagree = it would have suggested less; underneath, the saving: reserved less the larger of the suggestion and what was actually issued, at the MBEW price.">
-              <span className="cursor-help underline decoration-muted-foreground/50 decoration-dotted underline-offset-4">Verdict</span>
-            </TableHead>
+            <ColumnHead source="verdict" className="w-[12%]" note="What the assistant would have suggested on the day the reservation was created (stock, open POs and 24 months of use as they stood then). We disagree = it would have suggested less; underneath, the saving: reserved less the larger of the suggestion and what was actually issued, at the MBEW price.">
+              Verdict
+            </ColumnHead>
           )}
           <ColumnHead className={verdicts ? "w-[10%]" : "w-[13%]"} source="sessionItemText">Session (item text)</ColumnHead>
         </TableRow>

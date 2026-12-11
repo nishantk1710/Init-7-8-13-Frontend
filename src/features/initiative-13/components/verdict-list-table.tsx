@@ -1,10 +1,8 @@
-import type { ReactNode } from "react"
-
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { VerdictSummary } from "@/features/initiative-13/components/reservation-ledger-table"
+import { ColumnHead } from "@/features/initiative-13/components/ui/column-head"
 import { amount, hasSaving, rand, type VerdictEntry } from "@/features/initiative-13/utils/verdict-preview"
 import { formatApiDate } from "@/lib/api/format"
-import { cn } from "@/lib/utils"
 
 /**
  * The prod Verdict rows behind one Verdict filter: what was reserved, what was
@@ -18,41 +16,25 @@ export function VerdictListTable({ entries }: { entries: VerdictEntry[] }) {
       <Table className="min-w-[1240px] table-fixed">
         <TableHeader>
           <TableRow>
-            <Head className="w-[11%]">Material</Head>
-            <Head className="w-[8%]">Reservation</Head>
-            <Head className="w-[7%]">Created</Head>
-            <Head className="w-[6%] text-right">Reserved</Head>
-            <Head
+            <ColumnHead source="material" className="w-[11%]">Material</ColumnHead>
+            <ColumnHead source="reservation" className="w-[8%]">Reservation</ColumnHead>
+            <ColumnHead source="created" className="w-[7%]">Created</ColumnHead>
+            <ColumnHead source="reservedQty" className="w-[6%] text-right">Reserved</ColumnHead>
+            <ColumnHead source="stockOnDay"
               className="w-[7%] text-right"
-              title="Unrestricted stock on the day it was created (MARD-LABST less the movements since), after what earlier reservations of the material raised that day took"
-            >
-              Stock (day)
-            </Head>
-            <Head className="w-[6%] text-right" title="Open, dependable PO quantity on the day it was created">
-              Open PO (day)
-            </Head>
-            <Head
+              note="Unrestricted stock on the day it was created (MARD-LABST less the movements since), after what earlier reservations of the material raised that day took">Stock (day)</ColumnHead>
+            <ColumnHead source="openPoOnDay" className="w-[6%] text-right" note="Open, dependable PO quantity on the day it was created">Open PO (day)</ColumnHead>
+            <ColumnHead source="boughtNew"
               className="w-[6%] text-right"
-              title="What the reservation had to buy new: reserved less stock and open PO on the day. 0 = issued from stock, nothing bought"
-            >
-              Bought (new)
-            </Head>
-            <Head
+              note="What the reservation had to buy new: reserved less stock and open PO on the day. 0 = issued from stock, nothing bought">Bought (new)</ColumnHead>
+            <ColumnHead source="aiQuantity"
               className="w-[6%] text-right"
-              title="What the assistant would have had bought that day: its need for the window less stock and open PO"
-            >
-              AI
-            </Head>
-            <Head className="w-[6%] text-right" title="Issued against the reservation so far (MSEG 201/261 less reversals)">
-              Issued
-            </Head>
-            <Head className="w-[27%]">Verdict and why</Head>
-            <Head
+              note="What the assistant would have had bought that day: its need for the window less stock and open PO">AI</ColumnHead>
+            <ColumnHead source="issuedOnReservation" className="w-[6%] text-right" note="Issued against the reservation so far (MSEG 201/261 less reversals)">Issued</ColumnHead>
+            <ColumnHead source="verdict" className="w-[27%]">Verdict and why</ColumnHead>
+            <ColumnHead source="saving"
               className="w-[10%] text-right"
-              title="(Bought new − the larger of the assistant's quantity and what was used) × MBEW unit price. Red: could have been saved"
-            >
-              Saving
-            </Head>
+              note="(Bought new − the larger of the assistant's quantity and what was used) × MBEW unit price. Red: could have been saved">Saving</ColumnHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -114,20 +96,6 @@ export function VerdictListTable({ entries }: { entries: VerdictEntry[] }) {
         </TableBody>
       </Table>
     </div>
-  )
-}
-
-function Head({ className, title, children }: { className?: string; title?: string; children: ReactNode }) {
-  return (
-    <TableHead className={cn("whitespace-normal leading-tight", className)} title={title}>
-      {title ? (
-        <span className="cursor-help underline decoration-muted-foreground/50 decoration-dotted underline-offset-4">
-          {children}
-        </span>
-      ) : (
-        children
-      )}
-    </TableHead>
   )
 }
 
