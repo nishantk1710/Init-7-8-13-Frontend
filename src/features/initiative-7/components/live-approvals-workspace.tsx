@@ -16,6 +16,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, RefreshCw } from "lucide-react"
 
+import { ApprovalChainEditToggle } from "@/features/initiative-7/components/approval-chain-edit-toggle"
 import { EmptyState } from "@/components/shared/empty-state"
 import { MaterialIdentity } from "@/components/shared/material-identity"
 import { RiskBadge } from "@/components/shared/risk-badge"
@@ -104,8 +105,10 @@ function LiveApprovalWorkflowSidebar({ rec }: { rec: Recommendation | null }) {
       ) : error ? (
         <p className="text-[12px] text-destructive">Could not load workflow state: {error.message}</p>
       ) : state ? (
+        <ApprovalChainEditToggle route={state.route}>
+        {(route) => (
         <ol className="flex flex-col gap-3">
-          {state.route.map((role, index) => {
+          {route.map((role, index) => {
             const isDone = index < state.chain_index
             const isCurrent = role === state.pending_role
             return (
@@ -130,13 +133,15 @@ function LiveApprovalWorkflowSidebar({ rec }: { rec: Recommendation | null }) {
                       isCurrent ? "text-warning" : isDone ? "text-success" : "text-muted-foreground"
                     )}
                   >
-                    {isDone ? "Done" : isCurrent ? "Pending" : "Not yet reached"}
+                    {isDone ? "Approved" : isCurrent ? "Pending" : "Not yet reached"}
                   </div>
                 </div>
               </li>
             )
           })}
         </ol>
+        )}
+        </ApprovalChainEditToggle>
       ) : null}
 
       {/* ?review=1 opens the recommendation where it is decided: approve, adjust, send back, hold or
