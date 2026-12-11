@@ -24,7 +24,7 @@ export const getLastSavedChain = (kind: ApprovalChainKind): string[] | null => l
 
 export async function saveApprovalChain(kind: ApprovalChainKind, chain: string[]): Promise<ApiApprovalChainConfig> {
   const result = await apiFetch<ApiApprovalChainConfig>(`/v1/i7/approval-chain/${kind}`, {
-    method: "PUT",
+    method: "POST",
     body: JSON.stringify({ chain }),
   })
   lastSaved[kind] = [...result.chain]
