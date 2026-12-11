@@ -1211,6 +1211,16 @@ function VerdictCell({ row }: { row: RepairChain }) {
   // handled above. "Not enough to tell" used to be tinted here and no longer
   // has a word to tint.
   const disagrees = verdict === "We disagree"
+  // Green, as the line's own page has shown it all along: "What we would have
+  // said" draws a clean result in i08-good with a tick, and the column beside
+  // it drew the same words in grey (user, 11-Dec-2026). Grey reads as "no
+  // answer" next to a red one, which is what "Not enough to tell" and "NA"
+  // mean here -- and a checked, clean line is a result, not a blank.
+  //
+  // Tested on the word rather than on `!disagrees`, so anything that reaches
+  // this chip without being one of the two keeps the neutral style instead of
+  // being coloured by accident.
+  const clear = verdict === "No concern"
   // The verdict only. WHY is the line's own page, which is where the TL put
   // it -- and the reason here is also mechanical: this table is fixed-layout,
   // so a headline sentence in a ~100px column wraps to four or five lines and
@@ -1221,7 +1231,8 @@ function VerdictCell({ row }: { row: RepairChain }) {
       className={cn(
         "inline-flex w-fit min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
         disagrees && "border-destructive/30 bg-destructive/10 text-destructive",
-        !disagrees && "border-border bg-muted/40 text-muted-foreground",
+        clear && "border-i08-good-border bg-i08-good-tint text-i08-good-ink",
+        !disagrees && !clear && "border-border bg-muted/40 text-muted-foreground",
       )}
       title={row.verdictHeadline ?? verdict}
     >
