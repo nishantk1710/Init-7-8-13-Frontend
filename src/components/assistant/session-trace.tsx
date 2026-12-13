@@ -9,6 +9,7 @@ import type { ApiPlan, ApiQuantitySuggestion, SessionTraceResponse } from "@/lib
 import { factsCaveats, factsHeadline, isI08Facts } from "@/lib/api/assistant-facts"
 import { flowLabel } from "@/lib/assistant/flow-labels"
 import { needDateAdviceOf } from "@/lib/assistant/i08-facts-format"
+import { OPEN_PO_NOT_KEPT, openPoLinesOf } from "@/lib/assistant/open-po-lines"
 import { departmentText } from "@/lib/assistant/request/record"
 import {
   JOB_LABELS,
@@ -104,6 +105,7 @@ export function SessionTrace({
             <div className="flex flex-col gap-2">
               <AssessmentCard facts={trace.assessment} />
               <AssessmentCaveats facts={trace.assessment} />
+              {trace.flow === "i13" && <OpenPoShown facts={trace.assessment} />}
             </div>
           )}
           {/* Off by default; labelled wherever it does appear. */}
@@ -385,6 +387,39 @@ function Figure({ figure }: { figure: ShownFigure }) {
         <span className={cn("text-xs", warn ? "font-medium text-warning" : "text-muted-foreground")}>{figure.note}</span>
       )}
     </div>
+  )
+}
+
+/** The PO lines behind the open-PO figure, as kept with the session (11 Dec 2026). */
+function OpenPoShown({ facts }: { facts: unknown }) {
+  const lines = openPoLinesOf(facts)
+  if (lines === null) {
+    const total = (facts as { openPoQuantity?: unknown } | null)?.openPoQuantity
+    if (!total || Number(total) <= 0) return null
+    return <p className="text-xs text-muted-foreground">{OPEN_PO_NOT_KEPT}</p>
+  }
+  if (lines.length === 0) return null
+  return (
+    <ShownList
+      title="Open POs behind this figure"
+      columns={["PO / item", "PR", "Ordered", "Received", "Still to come", "PO created", "Created by"]}
+      rows={lines.map((line) => ({
+        key: line.key,
+        cells: [
+          <span key="ref" className="font-mono font-semibold text-foreground">
+            {line.reference}
+          </span>,
+          <span key="pr" className="font-mono">
+            {line.pr}
+          </span>,
+          line.ordered,
+          line.received,
+          line.open,
+          line.created,
+          line.createdBy,
+        ],
+      }))}
+    />
   )
 }
 
