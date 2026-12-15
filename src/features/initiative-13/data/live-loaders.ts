@@ -32,6 +32,8 @@
  * `limit` to 100, which is why every loader here sends one explicitly.
  */
 
+import { getReservationsImportSummary } from "@/lib/api/i13-reservations-import"
+import type { ImportSummary } from "@/features/initiative-13/utils/reservation-assessment"
 import {
   getI13ActExceptionCounts,
   getI13ActExceptionsList,
@@ -426,6 +428,26 @@ export type ReservationLedgerFilters = LedgerFilters & {
   /** `YYYY-MM-DD` from the URL: RESB-CRDAT on or after / on or before. */
   createdFrom?: string
   createdTo?: string
+  /** With `source`: one verdict class (`disagree`, `covered`, ..., `ai-saved`). */
+  verdict?: string
+  /** `prod`: the imported copy of prod's ledger (Reservations tab, 15 Dec 2026). */
+  source?: string
+}
+
+/**
+ * The Reservations tab's cards over prod's imported copy, with the list's own
+ * filters (15 Dec 2026). `null` while nothing is loaded or the import is off.
+ */
+export function loadReservationsImportSummary(filters: ReservationLedgerFilters = {}): Promise<ImportSummary | null> {
+  return getReservationsImportSummary({
+    plant: filters.plant || undefined,
+    material: filters.material || undefined,
+    reservationNumber: reservationNumberOf(filters.reservation),
+    lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
+    ai: aiQuery(filters.origin),
+    ...createdRangeQuery(filters.createdFrom, filters.createdTo),
+    verdict: filters.verdict || undefined,
+  })
 }
 
 export async function loadLiveReservationLedger(
@@ -440,6 +462,8 @@ export async function loadLiveReservationLedger(
     lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
     ai: aiQuery(filters.origin),
     ...createdRangeQuery(filters.createdFrom, filters.createdTo),
+    source: filters.source || undefined,
+    verdict: filters.source ? filters.verdict || undefined : undefined,
     ...pageRequest(paging),
   })
   return {

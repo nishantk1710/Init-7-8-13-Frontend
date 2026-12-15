@@ -850,6 +850,40 @@ export interface ReservationLedgerRow {
   /** That plan's window: when the part is needed, as the requester said. */
   plannedStart: string | null
   plannedEnd: string | null
+  /**
+   * Set on a row served from another environment's imported copy (`prod`,
+   * `?source=prod`, the Reservations tab only): its session lives there.
+   */
+  sourceEnvironment: string | null
+  /** The row's verdict and saving -- imported rows only. */
+  assessment: ReservationAssessment | null
+}
+
+/**
+ * A row's verdict and saving, worked out by the backend on load
+ * (`app/initiatives/i13/reservations_import/assess.py`).
+ */
+export interface ReservationAssessment {
+  /** `non_ai`: raised directly in SAP; `ai`: made through the assistant. */
+  kind: "non_ai" | "ai"
+  /** The pill: We disagree, No concern, Guide only, Not enough to tell, Not judged; Saved, No saving, No record. */
+  verdict: string
+  /** The Verdict filter class it falls in (`disagree`, `covered`, `ai-saved`, ...). */
+  verdictClass: string
+  /** One short line under the pill. */
+  note: string
+  /** Why, in a sentence, with the numbers. */
+  reason: string
+  savingUnits: number | null
+  /** Rand; null when there is a quantity but no price, or no saving. */
+  savingValue: number | null
+  unitPrice: number | null
+  /** The Details panel: each input and result, in order. */
+  workings: { label: string; value: string }[]
+  /** How the numbers combine, one line each. */
+  formula: string[]
+  /** How the assistant worked its quantity out, word for word. */
+  assistantReason: string | null
 }
 
 /**
