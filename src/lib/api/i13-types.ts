@@ -857,6 +857,12 @@ export interface ReservationLedgerRow {
   sourceEnvironment: string | null
   /** The row's verdict and saving -- imported rows only. */
   assessment: ReservationAssessment | null
+  /**
+   * Imported rows only: the fields (backend names, e.g. `goods_recipient`,
+   * `created_by`) the other environment's code does not send yet -- empty
+   * because they are missing there, not because SAP left them blank.
+   */
+  unavailableFields: string[]
 }
 
 /**
