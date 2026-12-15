@@ -71,6 +71,7 @@ import {
 import type {
   ApiRegisterImportSummary,
   ApiRegisterPage,
+  ApiRegisterVerdictSummary,
   ApiRegisterViewCounts,
   ApiRepairChain,
   ApiRegisterMeta,
@@ -79,6 +80,7 @@ import type {
 import {
   getRegister,
   getRegisterImportSummary,
+  getRegisterVerdictSummary,
   getSnapshot,
   toNumber,
 } from "@/lib/api/i8"
@@ -661,11 +663,16 @@ export type RegisterFilters = {
 
 /** The register's quick views, in the order the screen shows them.
  *  `notOrdered` (repair requested, no PO yet) is offered only when the backend
- *  counts it -- see `registerViewChoices`. */
+ *  counts it -- see `registerViewChoices`.
+ *
+ *  "Not declared" went on 15-Dec-2026 at the client's request, the way the
+ *  criticality filter did on 7-Dec. The backend still counts `undeclared`
+ *  and still accepts `view=undeclared`, so an older link keeps working and
+ *  putting the pill back is this one line. The declarations screen is where
+ *  a line waiting on one is chased. */
 export const REGISTER_VIEWS = [
   { value: "", label: "All" },
   { value: "overdue", label: "Overdue" },
-  { value: "undeclared", label: "Not declared" },
   { value: "atVendor", label: "At vendor" },
   { value: "notOrdered", label: "No PO yet" },
 ] as const
@@ -914,6 +921,32 @@ export async function loadRegisterPage(
     ...settings,
     viewCounts: body.viewCounts ?? null,
     importedFrom: imported,
+  }
+}
+
+/** The four cards above the register, as the screen reads them. The API's
+ *  shape, kept verbatim -- there is nothing to map. */
+export type RegisterVerdictSummary = ApiRegisterVerdictSummary
+
+/**
+ * The cards' figures: over the whole register, never the filters.
+ *
+ * Its own request, deliberately. Changing a filter redraws the table and must
+ * not make the backend read the verdict table again, and a card that is a
+ * programme total has no business being recomputed per filter anyway.
+ *
+ * Returns null rather than throwing, unlike `loadRegisterPage`: a register
+ * that cannot be fetched must say so, but cards that cannot be fetched should
+ * simply not draw. A backend older than the route answers 404, which lands
+ * here as the same null.
+ */
+export async function loadRegisterVerdictSummary(
+  fetchSummary: typeof getRegisterVerdictSummary = getRegisterVerdictSummary,
+): Promise<RegisterVerdictSummary | null> {
+  try {
+    return await fetchSummary()
+  } catch {
+    return null
   }
 }
 

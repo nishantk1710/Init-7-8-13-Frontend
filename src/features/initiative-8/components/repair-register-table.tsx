@@ -20,6 +20,7 @@ import {
   ResultsCard,
 } from "@/features/initiative-8/components/kit/list"
 import { Dot, I08Page } from "@/features/initiative-8/components/kit/page"
+import { RegisterCards } from "@/features/initiative-8/components/register-cards"
 import { StatusDot } from "@/features/initiative-8/components/kit/status"
 import { UrlSearchInput, UrlSelect, useUrlFilters, withSelected } from "@/features/initiative-8/components/url-filters"
 import {
@@ -29,6 +30,7 @@ import {
   registerViewChoices,
   type RegisterFacets,
   type RegisterFilters,
+  type RegisterVerdictSummary,
 } from "@/features/initiative-8/data/live-register"
 import type { RegisterLineType, RepairChain } from "@/features/initiative-8/types/repair"
 import { i08Date, i08Quantity, plantShort, plural, stageLabel } from "@/features/initiative-8/utils/format"
@@ -80,6 +82,9 @@ export type RepairRegisterTableProps = {
   facets: RegisterFacets
   filters: RegisterFilters
   viewCounts: ApiRegisterViewCounts | null
+  /** The four cards above the filters. Null where the route failed or an
+   *  older backend answered; the cards then do not draw at all. */
+  verdictSummary?: RegisterVerdictSummary | null
   /** The backend serves PRs raised for repair with no PO yet as rows. False
    *  on an older backend, or when its settings could not be read. */
   repairRequestsEnabled?: boolean
@@ -142,8 +147,8 @@ const VERDICT_CHOICES = [
 const SORT_CHOICES = [
   { value: "daysOpen", label: "Days open, low to high" },
   { value: "-daysOpen", label: "Days open, high to low" },
-  { value: "avoidedValue", label: "Would have avoided, low to high" },
-  { value: "-avoidedValue", label: "Would have avoided, high to low" },
+  { value: "avoidedValue", label: "Savings, low to high" },
+  { value: "-avoidedValue", label: "Savings, high to low" },
 ] as const
 
 const OPTIONAL_COLUMNS = [
@@ -152,7 +157,6 @@ const OPTIONAL_COLUMNS = [
   // and "Days open" is the same fact as a count rather than a date.
   { value: "raised", label: "Raised" },
   { value: "qty", label: "Outstanding" },
-  { value: "crit", label: "Criticality" },
   { value: "po", label: "Repair PO" },
 ] as const
 type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
@@ -189,7 +193,7 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]["value"]
 // shrinks the rest in proportion -- but there must be exactly one per column
 // or every <col> from the new one rightwards lines up against the wrong cell.
 const DEFAULT_WIDTHS = [14, 9, 12, 10, 11, 7, 9, 10, 10, 9, 6, 11, 9.5, 10, 9, 3]
-const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { raised: 9, qty: 6, crit: 8, po: 10 }
+const OPTIONAL_WIDTHS: Record<OptionalColumn, number> = { raised: 9, qty: 6, po: 10 }
 
 /**
  * The floor the table will not shrink below, and what each added column adds
@@ -236,16 +240,21 @@ const DECLARATION: Record<string, { tone: "warn" | "good" | "crit" | "muted"; la
  * No Exceptions column since 3-Nov-2026: the exception queue was removed, and
  * overdue repairs say so under their expected date.
  *
- * Quick views (Overdue, Not declared, At vendor, No PO yet) sit above the
- * search and three filters -- plant, vendor and stage. Criticality was the
- * fourth until 7-Dec-2026, when the client asked for it to go; the rating is
- * still on the line, in the optional column and on the detail page. "More
+ * Quick views (Overdue, At vendor, No PO yet) sit above the search and three
+ * filters -- plant, vendor and stage. Criticality was the fourth filter
+ * until 7-Dec-2026 and an optional column until 15-Dec-2026, both taken out
+ * at the client's request (its fact left the detail page on 10-Dec); the
+ * rating is still served and still an Excel column.
+ * "Not declared" was a quick view until 15-Dec-2026 and
+ * went the same way -- the declarations screen is where a line waiting on
+ * one is chased. "More
  * filters" (declaration, due date, days open) went on 4-Nov-2026: the quick
  * views cover the first two. Every filter that is set shows as a removable
  * chip -- including the ones the Overview's links and older links set
  * (department, days past the expected return, days open). The "+" at the end of the
  * header (3-Nov-2026; it was a "Columns" button above the table) brings back
- * quantity, criticality and the PO, and only then does the table scroll
+ * the raised date, the outstanding quantity and the PO, and only then does
+ * the table scroll
  * sideways -- with the pinned scrollbar and the frozen Material column
  * (`StickyScrollTable`). The "+" stays pinned to the right edge. The Excel
  * export stays wide whatever is on screen.
@@ -267,6 +276,7 @@ export function RepairRegisterTable({
   facets,
   filters,
   viewCounts,
+  verdictSummary = null,
   repairRequestsEnabled = false,
   importedFrom = null,
 }: RepairRegisterTableProps) {
@@ -511,6 +521,16 @@ export function RepairRegisterTable({
         </>
       }
     >
+      {/* The cards sit above the quick views, as the ledger's do: what the
+          register is worth before how to narrow it. They count the whole
+          register, not the filters -- only the first card follows them, and
+          it says so. */}
+      <RegisterCards
+        summary={verdictSummary}
+        total={total}
+        sessionsOnPage={chains.filter((c) => c.assistantUse === "AI").length}
+        pageRows={chains.length}
+      />
       {viewsWork && (
         <QuickViews
           choices={registerViewChoices(viewCounts, { repairRequestsEnabled, selected: filters.view })}
@@ -685,14 +705,16 @@ export function RepairRegisterTable({
             </p>
           </InfoPopover>
         </div>
-        {/* No criticality filter since 7-Dec-2026. FR-10 asks for one and the
-            register carried it from the start; it was taken out at the
-            client's request. The rating is still on the line -- the optional
-            Criticality column and the detail page both show it -- so nothing
-            was lost but the narrowing. Put it back by restoring this control,
-            its chip, its clearAll key and `criticality` in RegisterFilters:
-            the backend still accepts the parameter and still sends the
-            facet. */}
+        {/* No criticality anywhere on screen. The filter went 7-Dec-2026, the
+            detail page's fact 10-Dec, the optional column 15-Dec -- all three
+            at the client's request, though FR-10 asks for the filter and the
+            register carried it from the start. The rating is still served and
+            still an Excel column, so nothing is lost but the narrowing.
+            Put the filter back by restoring this control, its chip, its
+            clearAll key and `criticality` in RegisterFilters: the backend
+            still accepts the parameter and still sends the facet. The column
+            is one OPTIONAL_COLUMNS entry, one width, one Head and one Cell --
+            and its I08_COLUMN_SOURCES entry, removed with it. */}
         <ClearFiltersAction active={filtersActive} onClear={clearAll} className="sm:ml-auto" />
       </div>
 
@@ -727,7 +749,7 @@ export function RepairRegisterTable({
                       with carries one, so most rows are blank -- which is the
                       answer, not a gap. */}
                   <Head right wrap source="avoidedValue">
-                    Would have avoided
+                    Savings
                   </Head>
                   {/* The people, as Initiative 13 shows them (7-Dec-2026):
                       Requester (who the unit is for) and Created by (who
@@ -755,7 +777,6 @@ export function RepairRegisterTable({
                       Outstanding
                     </Head>
                   )}
-                  {columns.includes("crit") && <Head source="criticality">Criticality</Head>}
                   {columns.includes("po") && <Head source="repairPo">Repair PO</Head>}
                   <th className="sticky right-0 z-[2] h-[42px] bg-(--i08-head) px-1 text-center align-middle">
                     <ColumnPicker columns={columns} onToggle={toggleColumn} />
@@ -1017,19 +1038,6 @@ export function RepairRegisterTable({
                         </Cell>
                       )}
                       {columns.includes("qty") && <Cell right>{formatCount(c.qtyUnderRepair)}</Cell>}
-                      {columns.includes("crit") && (
-                        <Cell>
-                          {c.criticality === "CRITICAL" ? (
-                            <StatusDot tone="crit">Critical</StatusDot>
-                          ) : c.criticality ? (
-                            c.criticality.charAt(0) + c.criticality.slice(1).toLowerCase()
-                          ) : (
-                            <span className="text-muted-foreground" title="No criticality rating is recorded for this material in ZMM065">
-                              Not rated
-                            </span>
-                          )}
-                        </Cell>
-                      )}
                       {columns.includes("po") && (
                         <Cell>
                           {c.repairPO ? (

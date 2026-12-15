@@ -766,7 +766,7 @@ describe("registerRowsToCsv", () => {
     ])
     const cell = (header: string) => row[REGISTER_CSV_HEADERS.indexOf(header)]
     expect(cell("Verdict")).toBe("We disagree")
-    expect(cell("Would have avoided")).toBe(1800)
+    expect(cell("Savings")).toBe(1800)
   })
 
   it("leaves the verdict blank where there was nothing to conclude", () => {
@@ -1115,7 +1115,13 @@ describe("registerViewChoices", () => {
   const counts = { all: 120, overdue: 40, undeclared: 104, atVendor: 3 }
 
   it("leaves out the No PO yet pill when an older backend sends no count for it", () => {
-    expect(registerViewChoices(counts).map((c) => c.value)).toEqual(["", "overdue", "undeclared", "atVendor"])
+    expect(registerViewChoices(counts).map((c) => c.value)).toEqual(["", "overdue", "atVendor"])
+  })
+
+  it("offers no Not declared pill, even though the backend still counts it", () => {
+    // Taken out 15-Dec-2026 at the client's request. The count keeps arriving
+    // and `view=undeclared` keeps working; only the pill is gone.
+    expect(registerViewChoices(counts).map((c) => c.value)).not.toContain("undeclared")
   })
 
   it("offers no With exceptions pill, even when an older backend still counts it", () => {
@@ -1137,7 +1143,7 @@ describe("registerViewChoices", () => {
       // can only find nothing is noise.
       const choices = registerViewChoices({ ...counts, notOrdered: 0 }, { repairRequestsEnabled: false })
       expect(values(choices)).not.toContain("notOrdered")
-      expect(values(choices)).toHaveLength(4)
+      expect(values(choices)).toHaveLength(3)
     })
 
     it("shows it while the switch is on, even at 0 under a filter", () => {
