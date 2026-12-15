@@ -153,11 +153,15 @@ export async function exportReservationLedgerSheet(filters: ReservationLedgerFil
         lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
         ai: aiQuery(filters.origin),
         ...createdRangeQuery(filters.createdFrom, filters.createdTo),
+        source: filters.source || undefined,
+        verdict: filters.source ? filters.verdict || undefined : undefined,
         limit,
         offset,
       }),
     1000
   )
+  // Rows from prod's imported copy carry a verdict and saving: two more columns.
+  const judged = rows.some((r) => r.assessment)
   return {
     total,
     headers: [
@@ -181,6 +185,7 @@ export async function exportReservationLedgerSheet(filters: ReservationLedgerFil
       "Requester",
       "Created by",
       "Created by (SAP user)",
+      ...(judged ? ["Verdict", "Why", "Saving (R)"] : []),
     ],
     rows: rows.map((r) => [
       r.material,
@@ -205,6 +210,13 @@ export async function exportReservationLedgerSheet(filters: ReservationLedgerFil
       reservationCreatedBy(r)?.name ?? null,
       // RESB-USNAM as SAP holds it, on every row.
       r.createdBy ?? null,
+      ...(judged
+        ? [
+            r.assessment ? `${r.assessment.verdict} · ${r.assessment.note}` : null,
+            r.assessment?.reason ?? null,
+            r.assessment?.savingValue ?? null,
+          ]
+        : []),
     ]),
   }
 }

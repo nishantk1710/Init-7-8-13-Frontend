@@ -81,6 +81,11 @@ function apiRow(overrides: Partial<ApiRepairChain> = {}): ApiRepairChain {
   }
 }
 
+/** Nothing imported: the register is this environment's own, as in prod.
+ *  Passed explicitly because loadRegisterPage asks the backend what is
+ *  loaded, and a unit test must not reach for the network to find out. */
+const noImport = async () => null
+
 describe("toRepairChain", () => {
   it("renames the wire's repairPr/repairPo to the domain's repairPR/repairPO", () => {
     // The one rename in the adapter. The domain type has said repairPR since
@@ -536,6 +541,7 @@ describe("loadRegisterPage", () => {
     await loadRegisterPage({ plant: "1300", q: "pump", department: "10316", lateAging: "31-45" }, 3, {
       pageSize: 25,
       fetchPage,
+      fetchImport: noImport,
       fetchSnapshot,
     })
 
@@ -559,6 +565,7 @@ describe("loadRegisterPage", () => {
     await loadRegisterPage({ raisedFrom: "2026-09-01", raisedTo: "2026-09-30" }, 1, {
       pageSize: 25,
       fetchPage,
+      fetchImport: noImport,
       fetchSnapshot,
     })
 
@@ -573,7 +580,7 @@ describe("loadRegisterPage", () => {
   it("counts every match, and keeps the register's counts for the caption", async () => {
     const fetchPage = vi.fn().mockResolvedValue(registerPage([apiRow()], { total: 40 }))
 
-    const page = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot })
+    const page = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot, fetchImport: noImport })
 
     expect(page.total).toBe(40)
     expect(page.meta.openLines).toBe(104)
@@ -602,7 +609,7 @@ describe("loadRegisterPage", () => {
       }),
     )
 
-    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot })
+    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot, fetchImport: noImport })
 
     expect(facets.plants.map((p) => p.name)).toEqual(["Black Mountain Mining", "Gamsberg"])
     // "Unknown vendor" and "Not recorded" keep the lines with neither findable.
@@ -625,7 +632,7 @@ describe("loadRegisterPage", () => {
       ]),
     )
 
-    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot })
+    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot, fetchImport: noImport })
 
     expect(facets.vendors).toEqual([
       { value: "0001000123", label: "0001000123" },
@@ -651,7 +658,7 @@ describe("loadRegisterPage", () => {
       }),
     )
 
-    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot })
+    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot, fetchImport: noImport })
 
     expect(facets.departments).toEqual([
       { value: "10201", label: "10201" },
@@ -664,7 +671,7 @@ describe("loadRegisterPage", () => {
       registerPage([apiRow({ requester: "10316", requesterName: "Mining" }), apiRow({ requester: null })]),
     )
 
-    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot })
+    const { facets } = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot, fetchImport: noImport })
 
     expect(facets.departments).toEqual([{ value: "10316", label: "10316 · Mining" }])
   })
@@ -1179,18 +1186,21 @@ describe("ruleIsOn", () => {
     const fetchPage = vi.fn().mockResolvedValue(registerPage([apiRow()]))
     const on = await loadRegisterPage({}, 1, {
       fetchPage,
+      fetchImport: noImport,
       fetchSnapshot: vi.fn().mockResolvedValue({ rules: { repairRequestsEnabled: 1 } }),
     })
     expect(on.repairRequestsEnabled).toBe(true)
 
     const older = await loadRegisterPage({}, 1, {
       fetchPage,
+      fetchImport: noImport,
       fetchSnapshot: vi.fn().mockResolvedValue({ rules: { agingBands: "0-15" } }),
     })
     expect(older.repairRequestsEnabled).toBe(false)
 
     const failed = await loadRegisterPage({}, 1, {
       fetchPage,
+      fetchImport: noImport,
       fetchSnapshot: vi.fn().mockRejectedValue(new Error("down")),
     })
     expect(failed.repairRequestsEnabled).toBe(false)
@@ -1216,5 +1226,43 @@ describe("the days-open sort cycle", () => {
 
   it("treats an order it does not know as no order", () => {
     expect(nextDaysOpenSort("vendor")).toBe("-daysOpen")
+  })
+})
+
+describe("an imported register", () => {
+  const fetchSnapshot = vi.fn().mockResolvedValue({ rules: {} })
+  const summary = {
+    source: "prod",
+    exportedAt: "2026-12-15T14:00:00Z",
+    referenceDate: "2026-12-02",
+    lines: 12769,
+    verdicts: 3115,
+  }
+
+  it("asks the backend for the imported rows and says so on the page", async () => {
+    const fetchPage = vi.fn().mockResolvedValue(registerPage([apiRow()]))
+    const page = await loadRegisterPage({ plant: "1300" }, 1, {
+      fetchPage,
+      fetchSnapshot,
+      fetchImport: async () => summary,
+    })
+
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ source: "prod" }))
+    expect(page.importedFrom).toEqual(summary)
+  })
+
+  it("asks for nothing in particular when none is loaded", async () => {
+    const fetchPage = vi.fn().mockResolvedValue(registerPage([apiRow()]))
+    const page = await loadRegisterPage({}, 1, { fetchPage, fetchSnapshot, fetchImport: noImport })
+
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ source: undefined }))
+    expect(page.importedFrom).toBeNull()
+  })
+
+  it("exports the register on screen, not the live one", async () => {
+    const fetchPage = vi.fn().mockResolvedValue(registerPage([apiRow()]))
+    await fetchAllRegisterLines({ plant: "1300" }, fetchPage, "prod")
+
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ source: "prod" }))
   })
 })

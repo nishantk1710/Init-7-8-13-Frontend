@@ -132,8 +132,8 @@ export function PortfolioKpiCard({
           <ChartLoader label={`Loading ${title}`} className="h-[76px]" />
         ) : (
           <>
-            <div className="mt-1.5 flex min-w-0 items-baseline gap-1.5">
-              <span className="truncate text-[30px] leading-tight font-semibold tracking-tight text-foreground tabular-nums">
+            <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+              <span className="shrink-0 text-[30px] leading-tight font-semibold tracking-tight text-foreground tabular-nums">
                 {value}
               </span>
               {suffix && <span className="shrink-0 text-[13px] text-muted-foreground">{suffix}</span>}

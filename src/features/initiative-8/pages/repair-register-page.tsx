@@ -113,6 +113,7 @@ export async function RepairRegisterPage({
       viewCounts={data.viewCounts}
       verdictSummary={summary}
       repairRequestsEnabled={data.repairRequestsEnabled}
+      importedFrom={data.importedFrom}
     />
   )
 }

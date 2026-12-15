@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
-import { ListChecks, MessagesSquare, PiggyBank, Rows3, Scale, Unlink } from "lucide-react"
+import { Clock, HandCoins, ListChecks, MessagesSquare, PiggyBank, Rows3, Scale, Unlink } from "lucide-react"
 
 import { TablePagination } from "@/components/shared/table-pagination"
 import { DataUpdatedNote } from "@/features/initiative-13/components/data-updated-note"
@@ -9,30 +9,26 @@ import { LoadFailure } from "@/features/initiative-13/components/load-states"
 import { KpiCard } from "@/features/initiative-13/components/ui/kpi-card"
 import { SegmentedBar, type BarSegment } from "@/features/initiative-13/components/ui/progress-bar"
 import { TONE_FILL } from "@/features/initiative-13/components/ui/tones"
-import { OarPageHeader, OarScope, ToolbarRow } from "@/features/initiative-13/components/ui/oar-scope"
+import { InfoChip, OarPageHeader, OarScope, ToolbarRow } from "@/features/initiative-13/components/ui/oar-scope"
 import { SegmentedTabs } from "@/features/initiative-13/components/ui/segmented-tabs"
 import { SheetExport } from "@/features/initiative-13/components/sheet-export"
 import { I13UrlFilters } from "@/features/initiative-13/components/url-filters"
 import { ReservationLedgerTable } from "@/features/initiative-13/components/reservation-ledger-table"
-import { loadLiveLedger, loadLiveReservationLedger } from "@/features/initiative-13/data/live-loaders"
+import {
+  loadLiveLedger,
+  loadLiveReservationLedger,
+  loadReservationsImportSummary,
+} from "@/features/initiative-13/data/live-loaders"
 import {
   isVerdictFilter,
   rand,
   VERDICT_FILTER_LABELS,
   VERDICT_FILTERS,
-  verdictKey,
-  type VerdictEntry,
-  type VerdictSummary,
-} from "@/features/initiative-13/utils/verdict-preview"
-import {
-  getVerdictPreviewLookup,
-  getVerdictPreviewRows,
-  getVerdictPreviewSummary,
-} from "@/lib/api/i13-verdict-preview"
-import { VerdictListTable } from "@/features/initiative-13/components/verdict-list-table"
+  type ImportSummary,
+} from "@/features/initiative-13/utils/reservation-assessment"
 import { percentLabel } from "@/features/initiative-13/utils/oar-display"
 import { pageHref, type I13SearchParams } from "@/features/initiative-13/utils/search-params"
-import { formatApiDate } from "@/lib/api/format"
+import { formatApiDate, formatApiDateTime } from "@/lib/api/format"
 import { getSession } from "@/lib/api/assistant"
 import { sessionIdentity } from "@/lib/assistant/trace-format"
 import { DEFAULT_PAGE_SIZE, pageCountOf } from "@/lib/pagination"
@@ -171,14 +167,11 @@ async function sessionHeading(sessionId: string | undefined): Promise<string | n
 }
 
 /**
- * The Verdict cards (prod results, `/i13/verdict-preview/summary`): what the
- * assistant would have saved over every judged Non-AI reservation -- not just
- * this page -- and how its quantities compare with what was reserved.
+ * The saving cards over prod's imported copy (`/i13/reservations-import/summary`),
+ * with the list's own filters: what Non-AI reservations could have saved, what
+ * the assistant saved, and how the Non-AI ones were judged.
  */
-function VerdictCards({ summary }: { summary: VerdictSummary }) {
-  const t = summary
-  const period = t.from && t.to ? `${formatApiDate(t.from)} – ${formatApiDate(t.to)}` : ""
-  const o = t.byOutcome
+function SavingCards({ summary: t }: { summary: ImportSummary }) {
   const c = t.filterCounts
   return (
     <>
@@ -186,28 +179,37 @@ function VerdictCards({ summary }: { summary: VerdictSummary }) {
         accent="urgent"
         label="Could have saved (Non-AI)"
         icon={<PiggyBank className="size-3.5" aria-hidden />}
-        value={rand(t.savingValue)}
+        value={rand(t.nonAiSavingValue)}
         hint={
           <>
-            {formatCount(t.withSaving)} reservations bought new more than the assistant would have, and more than was
-            used{t.unpricedWithSaving ? ` (${formatCount(t.unpricedWithSaving)} without a price)` : ""}.
-            {period && <> Prod reservations created {period}</>}
-            {t.loadedAt && <>, loaded {formatApiDate(t.loadedAt.slice(0, 10))}</>}.
+            {formatCount(t.nonAiWithSaving)} Non-AI reservations bought new more than the assistant would have, and
+            more than was used{t.nonAiUnpriced ? ` (${formatCount(t.nonAiUnpriced)} without a price)` : ""}.
           </>
         }
-        title={`Prod results (${t.sources.join(", ")}). Saving = (bought new − the larger of the assistant's quantity and what was used) × MBEW unit price; bought new = reserved − stock and open PO on the day. Reagents and production materials are left out.`}
+        title="Saving = (bought new − the larger of the assistant's quantity and what was used) × MBEW unit price; bought new = reserved − stock and open PO the day it was created."
+      />
+      <KpiCard
+        accent="healthy"
+        label="Saved with the assistant"
+        icon={<HandCoins className="size-3.5" aria-hidden />}
+        value={rand(t.aiSavingValue)}
+        hint={
+          <>
+            {formatCount(t.aiWithSaving)} of {formatCount(t.aiItems)} assistant reservations: what the requester said
+            they needed, less what was locked or reserved{t.aiUnpriced ? ` (${formatCount(t.aiUnpriced)} without a price)` : ""}.
+          </>
+        }
       />
       <KpiCard
         accent="urgent"
         label="We disagree"
         icon={<Scale className="size-3.5" aria-hidden />}
-        value={formatCount(t.disagree)}
+        value={formatCount(c.disagree)}
         hint={
           <>
-            of {formatCount(t.rows)} Non-AI reservations judged: the assistant would have bought less, and it was not
-            used. No concern {formatCount(c["no-concern"])} (covered by stock / open PO {formatCount(c.covered)} · buying
-            needed {formatCount(c.justified)} · AI same or higher {formatCount(c["same-higher"])}) · Guide only{" "}
-            {formatCount(o["Guide only"])} · Not enough history {formatCount(o["Not enough history"] + o["No suggestion"])}
+            of {formatCount(t.nonAiItems)} Non-AI reservations. No concern {formatCount(c["no-concern"])} · Guide only{" "}
+            {formatCount(c.guide)} · Not enough history {formatCount(c["not-enough"])} · Not judged{" "}
+            {formatCount(c["not-judged"])}
           </>
         }
       />
@@ -215,112 +217,97 @@ function VerdictCards({ summary }: { summary: VerdictSummary }) {
   )
 }
 
-/** The page's own rows' verdicts, keyed reservation/item. */
-async function pageVerdicts(rows: { reservationNumber: string; reservationItem: string }[]) {
-  const found = await getVerdictPreviewLookup(rows.map((r) => verdictKey(r.reservationNumber, r.reservationItem)))
-  if (found === null) return null
-  return Object.fromEntries(found.map((e) => [verdictKey(e.reservation, e.item), e])) as Record<string, VerdictEntry>
+/** Where the tab's rows come from, in place of the snapshot chip, while it shows prod's copy. */
+function ImportNote({ summary: t }: { summary: ImportSummary }) {
+  const asOf = t.sapAsOf ? `SAP data as of ${formatApiDate(t.sapAsOf)}` : "SAP date not recorded"
+  const exported = t.exportedAt ? ` · exported ${formatApiDateTime(t.exportedAt)}` : ""
+  return (
+    <InfoChip icon={<Clock className="size-3.5" aria-hidden />}>
+      {`${t.source === "prod" ? "Prod" : t.source} reservations · ${asOf}${exported}`}
+    </InfoChip>
+  )
 }
 
 /**
  * Server-paged: 105k reservation items is not a list to send to a browser, and
  * the route pages in SQL with a total.
+ *
+ * Prod's imported copy (15 Dec 2026): while the backend has one loaded, this
+ * tab -- and only this tab -- shows prod's reservations, every filter working
+ * on them and every row with its verdict and saving. A session's own
+ * reservations (`?session=`, opened from a session here) stay on this
+ * environment's ledger.
  */
 async function ReservationsView({ searchParams }: { searchParams: I13SearchParams }) {
   const page = searchParams.page ?? 1
-  // The Verdict preview (prod results) is optional: off or failing, the tab is
-  // the plain ledger it always was.
-  const verdictSummary = await getVerdictPreviewSummary().catch(() => null)
-  // A picked verdict lists the prod rows, paged by the backend; the ledger
-  // fetch then only feeds the top cards and the plant list, so it stays on page 1.
-  const verdictFilter = verdictSummary && isVerdictFilter(searchParams.verdict) ? searchParams.verdict : null
-  const verdictList = verdictFilter
-    ? await getVerdictPreviewRows({
-        verdict: verdictFilter,
-        plant: searchParams.plant,
-        material: searchParams.material,
-        reservationNumber: searchParams.reservation?.trim() || undefined,
-        limit: DEFAULT_PAGE_SIZE,
-        offset: (page - 1) * DEFAULT_PAGE_SIZE,
-      }).catch(() => null)
-    : null
-  const verdictRows = verdictList?.items ?? null
-  const verdictTotal = verdictList ? (verdictList.total ?? verdictList.items.length) : 0
+  const filters = {
+    plant: searchParams.plant,
+    material: searchParams.material,
+    session: searchParams.session,
+    reservation: searchParams.reservation,
+    reservationStatus: searchParams.reservationStatus,
+    issued: searchParams.issued,
+    origin: searchParams.origin,
+    createdFrom: searchParams.createdFrom,
+    createdTo: searchParams.createdTo,
+  }
+  const verdict = isVerdictFilter(searchParams.verdict) ? searchParams.verdict : undefined
+  // Off, failing or nothing loaded: the tab is the live ledger it always was.
+  const summary = searchParams.session
+    ? null
+    : await loadReservationsImportSummary({ ...filters, verdict }).catch(() => null)
+  const source = summary?.source
+  const listFilters = { ...filters, source, verdict: source ? verdict : undefined }
   let live: Awaited<ReturnType<typeof loadLiveReservationLedger>> | null = null
   let sessionLabel: string | null = null
   let loadError: string | null = null
   try {
     ;[live, sessionLabel] = await Promise.all([
-      loadLiveReservationLedger(
-        {
-          plant: searchParams.plant,
-          material: searchParams.material,
-          session: searchParams.session,
-          reservation: searchParams.reservation,
-          reservationStatus: searchParams.reservationStatus,
-          issued: searchParams.issued,
-          origin: searchParams.origin,
-          createdFrom: searchParams.createdFrom,
-          createdTo: searchParams.createdTo,
-        },
-        { page: verdictList ? 1 : page, pageSize: DEFAULT_PAGE_SIZE }
-      ),
+      loadLiveReservationLedger(listFilters, { page, pageSize: DEFAULT_PAGE_SIZE }),
       sessionHeading(searchParams.session),
     ])
   } catch (error) {
     loadError = error instanceof Error ? error.message : String(error)
   }
   // Past the end goes to the last page. Outside the try: redirect() throws.
-  const pageTotal = verdictList ? verdictTotal : live?.total
-  if (pageTotal && page > pageCountOf(pageTotal, DEFAULT_PAGE_SIZE)) {
-    redirect(pageHref(PATH, searchParams, pageCountOf(pageTotal, DEFAULT_PAGE_SIZE)))
+  if (live?.total && page > pageCountOf(live.total, DEFAULT_PAGE_SIZE)) {
+    redirect(pageHref(PATH, searchParams, pageCountOf(live.total, DEFAULT_PAGE_SIZE)))
   }
-  const verdicts = verdictSummary && live && !verdictList ? await pageVerdicts(live.rows).catch(() => null) : null
 
   return (
     <OarScope>
         <OarPageHeader
           title="Utilization Ledger"
-          meta={<DataUpdatedNote />}
+          meta={summary ? <ImportNote summary={summary} /> : <DataUpdatedNote />}
           subtitle={
             sessionLabel ??
-            "Every OAR reservation item, newest created first, with the assistant session its item text (SGTXT) names — the link from a reservation back to the advice given for it."
+            (summary
+              ? "Every prod OAR reservation item, newest created first, with the assistant session its item text (SGTXT) names. Non-AI rows carry the verdict on what the assistant would have suggested the day they were created; assistant rows, what it saved. Details opens the numbers."
+              : "Every OAR reservation item, newest created first, with the assistant session its item text (SGTXT) names — the link from a reservation back to the advice given for it.")
           }
-          actions={
-            <SheetExport
-              kind="reservations"
-              total={live?.total}
-              filters={{
-                plant: searchParams.plant,
-                material: searchParams.material,
-                session: searchParams.session,
-                reservation: searchParams.reservation,
-                reservationStatus: searchParams.reservationStatus,
-                issued: searchParams.issued,
-                origin: searchParams.origin,
-                createdFrom: searchParams.createdFrom,
-                createdTo: searchParams.createdTo,
-              }}
-            />
-          }
+          actions={<SheetExport kind="reservations" total={live?.total} filters={listFilters} />}
         />
         {live && (
-          <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-2", verdictSummary && "xl:grid-cols-4")}>
+          <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-2", summary && "xl:grid-cols-5")}>
             <KpiCard
               accent="primary"
               label="Total reservations"
               icon={<ListChecks className="size-3.5" aria-hidden />}
               value={formatCount(live.total ?? live.count)}
-              hint="Every OAR reservation item that matches the filters."
+              hint={summary ? "Every prod OAR reservation item that matches the filters." : "Every OAR reservation item that matches the filters."}
             />
             <KpiCard
               accent="healthy"
               label="With an assistant session"
               icon={<MessagesSquare className="size-3.5" aria-hidden />}
-              value={formatCount(live.linkedCount)}
-              hint={`of the ${formatCount(live.count)} rows on this page carry a session ID in their item text.`}
+              value={formatCount(summary ? summary.aiItems : live.linkedCount)}
+              hint={
+                summary
+                  ? `of the ${formatCount(summary.aiItems + summary.nonAiItems)} reservation items that match carry a session ID in their item text.`
+                  : `of the ${formatCount(live.count)} rows on this page carry a session ID in their item text.`
+              }
             />
-            {verdictSummary && <VerdictCards summary={verdictSummary} />}
+            {summary && <SavingCards summary={summary} />}
           </div>
         )}
 
@@ -331,40 +318,18 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
             fields={["plant", "material", "reservation", "origin", "reservationStatus", "issued", "created", "verdict"]}
             plants={live?.plantOptions}
             verdictOptions={
-              verdictSummary
-                ? VERDICT_FILTERS.map((value) => ({
-                    value,
-                    label: `${VERDICT_FILTER_LABELS[value]} (${formatCount(verdictSummary.filterCounts[value])})`,
-                  }))
-                : undefined
+              summary ? VERDICT_FILTERS.map((value) => ({ value, label: VERDICT_FILTER_LABELS[value] })) : undefined
             }
           />
         </ToolbarRow>
 
         {live?.createdDatesMissing && <CreatedDatesPending />}
 
-        {verdictRows ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {formatCount(verdictTotal)} prod reservations · {VERDICT_FILTER_LABELS[verdictFilter!]}. Prod results:
-              stock and open PO as they stood the day each was created. Plant, material and reservation filters apply;
-              the stage and issue filters do not.
-            </p>
-            <VerdictListTable entries={verdictRows} />
-            <TablePagination
-              page={page}
-              pageSize={DEFAULT_PAGE_SIZE}
-              total={verdictTotal}
-              count={verdictRows.length}
-              noun="reservations"
-              hrefFor={(p) => pageHref(PATH, searchParams, p)}
-            />
-          </>
-        ) : live === null ? (
+        {live === null ? (
           <LoadFailure what="reservation ledger" message={loadError} />
         ) : (
           <>
-            <ReservationLedgerTable rows={live.rows} verdicts={verdicts} />
+            <ReservationLedgerTable rows={live.rows} />
             <TablePagination
               page={page}
               pageSize={DEFAULT_PAGE_SIZE}
