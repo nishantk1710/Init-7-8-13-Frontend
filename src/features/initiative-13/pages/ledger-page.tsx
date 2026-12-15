@@ -207,9 +207,8 @@ function SavingCards({ summary: t }: { summary: ImportSummary }) {
         value={formatCount(c.disagree)}
         hint={
           <>
-            of {formatCount(t.nonAiItems)} Non-AI reservations. No concern {formatCount(c["no-concern"])} · Guide only{" "}
-            {formatCount(c.guide)} · Not enough history {formatCount(c["not-enough"])} · Not judged{" "}
-            {formatCount(c["not-judged"])}
+            of {formatCount(t.nonAiItems)} Non-AI reservations. Covered by stock {formatCount(c.covered)} · No
+            concern {formatCount(c["no-concern"])} · Not judged {formatCount(c["not-judged"])}
           </>
         }
       />
