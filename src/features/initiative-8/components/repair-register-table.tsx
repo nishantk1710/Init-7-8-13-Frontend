@@ -59,7 +59,11 @@ import {
   overdueStatusOf,
   vendorLabel,
 } from "@/features/initiative-8/utils/status"
-import type { ApiRegisterMeta, ApiRegisterViewCounts } from "@/lib/api/i8"
+import type {
+  ApiRegisterImportSummary,
+  ApiRegisterMeta,
+  ApiRegisterViewCounts,
+} from "@/lib/api/i8"
 import { cn, downloadExcel, formatCount } from "@/lib/utils"
 
 export type RepairRegisterTableProps = {
@@ -79,6 +83,10 @@ export type RepairRegisterTableProps = {
   /** The backend serves PRs raised for repair with no PO yet as rows. False
    *  on an older backend, or when its settings could not be read. */
   repairRequestsEnabled?: boolean
+  /** Set when these rows are another environment's, loaded here for
+   *  testing. Null -- the usual case -- is this environment's own data and
+   *  draws nothing. */
+  importedFrom?: ApiRegisterImportSummary | null
 }
 
 /** The repair detail page for one register line. */
@@ -260,6 +268,7 @@ export function RepairRegisterTable({
   filters,
   viewCounts,
   repairRequestsEnabled = false,
+  importedFrom = null,
 }: RepairRegisterTableProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -300,7 +309,7 @@ export function RepairRegisterTable({
     setExporting(true)
     setExportError(null)
     try {
-      const all = await fetchAllRegisterLines(filters)
+      const all = await fetchAllRegisterLines(filters, undefined, importedFrom?.source)
       const built = await downloadExcel("i08-repair-register.xlsx", REGISTER_CSV_HEADERS, registerRowsToCsv(all))
       if (!built) setExportError("The Excel file could not be built.")
     } catch (error) {
@@ -452,6 +461,15 @@ export function RepairRegisterTable({
               figure came from the repair half of a register that now holds
               both. `total` is what is listed under the filters in force;
               openLines is the subset SAP still has open. */}
+          {importedFrom && (
+            <>
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
+                {importedFrom.source} data
+                {importedFrom.referenceDate ? ` as at ${i08Date(importedFrom.referenceDate)}` : ""}
+              </span>
+              <Dot />
+            </>
+          )}
           <span>{plural(total, "line")}</span>
           <Dot />
           <span>{plural(meta.openLines, "open in SAP")}</span>

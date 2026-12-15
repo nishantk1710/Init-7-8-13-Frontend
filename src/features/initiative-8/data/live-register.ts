@@ -69,13 +69,19 @@ import {
   vendorLabel,
 } from "@/features/initiative-8/utils/status"
 import type {
+  ApiRegisterImportSummary,
   ApiRegisterPage,
   ApiRegisterViewCounts,
   ApiRepairChain,
   ApiRegisterMeta,
   RegisterQuery,
 } from "@/lib/api/i8"
-import { getRegister, getSnapshot, toNumber } from "@/lib/api/i8"
+import {
+  getRegister,
+  getRegisterImportSummary,
+  getSnapshot,
+  toNumber,
+} from "@/lib/api/i8"
 import { i08Date } from "@/features/initiative-8/utils/format"
 import { formatApiDateTime } from "@/lib/api/format"
 import type { SAPDocumentReference } from "@/lib/domain/contracts"
@@ -728,6 +734,10 @@ export type RegisterPage = {
   /** Each quick view's count over the filtered lines; null from a backend
    *  older than the quick views, when the buttons show no numbers. */
   viewCounts: ApiRegisterViewCounts | null
+  /** The imported register being shown, or null for this environment's own.
+   *  The page shows it: a borrowed register dated weeks ago must not be
+   *  mistaken for today's, and its `referenceDate` above is the import's. */
+  importedFrom: ApiRegisterImportSummary | null
 }
 
 type FetchRegister = typeof getRegister
@@ -789,8 +799,9 @@ export function registerHref(filters: RegisterFilters, page = 1): string {
  * backend's own default is open, so saying nothing and saying `open` are the
  * same request.
  */
-function registerQuery(filters: RegisterFilters): RegisterQuery {
+function registerQuery(filters: RegisterFilters, source?: string): RegisterQuery {
   return {
+    source,
     q: filters.q,
     raisedFrom: filters.raisedFrom,
     raisedTo: filters.raisedTo,
@@ -876,10 +887,21 @@ export async function loadRegisterPage(
     pageSize = DEFAULT_PAGE_SIZE,
     fetchPage = getRegister,
     fetchSnapshot = getSnapshot,
-  }: { pageSize?: number; fetchPage?: FetchRegister; fetchSnapshot?: typeof getSnapshot } = {},
+    fetchImport = getRegisterImportSummary,
+  }: {
+    pageSize?: number
+    fetchPage?: FetchRegister
+    fetchSnapshot?: typeof getSnapshot
+    fetchImport?: typeof getRegisterImportSummary
+  } = {},
 ): Promise<RegisterPage> {
+  // The summary first, because it decides which register the other two
+  // requests are about. It never throws -- null simply means this
+  // environment's own data, which is what the register has always served.
+  const imported = await fetchImport()
+  const source = imported?.source
   const [body, settings] = await Promise.all([
-    fetchPage({ ...registerQuery(filters), page, pageSize }),
+    fetchPage({ ...registerQuery(filters, source), page, pageSize }),
     loadRegisterSettings(fetchSnapshot),
   ])
   const chains = body.items.map(toRepairChain)
@@ -891,6 +913,7 @@ export async function loadRegisterPage(
     referenceDate: body.referenceDate,
     ...settings,
     viewCounts: body.viewCounts ?? null,
+    importedFrom: imported,
   }
 }
 
@@ -903,10 +926,11 @@ export async function loadRegisterPage(
 export async function fetchAllRegisterLines(
   filters: RegisterFilters,
   fetchPage: FetchRegister = getRegister,
+  source?: string,
 ): Promise<RepairChain[]> {
   const byId = new Map<string, RepairChain>()
   for (let page = 1; page <= MAX_EXPORT_PAGES; page++) {
-    const body = await fetchPage({ ...registerQuery(filters), page, pageSize: PAGE_SIZE })
+    const body = await fetchPage({ ...registerQuery(filters, source), page, pageSize: PAGE_SIZE })
     for (const chain of body.items.map(toRepairChain)) {
       if (!byId.has(chain.id)) byId.set(chain.id, chain)
     }

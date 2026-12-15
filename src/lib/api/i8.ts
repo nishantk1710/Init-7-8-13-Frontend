@@ -710,6 +710,11 @@ export type UniverseQuery = {
 }
 
 export type RegisterQuery = {
+  /** Ask for an imported register instead of this environment's own --
+   *  `prod` where one is loaded. Resolved from
+   *  `getRegisterImportSummary`, never hard-coded: a backend with nothing
+   *  loaded ignores it, so sending it blind would quietly do nothing. */
+  source?: string
   plant?: string
   /** A vendor code, or the literal `none` for the lines with no vendor. */
   vendor?: string
@@ -819,6 +824,34 @@ export function getUniverse(
  */
 export function getUniverseMaterial(materialId: string): Promise<ApiUniverseDetail> {
   return apiFetch(`/i8/universe/${encodeURIComponent(materialId)}`)
+}
+
+/** One sentence about where an imported register came from. */
+export type ApiRegisterImportSummary = {
+  /** What the import was loaded under, and what to send as `source`. */
+  source: string
+  exportedAt: string
+  /** The imported snapshot's own "as at" -- the day its days-open and
+   *  overdue were counted from. Not today, and the page says so. */
+  referenceDate: string | null
+  lines: number
+  verdicts: number
+}
+
+/**
+ * `GET /api/i8/register-import/summary` — the imported register being served
+ * here, or `null`.
+ *
+ * Null for all three of: the flag is off, nothing is loaded, and the call
+ * failed. The caller does the same thing in every case -- asks for the live
+ * register -- so telling them apart would only add a branch nobody acts on.
+ */
+export async function getRegisterImportSummary(): Promise<ApiRegisterImportSummary | null> {
+  try {
+    return await apiFetch<ApiRegisterImportSummary>("/i8/register-import/summary")
+  } catch {
+    return null
+  }
 }
 
 /** `GET /api/i8/register` — repair lines at material + repair-PO-line grain,
