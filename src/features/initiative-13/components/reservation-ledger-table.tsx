@@ -1,7 +1,8 @@
 "use client"
 
+import { Fragment, useState } from "react"
 import Link from "next/link"
-import { MessagesSquare } from "lucide-react"
+import { ChevronDown, MessagesSquare } from "lucide-react"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { EmptyValue } from "@/features/initiative-13/components/empty-value"
@@ -25,13 +26,8 @@ import { formatApiDate } from "@/lib/api/format"
 import type { ReservationLedgerRow } from "@/lib/api/i13"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn } from "@/lib/utils"
-import {
-  amount,
-  hasSaving,
-  verdictKey,
-  verdictNote,
-  type VerdictEntry,
-} from "@/features/initiative-13/utils/verdict-preview"
+import { rand, savingTone } from "@/features/initiative-13/utils/reservation-assessment"
+import type { ReservationAssessment } from "@/lib/api/i13-types"
 
 /** A quantity in the material's base unit (MARA-MEINS); a bare 0 for zero. */
 function qty(value: number | null, unit: string | null | undefined) {
@@ -69,14 +65,7 @@ const LIFECYCLE_EDGE: Record<"default" | "success" | "warning", string> = {
  * reference the requester typed, and the line), not the line's internal
  * session ID. A reservation marked UAT exists only in the UAT overlay.
  */
-export function ReservationLedgerTable({
-  rows,
-  verdicts,
-}: {
-  rows: ReservationLedgerRow[]
-  /** The Verdict preview for the rows on this page (I13_VERDICT_PREVIEW_FILES); the column shows only with it. */
-  verdicts?: Record<string, VerdictEntry> | null
-}) {
+export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] }) {
   if (rows.length === 0) {
     return (
       <EmptyState
@@ -85,12 +74,17 @@ export function ReservationLedgerTable({
       />
     )
   }
+  // Rows from prod's imported copy carry a verdict and saving (15 Dec 2026):
+  // the Session column becomes Session / Verdict and a Saving column ends the
+  // row. The other columns stay exactly as they are.
+  const judged = rows.some((r) => r.assessment)
+  const columns = judged ? 11 : 10
 
   return (
     <DataTable
       className={FITTED_TABLE}
-      widths={verdicts ? [12, 8, 7, 8, 10, 9, 6, 10, 8, 12, 10] : [14, 8, 8, 9, 11, 10, 7, 11, 9, 13]}
-      minWidth={verdicts ? 1360 : 1200}
+      widths={judged ? [12, 8, 7, 7, 9, 8, 6, 9, 7, 16, 11] : [14, 8, 8, 9, 11, 10, 7, 11, 9, 13]}
+      minWidth={judged ? 1020 : 1200}
     >
       <TableHeader>
         <TableRow>
@@ -131,97 +125,164 @@ export function ReservationLedgerTable({
           >
             Issued
           </ColumnHead>
-          {verdicts && (
-            <ColumnHead source="verdict" className="w-[12%]" note="What the assistant would have suggested on the day the reservation was created (stock, open POs and 24 months of use as they stood then). We disagree = it would have bought new less than the reservation did, and that much was not used; underneath, the saving: bought new (reserved less stock and open PO that day) less the larger of the suggestion and what was used, at the MBEW price. Covered by stock, used anyway, same or AI higher = No concern.">
-              Verdict
+          {judged ? (
+            <ColumnHead
+              source="sessionVerdict"
+              className="w-[15%]"
+              note="Assistant: the session its item text names. Non-AI: the verdict on what the assistant would have suggested the day the reservation was created (stock, open POs and 24 months of use as they stood then). We disagree = it would have bought new less than the reservation did, and that much was not used. Details opens the numbers."
+            >
+              Session / Verdict
+            </ColumnHead>
+          ) : (
+            <ColumnHead className="w-[13%]" source="sessionItemText">Session (item text)</ColumnHead>
+          )}
+          {judged && (
+            <ColumnHead
+              source="saving"
+              className="w-[10%] text-right"
+              note="Non-AI, red: what the assistant's quantity would have saved. Assistant, green: what it saved -- what the requester said they needed less what was locked or reserved. At the MBEW unit price."
+            >
+              Saving
             </ColumnHead>
           )}
-          <ColumnHead className={verdicts ? "w-[10%]" : "w-[13%]"} source="sessionItemText">Session (item text)</ColumnHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.ledgerId}>
-            <TableCell className={cn("text-foreground", LIFECYCLE_EDGE[lifecycleView(row.lifecycleStatus).tone])}>
-              <div className="flex min-w-0 flex-col gap-0.5">
-                {row.materialDescription ? (
-                  <>
-                    <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]" title={row.materialDescription}>
-                      {row.materialDescription}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">{row.material}</span>
-                  </>
-                ) : (
-                  <span className="font-medium">{row.material}</span>
-                )}
-                <span className="text-[11px] whitespace-nowrap text-muted-foreground">{sapPlantLabel(row.plant)}</span>
-              </div>
-            </TableCell>
-            <TableCell>
-              <DocNo number={row.reservationNumber} item={row.reservationItem} />
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-muted-foreground" title="Created on (RESB-CRDAT)">
-              {row.createdDate ? (
-                formatApiDate(row.createdDate)
-              ) : (
-                <span className="text-[11px]" title="SAP sent no created date (RESB-CRDAT) for this reservation">
-                  Not recorded
-                </span>
-              )}
-            </TableCell>
-            <TableCell className="whitespace-normal">
-              <RequiredAtCell row={row} />
-            </TableCell>
-            <TableCell className="whitespace-normal">
-              <CreatedByCell row={row} />
-            </TableCell>
-            <TableCell className="whitespace-normal">
-              <RequesterCell row={row} />
-            </TableCell>
-            <TableCell className="text-right font-semibold text-foreground">{qty(row.reservationQuantity, row.unit)}</TableCell>
-            <TableCell className="!pl-5">
-              <div className="flex flex-col items-start gap-1">
-                <LifecyclePill status={row.lifecycleStatus} />
-                <OwnProcurement row={row} />
-              </div>
-            </TableCell>
-            <IssuedCell row={row} />
-            {verdicts && (
-              <TableCell className="whitespace-normal">
-                <VerdictCell row={row} entry={verdicts[verdictKey(row.reservationNumber, row.reservationItem)]} />
-              </TableCell>
-            )}
-            <TableCell>
-              {row.sessionId ? (
-                <Link
-                  href={`/assistant/sessions/${encodeURIComponent(row.sessionId)}`}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-action underline-offset-4 hover:underline"
-                >
-                  <MessagesSquare className="size-3" aria-hidden />
-                  {row.sessionReference ?? row.sessionId}
-                </Link>
-              ) : (
-                // Non-AI (8 Dec 2026, was "No session"): raised directly in
-                // SAP. Its item text, when SAP has one, stays as a grey line.
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground" title="Raised directly in SAP, not through the assistant">
-                    Non-AI
-                  </span>
-                  {row.sgtxt && (
-                    <span
-                      className="text-[11px] text-muted-foreground/80"
-                      title="The reservation's item text (RESB-SGTXT), as typed in SAP. It names no session ID."
-                    >
-                      &ldquo;{row.sgtxt}&rdquo;
-                    </span>
-                  )}
-                </div>
-              )}
-            </TableCell>
-          </TableRow>
+        {rows.map((row, index) => (
+          <LedgerRow key={`${row.ledgerId}-${index}`} row={row} judged={judged} columns={columns} />
         ))}
       </TableBody>
     </DataTable>
+  )
+}
+
+function LedgerRow({ row, judged, columns }: { row: ReservationLedgerRow; judged: boolean; columns: number }) {
+  const [open, setOpen] = useState(false)
+  const a = row.assessment
+  return (
+    <Fragment>
+      <TableRow data-state={open ? "selected" : undefined}>
+        <TableCell className={cn("text-foreground", LIFECYCLE_EDGE[lifecycleView(row.lifecycleStatus).tone])}>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            {row.materialDescription ? (
+              <>
+                <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]" title={row.materialDescription}>
+                  {row.materialDescription}
+                </span>
+                <span className="text-[11px] text-muted-foreground">{row.material}</span>
+              </>
+            ) : (
+              <span className="font-medium">{row.material}</span>
+            )}
+            <span className="text-[11px] whitespace-nowrap text-muted-foreground">{sapPlantLabel(row.plant)}</span>
+          </div>
+        </TableCell>
+        <TableCell>
+          <DocNo number={row.reservationNumber} item={row.reservationItem} />
+        </TableCell>
+        <TableCell className="whitespace-nowrap text-muted-foreground" title="Created on (RESB-CRDAT)">
+          {row.createdDate ? (
+            formatApiDate(row.createdDate)
+          ) : (
+            <span className="text-[11px]" title="SAP sent no created date (RESB-CRDAT) for this reservation">
+              Not recorded
+            </span>
+          )}
+        </TableCell>
+        <TableCell className="whitespace-normal">
+          <RequiredAtCell row={row} />
+        </TableCell>
+        <TableCell className="whitespace-normal">
+          <CreatedByCell row={row} />
+        </TableCell>
+        <TableCell className="whitespace-normal">
+          <RequesterCell row={row} />
+        </TableCell>
+        <TableCell className="text-right font-semibold text-foreground">{qty(row.reservationQuantity, row.unit)}</TableCell>
+        <TableCell className="!pl-5">
+          <div className="flex flex-col items-start gap-1">
+            <LifecyclePill status={row.lifecycleStatus} />
+            <OwnProcurement row={row} />
+          </div>
+        </TableCell>
+        <IssuedCell row={row} />
+        <TableCell className="whitespace-normal">
+          <div className="flex flex-col items-start gap-1.5">
+            <SessionCell row={row} />
+            {a && <VerdictSummary assessment={a} />}
+            {a && (
+              <button
+                type="button"
+                onClick={() => setOpen((o) => !o)}
+                aria-expanded={open}
+                className="inline-flex items-center gap-0.5 text-[11px] font-medium text-action underline-offset-4 hover:underline"
+              >
+                <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} aria-hidden />
+                {open ? "Hide details" : "Details"}
+              </button>
+            )}
+          </div>
+        </TableCell>
+        {judged && (
+          <TableCell className="text-right whitespace-normal">{a ? <SavingCell assessment={a} /> : null}</TableCell>
+        )}
+      </TableRow>
+      {open && a && (
+        <TableRow className="bg-muted/30 hover:bg-muted/30">
+          <TableCell colSpan={columns} className="whitespace-normal">
+            <DetailsPanel assessment={a} />
+          </TableCell>
+        </TableRow>
+      )}
+    </Fragment>
+  )
+}
+
+/**
+ * The session its item text names -- a link to it here, plain text for a
+ * session that lives in another environment (prod's imported rows) -- or
+ * Non-AI with SAP's item text underneath.
+ */
+function SessionCell({ row }: { row: ReservationLedgerRow }) {
+  if (row.sessionId) {
+    const label = row.sessionReference ?? row.sessionId
+    if (row.sourceEnvironment) {
+      return (
+        <span
+          className="inline-flex items-center gap-1 font-mono text-[11px] text-foreground"
+          title={`An assistant session on ${row.sourceEnvironment}: open it there.`}
+        >
+          <MessagesSquare className="size-3" aria-hidden />
+          {label}
+        </span>
+      )
+    }
+    return (
+      <Link
+        href={`/assistant/sessions/${encodeURIComponent(row.sessionId)}`}
+        className="inline-flex items-center gap-1 font-mono text-[11px] text-action underline-offset-4 hover:underline"
+      >
+        <MessagesSquare className="size-3" aria-hidden />
+        {label}
+      </Link>
+    )
+  }
+  // Non-AI (8 Dec 2026, was "No session"): raised directly in
+  // SAP. Its item text, when SAP has one, stays as a grey line.
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs text-muted-foreground" title="Raised directly in SAP, not through the assistant">
+        Non-AI
+      </span>
+      {row.sgtxt && (
+        <span
+          className="text-[11px] text-muted-foreground/80"
+          title="The reservation's item text (RESB-SGTXT), as typed in SAP. It names no session ID."
+        >
+          &ldquo;{row.sgtxt}&rdquo;
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -388,70 +449,97 @@ function LifecyclePill({ status }: { status: string }) {
 }
 
 /**
- * The Verdict preview for one reservation: I08's words, with the saving -- or
- * why there is none -- underneath. The assistant's own working is on hover.
+ * The verdict pill and one line under it: red where the assistant would have
+ * saved money on a Non-AI reservation, green where it saved money or there is
+ * no concern. The full reason is on hover and in Details.
  */
-function VerdictCell({ row, entry }: { row: ReservationLedgerRow; entry: VerdictEntry | undefined }) {
-  if (row.sessionId) {
-    return (
-      <span className="text-[11px] text-muted-foreground" title="Raised through the assistant: its own suggestion and saving are on the session.">
-        Via assistant
-      </span>
-    )
-  }
-  if (!entry) {
-    return (
-      <span
-        className="text-[11px] text-muted-foreground"
-        title="Not judged: raised before 1 Oct 2026 or without a created date, a reagent / production material, or not in the prod results loaded."
-      >
-        NA
-      </span>
-    )
-  }
-  return <VerdictSummary entry={entry} />
-}
-
-/**
- * The verdict pill and one line under it: the saving in red (money the
- * assistant would have saved), anything else in green. The full reason --
- * bought new, available, the sum -- is on hover, with the assistant's working.
- */
-export function VerdictSummary({ entry, full = false }: { entry: VerdictEntry; full?: boolean }) {
-  const disagrees = entry.verdict === "We disagree"
-  const pill = disagrees || entry.verdict === "No concern"
-  const saved = hasSaving(entry)
-  const title = [entry.savingReason, entry.reason && `How the assistant worked it out: ${entry.reason}`]
-    .filter(Boolean)
-    .join("\n\n")
+function VerdictSummary({ assessment: a }: { assessment: ReservationAssessment }) {
+  const tone = savingTone(a)
+  const pill = a.verdictClass === "disagree" || a.verdictClass === "ai-saved" || a.verdict === "No concern"
   return (
-    <div className="flex flex-col items-start gap-1" title={title || undefined}>
+    <div className="flex flex-col items-start gap-1" title={a.reason}>
       {pill ? (
         <span
           className={cn(
             "inline-flex w-fit min-h-[22px] items-center rounded-md border px-2 py-0.5 text-xs leading-tight font-semibold",
-            disagrees && "border-destructive/30 bg-destructive/10 text-destructive",
-            !disagrees && "border-border bg-muted/40 text-muted-foreground",
+            tone === "missed" && "border-destructive/30 bg-destructive/10 text-destructive",
+            tone === "saved" && "border-success/30 bg-success/10 text-success",
+            tone === "none" && "border-border bg-muted/40 text-muted-foreground",
           )}
         >
-          {entry.verdict}
+          {a.verdict}
         </span>
       ) : (
-        <span className="text-xs font-medium text-muted-foreground">{entry.verdict}</span>
+        <span className="text-xs font-medium text-muted-foreground">{a.verdict}</span>
       )}
-      <span className={cn("text-[11px] leading-snug font-semibold", saved ? "text-destructive" : "text-success")}>
-        {verdictNote(entry)}
+      <span
+        className={cn(
+          "text-[11px] leading-snug font-semibold",
+          tone === "missed" ? "text-destructive" : a.verdictClass === "not-judged" || a.verdictClass === "ai-no-record" ? "text-muted-foreground" : "text-success",
+        )}
+      >
+        {a.note}
       </span>
-      {full ? (
-        <span className="text-[11px] leading-snug text-muted-foreground">{entry.savingReason}</span>
-      ) : (
-        entry.suggested !== null && (
-          <span className="text-[10px] text-muted-foreground">
-            Reserved {amount(entry.reserved)}
-            {entry.boughtNew !== null && <> · bought new {amount(entry.boughtNew)}</>} · AI {amount(entry.suggested)}
-          </span>
-        )
-      )}
+    </div>
+  )
+}
+
+/** The Saving column: red for a Non-AI saving missed, green for one the assistant made. */
+function SavingCell({ assessment: a }: { assessment: ReservationAssessment }) {
+  const tone = savingTone(a)
+  if (tone === "none") {
+    return <span className="text-[11px] text-muted-foreground">{a.verdictClass === "not-judged" || a.verdictClass === "ai-no-record" ? "—" : "No saving"}</span>
+  }
+  const colour = tone === "missed" ? "text-destructive" : "text-success"
+  return (
+    <div className="flex flex-col items-end gap-0.5" title={a.reason}>
+      <span className={cn("text-sm font-semibold tabular-nums", colour)}>
+        {a.savingValue !== null ? rand(a.savingValue) : "No price"}
+      </span>
+      <span className="text-[10px] text-muted-foreground">
+        {tone === "missed" ? "could have saved" : "saved"}
+        {a.unitPrice !== null && a.unitPrice > 0 ? ` · at ${rand(a.unitPrice)}` : ""}
+      </span>
+    </div>
+  )
+}
+
+/** Under the row: every number behind the verdict and saving, and how they combine. */
+function DetailsPanel({ assessment: a }: { assessment: ReservationAssessment }) {
+  return (
+    <div className="grid gap-4 py-1 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-semibold text-foreground">
+          {a.kind === "ai" ? "What the assistant saved" : "What the assistant would have suggested that day"}
+        </span>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+          {a.workings.map((w) => (
+            <div key={w.label} className="flex flex-col">
+              <dt className="text-[10px] text-muted-foreground">{w.label}</dt>
+              <dd className="text-xs font-medium tabular-nums text-foreground">{w.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs leading-snug text-foreground">{a.reason}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        {a.formula.length > 0 && (
+          <>
+            <span className="text-xs font-semibold text-foreground">How it is worked out</span>
+            <ul className="list-disc space-y-0.5 pl-4 text-[11px] leading-snug text-muted-foreground">
+              {a.formula.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {a.assistantReason && (
+          <>
+            <span className="text-xs font-semibold text-foreground">The assistant&apos;s working</span>
+            <p className="text-[11px] leading-snug text-muted-foreground">{a.assistantReason}</p>
+          </>
+        )}
+      </div>
     </div>
   )
 }

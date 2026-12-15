@@ -64,6 +64,7 @@ import {
   type PlanVsIssuedRow,
   type QuantitySuggestion,
   type ReclassificationCandidate,
+  type ReservationAssessment,
   type ReservationLedgerRow,
   type UsagePattern,
   type RequesterConfirmation,
@@ -1362,6 +1363,33 @@ function toReservationLedgerRow(raw: RawRecord): ReservationLedgerRow {
     planRecorded: Boolean(raw.plan_recorded),
     plannedStart: str(raw.planned_start),
     plannedEnd: str(raw.planned_end),
+    sourceEnvironment: str(raw.source_environment),
+    assessment: toAssessment(raw.assessment),
+  }
+}
+
+function toAssessment(value: unknown): ReservationAssessment | null {
+  if (!value || typeof value !== "object") return null
+  const raw = value as RawRecord
+  const number = (v: unknown) => {
+    if (v === null || v === undefined || v === "") return null
+    const n = Number(v)
+    return Number.isFinite(n) ? n : null
+  }
+  return {
+    kind: raw.kind === "ai" ? "ai" : "non_ai",
+    verdict: String(raw.verdict ?? ""),
+    verdictClass: String(raw.verdict_class ?? ""),
+    note: String(raw.note ?? ""),
+    reason: String(raw.reason ?? ""),
+    savingUnits: number(raw.saving_units),
+    savingValue: number(raw.saving_value),
+    unitPrice: number(raw.unit_price),
+    workings: Array.isArray(raw.workings)
+      ? (raw.workings as RawRecord[]).map((w) => ({ label: String(w.label ?? ""), value: String(w.value ?? "") }))
+      : [],
+    formula: Array.isArray(raw.formula) ? raw.formula.map(String) : [],
+    assistantReason: str(raw.assistant_reason),
   }
 }
 
@@ -1379,6 +1407,10 @@ export function getI13ReservationLedgerList(params?: {
   /** Created (RESB-CRDAT) on or after / on or before, `YYYY-MM-DD`, inclusive. */
   createdFrom?: string
   createdTo?: string
+  /** With `source` only: one verdict class (`disagree`, `covered`, ..., `ai-saved`). */
+  verdict?: string
+  /** `prod`: the imported copy of that environment's ledger, with verdicts (Reservations tab only). */
+  source?: string
   limit?: number
   offset?: number
 }): Promise<ApiList<ReservationLedgerRow>> {
@@ -1391,6 +1423,8 @@ export function getI13ReservationLedgerList(params?: {
     ai: params?.ai,
     created_from: params?.createdFrom,
     created_to: params?.createdTo,
+    verdict: params?.source ? params?.verdict : undefined,
+    source: params?.source,
     limit: params?.limit ?? 1000,
     offset: params?.offset,
   })
