@@ -72,7 +72,7 @@ export const REGISTER_CSV_HEADERS = [
   // Blank on every other line. NO currency column beside it, because the two
   // prices behind the figure are not in one -- a spreadsheet that summed it
   // would be adding rand to dollars.
-  "Would have avoided",
+  "Savings",
   // Beside Line status: both say what the row IS, where everything after them
   // says how it is going. A spreadsheet filtered on the repair columns is
   // reading nonsense on a new-buy row without this one.

@@ -14,7 +14,9 @@ import { formatCount } from "@/lib/utils"
  * assistant, by the person taking the faulty unit out, so this screen no
  * longer declares or amends: the "To declare" and "Historical" tabs, "Declare
  * a part" and each row's Declare and Amend buttons went. A repair line with no
- * declaration shows on the register, under its "Not declared" view.
+ * declaration used to show on the register under a "Not declared" quick
+ * view; that pill went on 15-Dec-2026 at the client's request, so this
+ * screen is where a missing declaration is chased.
  */
 export function DeclarationsScreen({ log }: { log: DeclarationLogRow[] | null }) {
   const recorded = log?.filter((row) => !row.supersededBy) ?? null

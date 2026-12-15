@@ -426,6 +426,36 @@ export type ApiRegisterViewCounts = {
   notOrdered?: number
 }
 
+/**
+ * `GET /api/i8/register/verdict-summary` — the four cards above the register.
+ *
+ * Over the WHOLE register, never the filters: these say what the assistant
+ * has been worth across the programme, and Initiative 13's ledger cards are
+ * fixed totals for the same reason. `totalLines` is the one exception and is
+ * the register's own total, so the first card says what the rest are a share
+ * of.
+ */
+export type ApiRegisterVerdictSummary = {
+  /** False while the backend's verdict switch is off. The screen then draws
+   *  the cards it can stand behind and leaves the verdict pair out. */
+  enabled: boolean
+  totalLines: number
+  withSession: number
+  judged: number
+  disagree: number
+  noConcern: number
+  awaitingPrice: number
+  nothingToSay: number
+  withSaving: number
+  /** A magnitude with NO currency, exactly as the Savings column carries
+   *  none: the repair price is in the vendor's currency and MBEW's in the
+   *  plant's. Null where nothing carries a figure. */
+  savingValue?: string | null
+  cutover: string
+  judgedFrom?: string | null
+  judgedTo?: string | null
+}
+
 export type ApiUniverseItem = {
   id: string
   material: ApiMaterialReference
@@ -825,6 +855,13 @@ export function getUniverseMaterial(materialId: string): Promise<ApiUniverseDeta
  *  then (when switched on) open repair PRs with no PO yet. */
 export function getRegister(query: RegisterQuery = {}): Promise<ApiRegisterPage> {
   return apiFetch(`/i8/register${queryString(query)}`)
+}
+
+/** `GET /api/i8/register/verdict-summary` — the register's four cards.
+ *  Its own request, so changing a filter redraws the table without re-reading
+ *  the verdict table. */
+export function getRegisterVerdictSummary(): Promise<ApiRegisterVerdictSummary> {
+  return apiFetch("/i8/register/verdict-summary")
 }
 
 /** `GET /api/i8/register/{ebeln}/{ebelp}` — one line with its lifecycle. */

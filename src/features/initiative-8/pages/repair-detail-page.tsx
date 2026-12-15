@@ -630,7 +630,7 @@ function VerdictWorking({ table }: { table: RepairVerdictTable }) {
 function TheDaysFigures({ figures }: { figures: RepairVerdictFigures }) {
   const cells: Array<{ label: string; value: string; note?: string }> = [
     {
-      label: "On the shelf",
+      label: "Stock on hand",
       value: i08Quantity(figures.stockOnDay),
       note: figures.stockIsFloor
         ? "The movement history ran out, so this is a floor, not a count"
@@ -700,7 +700,7 @@ function WhatWeWouldHaveSaid({ row }: { row: RepairChain }) {
             (EBAN-BADAT).
           </p>
           <p>
-            <strong className="text-foreground">On the shelf.</strong> MARD-LABST, unrestricted
+            <strong className="text-foreground">Stock on hand.</strong> MARD-LABST, unrestricted
             stock summed across every storage location at that plant. SAP keeps no history for it,
             so today&rsquo;s balance is taken and each movement (MSEG) posted on or after the day is
             undone. The table under the finding shows that sum.

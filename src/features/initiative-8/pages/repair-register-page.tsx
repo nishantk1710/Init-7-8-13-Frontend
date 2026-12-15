@@ -5,9 +5,11 @@ import { I08Page } from "@/features/initiative-8/components/kit/page"
 import { RepairRegisterTable } from "@/features/initiative-8/components/repair-register-table"
 import {
   loadRegisterPage,
+  loadRegisterVerdictSummary,
   parseRegisterParams,
   registerHref,
   type RegisterPage,
+  type RegisterVerdictSummary,
 } from "@/features/initiative-8/data/live-register"
 import type { RawSearchParams } from "@/features/initiative-8/data/url-params"
 import { DEFAULT_PAGE_SIZE, pageCountOf } from "@/lib/pagination"
@@ -54,8 +56,17 @@ export async function RepairRegisterPage({
   // opposite of this page's whole point about distinguishing the two.
   let data: RegisterPage | null = null
   let loadError: string | null = null
+  // The cards are fetched beside the page, not inside it: they are programme
+  // totals over the whole register and the page is one filtered slice, so
+  // neither should be able to fail the other. `loadRegisterVerdictSummary`
+  // returns null on any failure rather than throwing, which is why it sits in
+  // the same try without changing what the catch means.
+  let summary: RegisterVerdictSummary | null = null
   try {
-    data = await loadRegisterPage(filters, page)
+    ;[data, summary] = await Promise.all([
+      loadRegisterPage(filters, page),
+      loadRegisterVerdictSummary(),
+    ])
   } catch (error) {
     loadError = error instanceof Error ? error.message : String(error)
   }
@@ -100,6 +111,7 @@ export async function RepairRegisterPage({
       facets={data.facets}
       filters={filters}
       viewCounts={data.viewCounts}
+      verdictSummary={summary}
       repairRequestsEnabled={data.repairRequestsEnabled}
     />
   )
