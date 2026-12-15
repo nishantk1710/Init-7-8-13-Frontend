@@ -16,12 +16,17 @@ import { cn, formatCount } from "@/lib/utils"
  * Two screens that answer one question each a different way is how a client
  * learns to distrust both.
  *
- * **Not narrowed by the register's filters**, except the first. The savings
- * and the disagreements are programme totals, as the ledger's are: a card
- * that fell when somebody picked a plant would be read as a per-plant saving,
- * which is not a figure anybody has signed off. The first card is the
- * register's own total so the others have something to be a share of, and it
- * says in words that it follows the filters.
+ * **Not narrowed by the register's filters.** All four are programme totals,
+ * as the ledger's are: a card that fell when somebody picked a plant would be
+ * read as a per-plant saving, which is not a figure anybody has signed off.
+ *
+ * "Total lines" followed the filters until 16-Dec-2026, and the open/closed
+ * selector was what gave it away -- the headline count moved every time
+ * somebody changed the view, so the three cards beside it were a share of a
+ * number that would not sit still. It now reads the backend's own
+ * `totalLines`, which is the whole register, open and closed, before a single
+ * filter. The table underneath says what the filters match; this says what
+ * they are matching against.
  *
  * **No currency on the savings.** The Savings column carries none for a
  * reason that does not change on a card: a repair is priced in the vendor's
@@ -31,15 +36,12 @@ import { cn, formatCount } from "@/lib/utils"
  */
 export function RegisterCards({
   summary,
-  total,
   sessionsOnPage,
   pageRows,
 }: {
   /** Null where the route failed or a backend older than it answered. The
    *  cards then do not draw at all, rather than drawing zeros. */
   summary: RegisterVerdictSummary | null
-  /** The register's own total under the filters in force. */
-  total: number
   /** Rows on THIS page the assistant raised (`assistantUse` is `AI`), as the
    *  ledger counts them -- it is a per-page figure there and is said to be
    *  one here. */
@@ -60,8 +62,8 @@ export function RegisterCards({
         accent="primary"
         icon={<ListChecks className="size-3.5" aria-hidden />}
         label="Total lines"
-        value={formatCount(total)}
-        hint="Every 80-series line that matches the filters, sent for repair and bought new."
+        value={formatCount(summary.totalLines)}
+        hint="Every 80-series line on the register, sent for repair and bought new, open and closed. The filters below do not change it."
       />
       <Card
         accent="healthy"

@@ -527,7 +527,6 @@ export function RepairRegisterTable({
           it says so. */}
       <RegisterCards
         summary={verdictSummary}
-        total={total}
         sessionsOnPage={chains.filter((c) => c.assistantUse === "AI").length}
         pageRows={chains.length}
       />
