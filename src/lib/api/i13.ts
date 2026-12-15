@@ -1365,6 +1365,9 @@ function toReservationLedgerRow(raw: RawRecord): ReservationLedgerRow {
     plannedEnd: str(raw.planned_end),
     sourceEnvironment: str(raw.source_environment),
     assessment: toAssessment(raw.assessment),
+    unavailableFields: Array.isArray(raw.unavailable_fields)
+      ? raw.unavailable_fields.filter((f: unknown): f is string => typeof f === "string")
+      : [],
   }
 }
 
