@@ -1410,7 +1410,7 @@ export function getI13ReservationLedgerList(params?: {
   /** Created (RESB-CRDAT) on or after / on or before, `YYYY-MM-DD`, inclusive. */
   createdFrom?: string
   createdTo?: string
-  /** With `source` only: one verdict class (`disagree`, `covered`, ..., `ai-saved`). */
+  /** With `source` only: one verdict bucket (`disagree`, `covered`, `no-concern`, `ai`, `not-judged`). */
   verdict?: string
   /** `prod`: the imported copy of that environment's ledger, with verdicts (Reservations tab only). */
   source?: string

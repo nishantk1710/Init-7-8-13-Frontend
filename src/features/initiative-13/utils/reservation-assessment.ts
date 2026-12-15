@@ -17,34 +17,22 @@
 
 import type { ReservationAssessment } from "@/lib/api/i13-types"
 
-/** The Verdict filter (`?verdict=`): the backend's classes. */
-export const VERDICT_FILTERS = [
-  "disagree",
-  "covered",
-  "justified",
-  "same-higher",
-  "no-concern",
-  "guide",
-  "not-enough",
-  "not-judged",
-  "ai-saved",
-  "ai-no-saving",
-  "ai-no-record",
-] as const
+/**
+ * The Verdict filter (`?verdict=`), user 15 Dec 2026: five buckets that never
+ * overlap, so they add up to the tab. `no-concern` is every No concern other
+ * than `covered` (it was used, or the AI agrees / asked for more); `ai` is
+ * every assistant row; Guide only and Not enough history are `not-judged`,
+ * with the reason as the note.
+ */
+export const VERDICT_FILTERS = ["disagree", "covered", "no-concern", "ai", "not-judged"] as const
 export type VerdictFilter = (typeof VERDICT_FILTERS)[number]
 
 export const VERDICT_FILTER_LABELS: Record<VerdictFilter, string> = {
-  disagree: "We disagree · could have saved",
-  covered: "No concern · covered by stock / open PO",
-  justified: "No concern · buying was needed",
-  "same-higher": "No concern · AI same or higher",
-  "no-concern": "No concern (all)",
-  guide: "Guide only",
-  "not-enough": "Not enough to tell",
+  disagree: "We disagree",
+  covered: "No concern · covered by stock",
+  "no-concern": "No concern",
+  ai: "AI",
   "not-judged": "Not judged",
-  "ai-saved": "Assistant · saved",
-  "ai-no-saving": "Assistant · no saving",
-  "ai-no-record": "Assistant · no record",
 }
 
 export function isVerdictFilter(value: string | undefined): value is VerdictFilter {

@@ -428,7 +428,7 @@ export type ReservationLedgerFilters = LedgerFilters & {
   /** `YYYY-MM-DD` from the URL: RESB-CRDAT on or after / on or before. */
   createdFrom?: string
   createdTo?: string
-  /** With `source`: one verdict class (`disagree`, `covered`, ..., `ai-saved`). */
+  /** With `source`: one verdict bucket (`disagree`, `covered`, `no-concern`, `ai`, `not-judged`). */
   verdict?: string
   /** `prod`: the imported copy of prod's ledger (Reservations tab, 15 Dec 2026). */
   source?: string
