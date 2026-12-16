@@ -117,6 +117,7 @@ export function UrlSelect({
   allLabel,
   options,
   emptyValue,
+  neutralValue,
   className,
 }: {
   /** The value in the URL; empty for "all". */
@@ -137,10 +138,28 @@ export function UrlSelect({
    * clears the parameter rather than writing a value the default already says.
    */
   emptyValue?: string
+  /**
+   * Which value means "not narrowing anything", when that is not the empty
+   * one. Only this value leaves the button untinted.
+   *
+   * The register's line-status filter is again the case this exists for, and
+   * it had the tint exactly backwards (16-Dec-2026). The register opens on
+   * OPEN lines, which is a filter, but open is also the absent parameter --
+   * so the one state that was narrowing the list was the only one that did
+   * not look like it, while "All lines", which narrows nothing, was tinted
+   * because `all` happens to be written to the URL.
+   *
+   * Left unset, this is the empty value and every other filter behaves
+   * exactly as before: tinted whenever the URL carries one.
+   */
+  neutralValue?: string
   className?: string
 }) {
   const labels = Object.fromEntries(options.map((o) => [o.value, o.label]))
   const selected = value || emptyValue || ""
+  // What the tint asks is "is this list narrowed", not "is there a parameter".
+  // The two part company only where `emptyValue` or `neutralValue` is given.
+  const narrowed = selected !== (neutralValue ?? "")
   // The whole name on hover: the button keeps to one line.
   const shown = selected ? (labels[selected] ?? selected) : allLabel
   return (
@@ -160,7 +179,7 @@ export function UrlSelect({
         title={shown}
         className={cn(
           "h-9 w-full bg-background",
-          value && "border-primary/60 bg-accent font-medium text-accent-foreground",
+          narrowed && "border-primary/60 bg-accent font-medium text-accent-foreground",
           className
         )}
       >
