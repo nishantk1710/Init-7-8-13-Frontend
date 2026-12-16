@@ -557,12 +557,20 @@ export function RepairRegisterTable({
           parameter means OPEN -- not everything, as it does on every other
           filter here. Without that the select renders its own "all" entry
           too and "Open lines" appears twice (24-Nov-2026).
+
+          `neutralValue` then says which of the three narrows nothing, and it
+          is "all", not the absent one. The tint was backwards until
+          16-Dec-2026: the register opens on open lines, which IS a filter,
+          but it is also the empty parameter -- so the state that was hiding
+          closed lines looked untouched, while "All lines", which hides
+          nothing, was tinted because `all` gets written to the URL.
         */}
         <UrlSelect
           value={filters.lineStatus ?? ""}
           onChange={(value) => push({ lineStatus: value || undefined })}
           allLabel="Open lines"
           emptyValue="open"
+          neutralValue="all"
           options={[
             { value: "all", label: "All lines" },
             { value: "open", label: "Open lines" },
