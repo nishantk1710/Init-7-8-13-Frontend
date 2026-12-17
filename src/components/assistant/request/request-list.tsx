@@ -12,16 +12,19 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { RequestsSkeletonBody } from "@/components/assistant/skeletons"
 import { StatCard } from "@/components/shared/stat-card"
+import type { ApiApprovalStatus } from "@/lib/api/assistant"
 import { isNotEnabled, type ApiRequestSummary } from "@/lib/api/assistant-requests"
 import { ApiError } from "@/lib/api/client"
 import { groupByDay } from "@/lib/assistant/request/group-by-day"
 import { departmentLabel } from "@/lib/assistant/request/record"
+import { APPROVAL_FILTERS, APPROVAL_STATUS_LABEL, APPROVAL_TONE } from "@/lib/assistant/rr-approval"
 import { formatInstant } from "@/lib/assistant/trace-format"
-import { formatCount } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 
 /** Recent multi-material requests, newest first (`GET /assistant/requests`). */
 export function RequestList() {
-  const { data: requests, error, loading } = useRequestList()
+  const [approval, setApproval] = useState<ApiApprovalStatus | null>(null)
+  const { data: requests, error, loading } = useRequestList(approval)
   const [query, setQuery] = useState("")
   const [onlyNoSession, setOnlyNoSession] = useState(false)
 
@@ -38,6 +41,8 @@ export function RequestList() {
   if (isNotEnabled(error)) return <NotEnabledNotice />
 
   const all = requests ?? []
+  // Shown once the backend tracks SAP approval (it then sends a status), and kept while a filter is on.
+  const tracking = approval !== null || all.some((r) => r.approvalStatus != null)
   const lineTotal = all.reduce((sum, r) => sum + r.lineCount, 0)
   const withNoSession = all.filter((r) => r.skippedCount > 0).length
 
@@ -60,6 +65,8 @@ export function RequestList() {
 
       <DraftList />
 
+      {tracking && <ApprovalFilter value={approval} onChange={setApproval} />}
+
       {loading ? (
         <RequestsSkeletonBody />
       ) : error ? (
@@ -68,7 +75,7 @@ export function RequestList() {
         </div>
       ) : !requests || requests.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          No requests yet.
+          {approval ? `No requests are ${APPROVAL_STATUS_LABEL[approval].toLowerCase()}.` : "No requests yet."}
         </div>
       ) : (
         <>
@@ -146,6 +153,7 @@ function RequestRow({ request: r }: { request: ApiRequestSummary }) {
           {r.lineCount} line{r.lineCount === 1 ? "" : "s"}
         </Chip>
         {r.skippedCount > 0 && <Chip tone="warn">{r.skippedCount} no session</Chip>}
+        {r.approvalStatus && <Chip tone={APPROVAL_TONE[r.approvalStatus]}>{APPROVAL_STATUS_LABEL[r.approvalStatus]}</Chip>}
       </span>
       <time dateTime={r.issuedAt} className="text-sm text-muted-foreground tabular-nums max-md:hidden">
         {new Date(r.issuedAt).toLocaleTimeString("en-GB", {
@@ -157,6 +165,43 @@ function RequestRow({ request: r }: { request: ApiRequestSummary }) {
       </time>
       <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
     </Link>
+  )
+}
+
+/**
+ * Filter by SAP HOD approval. Asked of the backend, so a request older than the
+ * newest fifty is found too; a request matches when any of its lines is in that status.
+ */
+function ApprovalFilter({
+  value,
+  onChange,
+}: {
+  value: ApiApprovalStatus | null
+  onChange: (value: ApiApprovalStatus | null) => void
+}) {
+  return (
+    <div role="group" aria-label="SAP approval" className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-sm text-muted-foreground">SAP approval</span>
+      {APPROVAL_FILTERS.map((f) => {
+        const on = value === f.value
+        return (
+          <button
+            key={f.label}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(f.value)}
+            className={cn(
+              "inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+              on
+                ? "border-action bg-action/10 font-semibold text-action"
+                : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+            )}
+          >
+            {f.label}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

@@ -6,6 +6,7 @@
 
 import { formatDate, reasonLabel } from "@/components/assistant/request/request-parts"
 import type { ApiRequest, ApiRequestLine } from "@/lib/api/assistant-requests"
+import { APPROVAL_STATUS_LABEL, approvalHeadline, pendingText, sapRequestText } from "@/lib/assistant/rr-approval"
 import { declarationViewOf } from "@/lib/assistant/session-view"
 import { formatInstant } from "@/lib/assistant/trace-format"
 import {
@@ -29,11 +30,13 @@ import {
  * The line table's columns for this request. "Window · purpose" belongs to an
  * OAR plan and "Declaration" to a repairable line (4-Nov-2026): each is there
  * only when the request has a line of that kind, so a repairable-only request
- * no longer carries a column of dashes.
+ * no longer carries a column of dashes. "SAP approval" only from a backend that
+ * tracks the HOD approval (it then sends `approval`, null or not, on every line).
  */
-export function lineColumns(lines: readonly Pick<ApiRequestLine, "flow">[]): string[] {
+export function lineColumns(lines: readonly Pick<ApiRequestLine, "flow" | "approval">[]): string[] {
   const oar = lines.some((l) => l.flow === "i13")
   const repairable = lines.some((l) => l.flow !== "i13")
+  const approval = lines.some((l) => l.approval !== undefined)
   return [
     "Reference",
     "Material",
@@ -41,8 +44,17 @@ export function lineColumns(lines: readonly Pick<ApiRequestLine, "flow">[]): str
     ...(oar ? ["Window · purpose"] : []),
     ...(repairable ? ["Declaration"] : []),
     "Reason given",
+    ...(approval ? ["SAP approval"] : []),
     "SAP link",
   ]
+}
+
+/** The HOD approval in lines of text, as the line card says it. */
+export function approvalLines(line: Pick<ApiRequestLine, "approval" | "decision">): string[] {
+  const a = line.approval
+  if (!a) return [a === null && !isDeclined(line) ? "Not raised in SAP" : "—"]
+  const waiting = pendingText(a)
+  return [APPROVAL_STATUS_LABEL[a.status], approvalHeadline(a), sapRequestText(a), ...(waiting ? [`Waiting ${waiting}`] : [])]
 }
 
 /** A declaration in a line of text: "2 units · Seal leak · Repairable, declared by J Miller". */
@@ -107,6 +119,7 @@ function lineCells(line: ApiRequestLine, columns: readonly string[]): ExportCell
     ...(columns.includes("Window · purpose") ? [line.flow === "i13" ? window : ["—"]] : []),
     ...(columns.includes("Declaration") ? [declaration] : []),
     reason,
+    ...(columns.includes("SAP approval") ? [approvalLines(line)] : []),
     link,
   ]
 }
@@ -131,6 +144,14 @@ export function requestExportModel(request: ApiRequest, now: Date = new Date()):
       ["Lines", String(request.lines.length)],
       ["To reserve", String(toReserve)],
       ["No session", String(request.skipped.length)],
+      ...(request.approvalStatus
+        ? ([
+            [
+              "SAP approval",
+              [APPROVAL_STATUS_LABEL[request.approvalStatus], ...(request.sapRequests ?? [])].join(" · "),
+            ],
+          ] as [string, string][])
+        : []),
       ...(savings.units > 0
         ? ([
             [

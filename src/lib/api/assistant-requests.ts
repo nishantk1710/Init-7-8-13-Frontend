@@ -10,7 +10,14 @@
  */
 
 import { ApiError, apiFetch, apiFetchBlob, apiPost, apiPostForm } from "@/lib/api/client"
-import type { ApiDepartment, ApiLinkedReservation, ApiMaterialMatch, ApiSessionDeclaration } from "@/lib/api/assistant"
+import type {
+  ApiApprovalStatus,
+  ApiDepartment,
+  ApiLineApproval,
+  ApiLinkedReservation,
+  ApiMaterialMatch,
+  ApiSessionDeclaration,
+} from "@/lib/api/assistant"
 import { listDepartments, searchMaterials } from "@/lib/api/assistant"
 import { saveBlob } from "@/lib/download-file"
 
@@ -164,6 +171,9 @@ export type ApiRequestLine = {
    *  OAR lines, which have a window and a purpose instead; absent from an
    *  older backend. */
   declaration?: ApiSessionDeclaration | null
+  /** The line's SAP HOD approval. Null until an SAP reservation request names the
+   *  request (or with tracking off); absent from an older backend. */
+  approval?: ApiLineApproval | null
 }
 
 /** What the quantity suggestion saved on one OAR line -- an estimate at submit. */
@@ -200,6 +210,10 @@ export type ApiRequest = {
   lines: ApiRequestLine[]
   skipped: ApiSkipped[]
   replayed: boolean
+  /** The lines' SAP approval as one status. Null with tracking off; absent from an older backend. */
+  approvalStatus?: ApiApprovalStatus | null
+  /** The SAP reservation requests (RR10…) that name this request. */
+  sapRequests?: string[]
 }
 
 export type ApiRequestSummary = {
@@ -212,6 +226,8 @@ export type ApiRequestSummary = {
   department: string | null
   departmentName?: string | null
   departments: string[]
+  /** As on the request. Null with tracking off; absent from an older backend. */
+  approvalStatus?: ApiApprovalStatus | null
 }
 
 // --- errors -------------------------------------------------------------------
@@ -282,8 +298,12 @@ export async function getRequest(requestId: string): Promise<ApiRequest> {
   return apiFetch<ApiRequest>(`/assistant/requests/${encodeURIComponent(requestId)}`)
 }
 
-export async function listRequests(limit = 50): Promise<ApiRequestSummary[]> {
-  const response = await apiFetch<{ items: ApiRequestSummary[] }>(`/assistant/requests?limit=${limit}`)
+/** Newest first. `approvalStatus`: only requests with a line in that SAP approval status
+ *  (`not_raised`: none raised in SAP yet) -- filtered by the backend, so older requests count too. */
+export async function listRequests(limit = 50, approvalStatus?: ApiApprovalStatus | null): Promise<ApiRequestSummary[]> {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (approvalStatus) params.set("approvalStatus", approvalStatus)
+  const response = await apiFetch<{ items: ApiRequestSummary[] }>(`/assistant/requests?${params}`)
   return response.items
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 
+import type { ApiApprovalStatus } from "@/lib/api/assistant"
 import {
   getRequest,
   listRequests,
@@ -34,6 +35,7 @@ export function useRequest(requestId: string) {
   return useLoaded<ApiRequest>(() => getRequest(requestId), requestId)
 }
 
-export function useRequestList() {
-  return useLoaded<ApiRequestSummary[]>(() => listRequests(), "list")
+/** `approvalStatus`: the backend's SAP approval filter; null for every request. */
+export function useRequestList(approvalStatus: ApiApprovalStatus | null = null) {
+  return useLoaded<ApiRequestSummary[]>(() => listRequests(50, approvalStatus), `list:${approvalStatus ?? "all"}`)
 }

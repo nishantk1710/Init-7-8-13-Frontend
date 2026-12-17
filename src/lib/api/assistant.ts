@@ -230,6 +230,51 @@ export type ApiPlan = {
   linkedReservations?: ApiLinkedReservation[]
 }
 
+/**
+ * Where a request line stands in SAP's HOD approval -- the SAP reservation request
+ * (RR10…) whose header text carries the request ID. Mirrors `LineApprovalModel` in
+ * `app/api/assistant/schemas.py`. Read only: approvals happen in SAP, and this lags
+ * it by up to an hour.
+ */
+export type ApiApprovalStatus = "not_raised" | "pending" | "rejected" | "approved" | "reserved" | "cancelled"
+
+export type ApiApprovalLevelState = "approved" | "rejected" | "pending" | "waiting" | "skipped" | "not_required"
+
+export type ApiApprovalLevel = {
+  level: number
+  /** `waiting`: needed, after the pending level. `skipped`: blank in SAP below a level that has a status. */
+  state: ApiApprovalLevelState
+  /** The SAP user who approved or rejected, and their name when SAP's user list has it. */
+  by: string | null
+  byName: string | null
+  on: string | null
+}
+
+export type ApiLineApproval = {
+  status: ApiApprovalStatus
+  rrNumber: string
+  rrItem: string
+  /** ITEMVAL in ZAR, as decimal text: what decides the levels needed. */
+  itemValue: string | null
+  departmentCode: string | null
+  rrCreatedOn: string | null
+  /** The level waiting (pending) or that rejected (rejected). */
+  currentLevel: number | null
+  levelsNeeded: number
+  pendingSince: string | null
+  pendingDays: number | null
+  /** Pending ASSISTANT_RR_STUCK_DAYS or more. */
+  overdue: boolean
+  /** Who SAP's approval matrix lists for the pending level -- listed, not certain. */
+  approvers: { userId: string; name: string | null }[]
+  /** Always levels 1-4; hide the `not_required` ones. */
+  levels: ApiApprovalLevel[]
+  reservationNumber: string | null
+  checkedAt: string
+  /** Earlier SAP reservation requests for the same line (raised again since). */
+  earlier: { rrNumber: string; rrItem: string; status: ApiApprovalStatus }[]
+}
+
 /** A reservation item whose item text (SGTXT) carries the session ID. */
 export type ApiLinkedReservation = {
   reservationNumber: string
@@ -379,6 +424,9 @@ export type SessionTraceResponse = {
   /** The backend's own sentence about the link. The session page says it in
    *  its own words now, so the reference instruction is said once. */
   linkageNote: string
+  /** A request line's SAP HOD approval; null when no SAP reservation request names it
+   *  yet, for a stand-alone session, and absent from an older backend. */
+  approval?: ApiLineApproval | null
 }
 
 export type ApiSessionSummary = {
