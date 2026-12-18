@@ -45,10 +45,12 @@ export function buildLastRefreshedAt(rows: { calculatedAt: string | null }[]): s
 /** Shown where no goods issue is on record: the "or never issued" of the non-moving rule. */
 export const NEVER_ISSUED = "Never issued"
 
-/** The Non-movers export: the table's four columns -- Material, Plant, Last issued, Stock on hand. */
+/** The Non-movers export: Material, Description, Plant, MRP type, Last issued, Stock on hand, Unit. */
 export function nonMoverRowsToCsv(rows: WatchMetric[]): (string | number)[][] {
   return rows.map((r) => [
     r.material,
+    // Short text, so the item can be told apart in the sheet (user review, Dec 2026).
+    r.materialDescription ?? "",
     r.plant,
     r.mrpType ?? "",
     r.lastIssueDate ?? NEVER_ISSUED,
@@ -61,6 +63,7 @@ export function planVsIssuedRowsToCsv(rows: PlanVsIssuedRow[]): (string | number
   return rows.map((r) => [
     PLAN_VS_ISSUED_SOURCE_LABEL[r.source],
     r.material,
+    r.materialDescription ?? "",
     r.plant,
     r.mrpType ?? "",
     r.reservations.join(", "),

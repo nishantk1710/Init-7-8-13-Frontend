@@ -32,7 +32,7 @@ import { formatApiDate, formatApiDateTime } from "@/lib/api/format"
 import { getSession } from "@/lib/api/assistant"
 import { sessionIdentity } from "@/lib/assistant/trace-format"
 import { DEFAULT_PAGE_SIZE, pageCountOf } from "@/lib/pagination"
-import { cn, formatCount } from "@/lib/utils"
+import { cn, formatCount, formatIsoDateDMY } from "@/lib/utils"
 
 /**
  * How the lines are stitched, over every matching line (from `/ledger/counts`).
@@ -45,6 +45,20 @@ const LINKAGE_SEGMENTS: { key: string; label: string; tone: BarSegment["tone"] }
   { key: "PR_ONLY", label: "PR only", tone: "neutral" },
   { key: "UNMATCHED", label: "Unmatched", tone: "caution" },
 ]
+
+/**
+ * The period a headline count covers (user review, Dec 2026: "the reference for
+ * 280,298 and 298,086 is not clear"). With no created dates picked it is every
+ * date the SAP data holds, which is said outright with how to narrow it.
+ */
+function periodText(searchParams: I13SearchParams, created: string): string {
+  const from = searchParams.createdFrom
+  const to = searchParams.createdTo
+  if (from && to) return `${created} ${formatIsoDateDMY(from)} – ${formatIsoDateDMY(to)}.`
+  if (from) return `${created} on or after ${formatIsoDateDMY(from)}.`
+  if (to) return `${created} up to ${formatIsoDateDMY(to)}.`
+  return `All dates in the SAP data, not one period. Pick a month, year or dates under Created to count a period.`
+}
 
 function LinkageBreakdown({ counts, total }: { counts: Record<string, number>; total: number }) {
   const segments = LINKAGE_SEGMENTS.map((s) => ({ ...s, count: counts[s.key] ?? 0 }))
@@ -293,7 +307,12 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
               label="Total reservations"
               icon={<ListChecks className="size-3.5" aria-hidden />}
               value={formatCount(live.total ?? live.count)}
-              hint={summary ? "Every prod OAR reservation item that matches the filters." : "Every OAR reservation item that matches the filters."}
+              hint={
+                <>
+                  {summary ? "Every prod OAR reservation item that matches the filters." : "Every OAR reservation item that matches the filters."}{" "}
+                  {periodText(searchParams, "Created (RESB-CRDAT)")}
+                </>
+              }
             />
             <KpiCard
               accent="healthy"
@@ -413,7 +432,15 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
               label="Total procurement lines"
               icon={<Rows3 className="size-3.5" aria-hidden />}
               value={formatCount(totalLines)}
-              hint={<LinkageBreakdown counts={live.linkageCounts} total={totalLines} />}
+              hint={
+                <>
+                  <span>
+                    Every OAR PR / PO line that matches the filters.{" "}
+                    {periodText(searchParams, "Created (PR date, or PO date without a PR)")}
+                  </span>
+                  <LinkageBreakdown counts={live.linkageCounts} total={totalLines} />
+                </>
+              }
             />
             <KpiCard
               accent="caution"

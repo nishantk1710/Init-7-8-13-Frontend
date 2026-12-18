@@ -4,6 +4,8 @@ import {
   createdDatesMissing,
   createdRangeQuery,
   isoDay,
+  monthOf,
+  monthRange,
   quickRange,
   quickRangeOf,
   saToday,
@@ -52,5 +54,24 @@ describe("createdDatesMissing", () => {
     expect(createdDatesMissing(new Headers({ "X-I13-Created-Dates": "stored" }))).toBe(false)
     expect(createdDatesMissing(new Headers())).toBe(false)
     expect(createdDatesMissing(undefined)).toBe(false)
+  })
+})
+
+describe("month and year picks (user review, Dec 2026)", () => {
+  it("covers the whole of last month, this year so far and all of last year", () => {
+    expect(quickRange("lastMonth", "2026-12-18")).toEqual({ createdFrom: "2026-11-01", createdTo: "2026-11-30" })
+    expect(quickRange("lastMonth", "2027-01-05")).toEqual({ createdFrom: "2026-12-01", createdTo: "2026-12-31" })
+    expect(quickRange("lastMonth", "2028-03-01")).toEqual({ createdFrom: "2028-02-01", createdTo: "2028-02-29" })
+    expect(quickRange("thisYear", "2026-12-18")).toEqual({ createdFrom: "2026-01-01", createdTo: "2026-12-18" })
+    expect(quickRange("lastYear", "2026-12-18")).toEqual({ createdFrom: "2025-01-01", createdTo: "2025-12-31" })
+  })
+
+  it("turns a picked month into its first and last day, and reads it back", () => {
+    expect(monthRange("2026-02")).toEqual({ createdFrom: "2026-02-01", createdTo: "2026-02-28" })
+    expect(monthRange("2026-13")).toBeUndefined()
+    expect(monthRange("")).toBeUndefined()
+    expect(monthOf({ createdFrom: "2026-02-01", createdTo: "2026-02-28" })).toBe("2026-02")
+    expect(monthOf({ createdFrom: "2026-02-01", createdTo: "2026-02-27" })).toBeUndefined()
+    expect(monthOf({})).toBeUndefined()
   })
 })

@@ -40,13 +40,39 @@ function shift(day: string, days: number): string {
   return at.toISOString().slice(0, 10)
 }
 
-export const QUICK_RANGES = ["last7", "last30", "thisMonth"] as const
+// Last month / this year / last year: the month-and-year picks asked for in the
+// user review (Dec 2026) -- older lines are of no use to them.
+export const QUICK_RANGES = ["last7", "last30", "thisMonth", "lastMonth", "thisYear", "lastYear"] as const
 export type QuickRange = (typeof QUICK_RANGES)[number]
 
 export const QUICK_RANGE_LABEL: Record<QuickRange, string> = {
   last7: "Last 7 days",
   last30: "Last 30 days",
   thisMonth: "This month",
+  lastMonth: "Last month",
+  thisYear: "This year",
+  lastYear: "Last year",
+}
+
+/** The last day of a `YYYY-MM` month, as `YYYY-MM-DD`. */
+function lastDayOf(month: string): string {
+  const [year, number] = month.split("-").map(Number)
+  const day = new Date(Date.UTC(year, number, 0)).getUTCDate()
+  return `${month}-${String(day).padStart(2, "0")}`
+}
+
+/** A `YYYY-MM` month as a whole-month range; undefined for anything else. */
+export function monthRange(month: string): Required<CreatedRange> | undefined {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return undefined
+  return { createdFrom: `${month}-01`, createdTo: lastDayOf(month) }
+}
+
+/** The `YYYY-MM` month a range covers exactly, if it is one whole month -- for the month picker. */
+export function monthOf(range: CreatedRange): string | undefined {
+  const month = range.createdFrom?.slice(0, 7)
+  if (!month) return undefined
+  const whole = monthRange(month)
+  return whole && whole.createdFrom === range.createdFrom && whole.createdTo === range.createdTo ? month : undefined
 }
 
 /** A quick pick as a range ending today (SA): the last 7 or 30 days include today. */
@@ -58,6 +84,17 @@ export function quickRange(pick: QuickRange, today: string = saToday()): Require
       return { createdFrom: shift(today, -29), createdTo: today }
     case "thisMonth":
       return { createdFrom: `${today.slice(0, 8)}01`, createdTo: today }
+    case "lastMonth": {
+      const [year, month] = today.slice(0, 7).split("-").map(Number)
+      const previous = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`
+      return { createdFrom: `${previous}-01`, createdTo: lastDayOf(previous) }
+    }
+    case "thisYear":
+      return { createdFrom: `${today.slice(0, 4)}-01-01`, createdTo: today }
+    case "lastYear": {
+      const year = Number(today.slice(0, 4)) - 1
+      return { createdFrom: `${year}-01-01`, createdTo: `${year}-12-31` }
+    }
   }
 }
 

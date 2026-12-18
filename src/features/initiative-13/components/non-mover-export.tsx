@@ -23,6 +23,7 @@ export function NonMoverExport({ filters }: { filters: WatchFilters }) {
           datedFilename("oar-consumption-tracking.xlsx"),
           [
             "Material",
+            "Description",
             "Plant",
             "MRP type",
             "Aging band",
@@ -33,6 +34,7 @@ export function NonMoverExport({ filters }: { filters: WatchFilters }) {
           ],
           rows.map((row) => [
             row.material,
+            row.materialDescription ?? "",
             row.plant,
             row.mrpType ?? "",
             row.agingBand,

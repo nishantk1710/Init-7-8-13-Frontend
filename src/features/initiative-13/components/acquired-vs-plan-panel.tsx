@@ -142,6 +142,7 @@ function PlanVsIssuedSection({
       [
         "Source",
         "Material",
+        "Description",
         "Plant",
         "MRP type",
         "Reservation",

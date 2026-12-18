@@ -19,6 +19,8 @@ import {
   QUICK_RANGE_LABEL,
   QUICK_RANGES,
   createdRangeQuery,
+  monthOf,
+  monthRange,
   quickRange,
   quickRangeOf,
   type QuickRange,
@@ -531,6 +533,18 @@ function CreatedRangeFilter({
       <DayInput label="Created from" value={from} max={to} onCommit={(day) => write(day, to)} className={height} />
       <span aria-hidden className="text-muted-foreground">–</span>
       <DayInput label="Created to" value={to} min={from} onCommit={(day) => write(from, day)} className={height} />
+      {/* One whole month at a time (user review, Dec 2026): the month and year in one picker. */}
+      <Input
+        type="month"
+        aria-label="Created in month"
+        title="Created in month: pick a month and year"
+        value={monthOf({ createdFrom: from || undefined, createdTo: to || undefined }) ?? ""}
+        onChange={(e) => {
+          const range = monthRange(e.target.value)
+          if (range) onChange(range)
+        }}
+        className={cn(height, "w-[9.5rem]")}
+      />
       <Select
         value={pick ?? (from || to ? CUSTOM : ALL)}
         onValueChange={(v) => {
