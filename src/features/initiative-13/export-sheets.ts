@@ -16,7 +16,8 @@ import type {
   ProcurementLedgerFilters,
   ReservationLedgerFilters,
 } from "@/features/initiative-13/data/live-loaders"
-import { createdRangeQuery } from "@/features/initiative-13/utils/created-range"
+import { createdRangeQuery, requiredRangeQuery } from "@/features/initiative-13/utils/created-range"
+import { GRNI_AGE_BAND_LABELS, grniAgeBand } from "@/features/initiative-13/utils/grni-ageing"
 import { PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
 import { OWNER_SOURCE_LABEL, SENT_TO_HOD_LABEL, ownerView } from "@/features/initiative-13/utils/owner-label"
 import { requiredByText } from "@/features/initiative-13/utils/required-by"
@@ -101,8 +102,20 @@ export async function exportUsageSheet(filters: LedgerFilters & { agingBand?: st
 }
 
 /** 30-Day GR-not-issued: one row per PO line, oldest receipt first. */
-export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Sheet> {
-  const { rows, total } = await fetchUpTo((limit, offset) => getI13Grni({ ...scope(filters), limit, offset }), 1000)
+export async function exportGrniSheet(
+  filters: LedgerFilters & { ageBand?: string; outstanding?: string } = {}
+): Promise<Sheet> {
+  const { rows, total } = await fetchUpTo(
+    (limit, offset) =>
+      getI13Grni({
+        ...scope(filters),
+        ageBand: grniAgeBand(filters.ageBand),
+        outstanding: filters.outstanding === "yes" ? true : undefined,
+        limit,
+        offset,
+      }),
+    1000
+  )
   return {
     total,
     headers: [
@@ -121,6 +134,10 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
       "First receipt",
       "Last receipt",
       "Days since receipt",
+      // Ageing (user review, Dec 2026): sent plant-wise to the users.
+      "Age band",
+      "Due for issue",
+      "Outstanding",
     ],
     rows: rows.map((r) => [
       r.material,
@@ -137,6 +154,9 @@ export async function exportGrniSheet(filters: LedgerFilters = {}): Promise<Shee
       r.firstGrDate,
       r.lastGrDate,
       r.daysSinceGr,
+      r.ageBand ? GRNI_AGE_BAND_LABELS[r.ageBand] : null,
+      r.dueDate,
+      r.outstanding === null ? null : r.outstanding ? "Yes" : "No",
     ]),
   }
 }
@@ -153,6 +173,7 @@ export async function exportReservationLedgerSheet(filters: ReservationLedgerFil
         lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
         ai: aiQuery(filters.origin),
         ...createdRangeQuery(filters.createdFrom, filters.createdTo),
+        ...requiredRangeQuery(filters.requiredFrom, filters.requiredTo),
         source: filters.source || undefined,
         verdict: filters.source ? filters.verdict || undefined : undefined,
         limit,

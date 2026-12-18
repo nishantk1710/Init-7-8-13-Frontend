@@ -263,6 +263,8 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
     origin: searchParams.origin,
     createdFrom: searchParams.createdFrom,
     createdTo: searchParams.createdTo,
+    requiredFrom: searchParams.requiredFrom,
+    requiredTo: searchParams.requiredTo,
   }
   const verdict = isVerdictFilter(searchParams.verdict) ? searchParams.verdict : undefined
   // Off, failing or nothing loaded: the tab is the live ledger it always was.
@@ -333,7 +335,11 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
           <ViewToggle searchParams={searchParams} active="reservations" />
           <I13UrlFilters
             className="flex-1"
-            fields={["plant", "material", "reservation", "origin", "reservationStatus", "issued", "created", "verdict"]}
+            // Required by follows future lines (user review, Dec 2026); prod's imported copy keeps no requirement date.
+            fields={[
+              "plant", "material", "reservation", "origin", "reservationStatus", "issued", "created",
+              ...(summary ? [] : (["required"] as const)), "verdict",
+            ]}
             plants={live?.plantOptions}
             verdictOptions={
               summary ? VERDICT_FILTERS.map((value) => ({ value, label: VERDICT_FILTER_LABELS[value] })) : undefined

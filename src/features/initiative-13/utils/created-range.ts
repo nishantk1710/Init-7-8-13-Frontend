@@ -29,6 +29,15 @@ export function createdRangeQuery(from: string | undefined, to: string | undefin
   return { createdFrom, createdTo }
 }
 
+/** The Reservations tab's requirement-date range, sent the same way as the created one. */
+export function requiredRangeQuery(
+  from: string | undefined,
+  to: string | undefined
+): { requiredFrom?: string; requiredTo?: string } {
+  const { createdFrom, createdTo } = createdRangeQuery(from, to)
+  return { requiredFrom: createdFrom, requiredTo: createdTo }
+}
+
 /** Today in South Africa, as `YYYY-MM-DD` -- the day the users' "today" is. */
 export function saToday(now: Date = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" })

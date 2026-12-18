@@ -734,7 +734,17 @@ export interface GrniEntry {
   nextPlannedIssueDate: string | null
   nextPlannedIssueQuantity: number | null
   utilisationStatus: LedgerUtilisationStatus
+  /** Months since the last goods receipt (user review, Dec 2026); null from a backend without it. */
+  ageBand: GrniAgeBand | null
+  /** Due for issue: the plan's next issue date, else 3 months after the last receipt. */
+  dueDate: string | null
+  /** Past `dueDate`; null from a backend without it. */
+  outstanding: boolean | null
 }
+
+/** GR not issued: months since the last goods receipt (user review, Dec 2026; backend grni_ageing). */
+export const GRNI_AGE_BANDS = ["UP_TO_3M", "3_TO_6M", "6_TO_12M", "OVER_12M"] as const
+export type GrniAgeBand = (typeof GRNI_AGE_BANDS)[number]
 
 /** One month of net goods issues and receipts for one material and plant. */
 export interface MonthlyConsumption {

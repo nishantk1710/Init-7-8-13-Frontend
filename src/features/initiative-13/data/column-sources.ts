@@ -43,6 +43,8 @@ export const COLUMN_SOURCES = {
   po: "SAP: EKPO-EBELN / EBELP (PO / item)",
   lastGr: "SAP: EKBE-BUDAT (goods-receipt posting date)",
   daysSinceGr: "Calculated from SAP: data date − EKBE-BUDAT of the receipt",
+  dueDate:
+    "Calculated: the consumption plan's next issue date (Spares AI); with no plan, EKBE-BUDAT of the receipt + 3 months",
   matchedIssue:
     "Calculated from SAP: MSEG 201/261 for the material and plant, matched to receipts oldest delivery first (an estimate: SAP links an issue to a reservation, not to a PO)",
   nextPlannedIssue: "Spares AI: consumption plan captured in the assistant",
