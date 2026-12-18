@@ -47,6 +47,18 @@ export type ApiPreviewLine = {
    * suggestion as the window changes. Absent with it off.
    */
   pattern?: ApiDemandPattern | null
+  /**
+   * OAR with the backend's I13_QTY_RESERVE_GROSS (user review, Dec 2026): "Use
+   * suggested" locks the reservation -- stock + open PO + what to buy -- not
+   * the quantity to buy. Absent or false: the quantity to buy, as before.
+   */
+  reserveGross?: boolean | null
+  /**
+   * OAR with I13_HIGH_VALUE_ZAR set: warn to check the quantity installed on
+   * site when quantity x unit price reaches `minValue` (ZAR) and the quantity
+   * reaches `minQuantity` or a year's use.
+   */
+  highValue?: { minValue: string; minQuantity: number | null } | null
 }
 
 export type ApiDemandPattern = {

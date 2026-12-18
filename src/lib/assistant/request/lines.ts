@@ -19,6 +19,7 @@ import type {
 } from "@/lib/api/assistant-requests"
 import {
   patternSuggestion,
+  windowMonths,
   type MonthIssue,
   type PatternResult,
 } from "@/lib/assistant/request/demand-pattern"
@@ -218,7 +219,8 @@ export function withPattern(line: OarLine, usage: UsageState | undefined): OarLi
 function relock(line: OarLine, suggested: number | null): OarLine {
   const keep = line.choice ?? null
   // A "Use N" lock on 0 means not needed; it no longer holds once N is positive.
-  const decision = keep === "suggested" ? (suggested === 0 ? "not_needed" : "proceed") : line.decision
+  const target = targetOf({ ...line, suggested })
+  const decision = keep === "suggested" ? (target === 0 ? "not_needed" : "proceed") : line.decision
   return withRequired({ ...line, suggested, decision }, line.required ?? "", keep)
 }
 
@@ -372,7 +374,7 @@ export function withRequired(line: OarLine, required: string, keep: QuantityChoi
  * means nothing needs reserving: the row is marked not needed.
  */
 export function withChoice(line: OarLine, choice: QuantityChoice): OarLine {
-  const declined = choice === "suggested" && line.suggested === 0
+  const declined = choice === "suggested" && targetOf(line) === 0
   const next: OarLine = { ...line, choice, decision: declined ? "not_needed" : "proceed", changed: false }
   return { ...next, quantity: lockedQuantity(next) }
 }
@@ -380,8 +382,34 @@ export function withChoice(line: OarLine, choice: QuantityChoice): OarLine {
 function lockedQuantity(line: OarLine): string {
   const choice = line.suggested === null && !suggestionPending(line) ? "own" : line.choice
   if (choice === "own") return requiredOf(line) === null ? "" : String(requiredOf(line))
-  if (choice === "suggested" && line.suggested !== null && line.suggested > 0) return String(line.suggested)
+  const target = targetOf(line)
+  if (choice === "suggested" && target !== null && target > 0) return String(target)
   return ""
+}
+
+/** Whether the backend's I13_QTY_RESERVE_GROSS is on for this row (user review, Dec 2026). */
+export function isGross(line: OarLine): boolean {
+  return line.preview.reserveGross === true
+}
+
+/**
+ * The reservation that stands for the suggestion -- the backend's
+ * `reserve.reserve_quantity`, step for step. Something to buy: stock + open PO
+ * (rounded up) + what to buy, so SAP raises a PR for it ("5 + 4 = 9"). Nothing to
+ * buy: the part of the need stock and open PO cover (rounded down), issue only.
+ * Null with no suggestion, or with nothing to buy before the need is typed.
+ */
+export function reserveOf(line: OarLine): number | null {
+  if (line.suggested === null) return null
+  const held = Math.max(heldOf(line) ?? 0, 0)
+  if (line.suggested > 0) return Math.ceil(held - 1e-9) + line.suggested
+  const required = requiredOf(line)
+  return required === null ? null : Math.min(required, Math.floor(held + 1e-9))
+}
+
+/** The number "Use suggested" locks and a reason is measured against: the reservation, or the quantity to buy. */
+export function targetOf(line: OarLine): number | null {
+  return isGross(line) ? reserveOf(line) : line.suggested
 }
 
 /**
@@ -448,6 +476,42 @@ export function purchaseImpactOf(line: OarLine): PurchaseImpact | null {
   }
 }
 
+/**
+ * How many times the usual use for the window the quantity needed is (user
+ * review, Dec 2026: "the forecast looks about 5 times actual usage" -- 25 asked
+ * against 0.75 a month for 6 months). Null without a need, a window or a rate.
+ */
+export function usualUseOf(line: OarLine): { months: number; usual: number; times: number } | null {
+  const required = requiredOf(line)
+  const months = line.windowStart && line.windowEnd ? windowMonths(line.windowStart, line.windowEnd) : null
+  const pattern = patternOf(line)
+  const rate = pattern ? pattern.monthlyUse : line.rate
+  if (required === null || months === null || !(months > 0) || !(rate > 0)) return null
+  const usual = rate * months
+  return { months, usual, times: required / usual }
+}
+
+/** At or above this many times the usual use, the row says so. */
+export const OVER_USUAL_TIMES = 2
+
+/**
+ * The high-value warning (user review, Dec 2026): quantity needed x unit price
+ * reaches the backend's `minValue`, and the quantity reaches `minQuantity` or
+ * more than a year's use. Off while the backend sends no rule.
+ */
+export function isHighValue(line: OarLine): boolean {
+  const rule = line.preview.highValue
+  const required = requiredOf(line)
+  const price = toNumber(line.preview.unitPrice?.price)
+  const minValue = toNumber(rule?.minValue)
+  if (!rule || minValue === null || required === null || price === null) return false
+  if (required * price < minValue) return false
+  const pattern = patternOf(line)
+  const rate = pattern ? pattern.monthlyUse : line.rate
+  const manyUnits = rule.minQuantity !== null && rule.minQuantity !== undefined && required >= rule.minQuantity
+  return manyUnits || (rate > 0 && required > rate * 12)
+}
+
 /** To the cent, so a float product reads as the rand figure it is. */
 function cents(amount: number): number {
   return Math.round(amount * 100) / 100
@@ -484,11 +548,21 @@ export function savingOf(line: OarLine): LineSaving | null {
   const price = toNumber(line.preview.unitPrice?.price)
   const priceNote = line.preview.unitPrice?.note ?? (line.preview.unitPrice ? null : "No price")
   let units: number | null
+  const held = heldOf(line)
   // A Lumpy guide is not a suggestion a saving can be counted against.
   if (line.suggested === null || isAdvisory(line)) units = null
+  // Reservation locked (I13_QTY_RESERVE_GROSS): what your number would buy less
+  // what the locked reservation buys -- the backend's units_saved_gross.
+  else if (isGross(line))
+    units =
+      line.decision === "not_needed"
+        ? line.suggested > 0
+          ? 0
+          : balanceToBuy(required, held)
+        : Math.max(balanceToBuy(required, held) - balanceToBuy(parseQuantity(line.quantity) ?? required, held), 0)
   // Stock covered it: only the balance stock and open PO do not cover would have
   // been bought, so only that is saved (user review, Dec 2026). Same as the backend.
-  else if (line.decision === "not_needed") units = line.suggested > 0 ? 0 : balanceToBuy(required, heldOf(line))
+  else if (line.decision === "not_needed") units = line.suggested > 0 ? 0 : balanceToBuy(required, held)
   else units = Math.max(required - (parseQuantity(line.quantity) ?? required), 0)
   return { units, value: units === null || price === null ? null : units * price, priceNote }
 }
@@ -524,11 +598,12 @@ export function oarNeedsJustification(line: OarLine): boolean {
   const result = patternOf(line)
   if (result !== null && (result.advisory || result.method === "none")) return false
   const quantity = parseQuantity(line.quantity)
+  const target = targetOf(line)
   // Your own number under the suggestion needs a reason too (3 Nov), not only one above it.
-  if (choiceOf(line) === "own" && line.suggested !== null && quantity !== null && quantity < line.suggested) {
+  if (choiceOf(line) === "own" && target !== null && quantity !== null && quantity < target) {
     return true
   }
-  return needsJustification(line.suggested, quantity)
+  return needsJustification(target, quantity)
 }
 
 /** Whether the repairable row needs a reason, as it stands. */
