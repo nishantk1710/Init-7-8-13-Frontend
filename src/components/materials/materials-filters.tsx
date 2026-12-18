@@ -9,11 +9,15 @@ import { materialsHref, type MaterialsFilters } from "@/components/materials/mat
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import type { CriticalityTier } from "@/features/initiative-7/types/criticality"
+import { TIER_LABEL } from "@/features/initiative-7/utils/criticality"
 import {
   CLASSIFICATION_LABEL,
   fetchMaterialsWorkbook,
+  MOVEMENT_LABEL,
   type MaterialClassification,
   type MaterialCounts,
+  type MaterialMovement,
 } from "@/lib/api/materials"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn, formatCount } from "@/lib/utils"
@@ -23,12 +27,25 @@ const DEBOUNCE_MS = 400
 /** The in-scope plants (the backend's app/shared/plant_scope.py). */
 const PLANTS = ["1300", "1500"] as const
 
+/** Focus in the page's action blue rather than the theme's indigo ring, on the search box and the dropdowns. */
+const FOCUS_BLUE = "focus-visible:border-action focus-visible:ring-action/30"
+
 /** The same action-blue outline the audit trail's Export and Clear filters use. */
 const ACTION_BUTTON =
   "h-9 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
 
+/** One choice of the first dropdown: all, OAR / Non-OAR, or a movement band. */
+type KindChoice = {
+  value: string
+  label: string
+  classification?: MaterialClassification
+  movement?: MaterialMovement
+  count?: number
+}
+
 /**
- * Search, plant, All / OAR / Non-OAR, and the Excel download.
+ * Search, then four dropdowns -- All (OAR, Non-OAR, Non / Slow / Fast moving),
+ * plant, MRP type and criticality -- and the Excel download.
  *
  * Every control writes the URL and the server re-renders the list for it. The
  * navigation runs in a transition so the current rows stay on screen while the
@@ -68,7 +85,22 @@ export function MaterialsFilterBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
 
-  const filtered = Boolean(filters.search || filters.plant || filters.classification)
+  const filtered = Boolean(
+    filters.search ||
+      filters.plant ||
+      filters.classification ||
+      filters.mrpType ||
+      filters.criticality ||
+      filters.movement
+  )
+
+  // The types the counts found, plus the chosen one if it has no rows under
+  // the other filters, so the trigger still names it.
+  const mrpTypes = counts?.mrpTypes ?? []
+  const mrpTypeChoices =
+    filters.mrpType && !mrpTypes.some((t) => t.mrpType === filters.mrpType)
+      ? [...mrpTypes, { mrpType: filters.mrpType, count: 0 }]
+      : mrpTypes
 
   async function handleExport() {
     setExporting(true)
@@ -87,25 +119,52 @@ export function MaterialsFilterBar({
     }
   }
 
-  const choices: { value: MaterialClassification | undefined; label: string; count?: number }[] = [
-    { value: undefined, label: "All", count: counts?.total },
-    { value: "OAR", label: CLASSIFICATION_LABEL.OAR, count: counts?.oar },
-    { value: "NON_OAR", label: CLASSIFICATION_LABEL.NON_OAR, count: counts?.nonOar },
+  // Classification and movement share one dropdown, so the page sets one or the other.
+  const kindChoices: KindChoice[] = [
+    { value: ALL, label: "All", count: counts?.total },
+    { value: "OAR", label: CLASSIFICATION_LABEL.OAR, classification: "OAR", count: counts?.oar },
+    { value: "NON_OAR", label: CLASSIFICATION_LABEL.NON_OAR, classification: "NON_OAR", count: counts?.nonOar },
+    { value: "NON_MOVING", label: MOVEMENT_LABEL.NON_MOVING, movement: "NON_MOVING", count: counts?.nonMoving },
+    { value: "SLOW", label: MOVEMENT_LABEL.SLOW, movement: "SLOW", count: counts?.slow },
+    { value: "FAST", label: MOVEMENT_LABEL.FAST, movement: "FAST", count: counts?.fast },
   ]
+  const kindValue = filters.classification ?? filters.movement ?? ALL
+  const kindLabel = kindChoices.find((c) => c.value === kindValue)?.label ?? "All"
+
+  // The tiers the counts found, plus the chosen one if it has no rows under the other filters.
+  const tiers = counts?.criticalities ?? []
+  const tierChoices =
+    filters.criticality && !tiers.some((t) => t.criticality === filters.criticality)
+      ? [...tiers, { criticality: filters.criticality, count: 0 }]
+      : tiers
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
-      <label className="relative w-full sm:w-72">
-        <span className="sr-only">Search materials</span>
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Material number or description"
-          className="h-9 pl-8"
-        />
-      </label>
+      <div className="w-full sm:w-52">
+        <Select
+          value={kindValue}
+          onValueChange={(v) => {
+            const choice = kindChoices.find((c) => c.value === (v ?? ALL))
+            go({ classification: choice?.classification, movement: choice?.movement })
+          }}
+        >
+          <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="OAR, Non-OAR and movement">
+            <SelectValue placeholder="All">{() => kindLabel}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {kindChoices.map((choice) => (
+              <SelectItem key={choice.value} value={choice.value}>
+                <span className="font-medium">{choice.label}</span>
+                {choice.count !== undefined && (
+                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                    {formatCount(choice.count)}
+                  </span>
+                )}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <div className="w-full sm:w-56">
         <Select
@@ -115,7 +174,7 @@ export function MaterialsFilterBar({
             go({ plant: next === ALL ? undefined : next })
           }}
         >
-          <SelectTrigger className="h-9 w-full" aria-label="Plant">
+          <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="Plant">
             <SelectValue placeholder="All plants">
               {(v: string) => (v === ALL ? "All plants" : sapPlantLabel(v))}
             </SelectValue>
@@ -131,46 +190,87 @@ export function MaterialsFilterBar({
         </Select>
       </div>
 
-      <div role="group" aria-label="Classification" className="inline-flex rounded-lg border border-border bg-background p-1">
-        {choices.map((choice) => {
-          const active = filters.classification === choice.value
-          return (
-            <button
-              key={choice.label}
-              type="button"
-              aria-pressed={active}
-              onClick={() => go({ classification: choice.value })}
-              className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors",
-                active ? "bg-action/10 text-action" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {choice.label}
-              {choice.count !== undefined && (
-                <span className="text-xs tabular-nums opacity-80">{formatCount(choice.count)}</span>
-              )}
-            </button>
-          )
-        })}
+      <div className="w-full sm:w-44">
+        <Select
+          value={filters.mrpType ?? ALL}
+          onValueChange={(v) => {
+            const next = v ?? ALL
+            go({ mrpType: next === ALL ? undefined : next })
+          }}
+        >
+          <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="MRP type">
+            <SelectValue placeholder="All MRP types">
+              {(v: string) => (v === ALL ? "All MRP types" : `MRP type ${v}`)}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All MRP types</SelectItem>
+            {mrpTypeChoices.map(({ mrpType, count }) => (
+              <SelectItem key={mrpType} value={mrpType}>
+                <span className="font-medium">{mrpType}</span>
+                <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{formatCount(count)}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+
+      <div className="w-full sm:w-48">
+        <Select
+          value={filters.criticality ?? ALL}
+          onValueChange={(v) => {
+            const next = v ?? ALL
+            go({ criticality: next === ALL ? undefined : (next as CriticalityTier) })
+          }}
+        >
+          <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="Criticality">
+            <SelectValue placeholder="All criticality">
+              {(v: string) => (v === ALL ? "All criticality" : TIER_LABEL[v as CriticalityTier])}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All criticality</SelectItem>
+            {tierChoices.map(({ criticality, count }) => (
+              <SelectItem key={criticality} value={criticality}>
+                <span className="font-medium">{TIER_LABEL[criticality]}</span>
+                <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{formatCount(count)}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+
+      <label className="relative w-full sm:w-72">
+        <span className="sr-only">Search materials</span>
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Material number or description"
+          className={cn("h-9 pl-8", FOCUS_BLUE)}
+        />
+      </label>
+
+      {filtered && (
+        <Button
+          variant="outline"
+          size="sm"
+          className={ACTION_BUTTON}
+          onClick={() => {
+            if (search !== "") skipDebounce.current = true
+            setSearch("")
+            startTransition(() => router.replace(materialsHref({ page: 1 }), { scroll: false }))
+          }}
+        >
+          Clear filters
+        </Button>
+      )}
 
       {isPending && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading" />}
 
       <div className="ml-auto flex items-center gap-2">
-        {filtered && (
-          <Button
-            variant="outline"
-            size="sm"
-            className={ACTION_BUTTON}
-            onClick={() => {
-              if (search !== "") skipDebounce.current = true
-              setSearch("")
-              startTransition(() => router.replace(materialsHref({ page: 1 }), { scroll: false }))
-            }}
-          >
-            Clear filters
-          </Button>
-        )}
         <Button variant="outline" size="sm" className={ACTION_BUTTON} onClick={handleExport} disabled={exporting}>
           {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
           {exporting ? "Preparing Excel…" : "Download Excel"}

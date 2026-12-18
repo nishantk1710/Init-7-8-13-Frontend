@@ -39,10 +39,20 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
         search: filters.search,
         plant: filters.plant,
         classification: filters.classification,
+        mrpType: filters.mrpType,
+        criticality: filters.criticality,
+        movement: filters.movement,
         limit: DEFAULT_PAGE_SIZE,
         offset: (filters.page - 1) * DEFAULT_PAGE_SIZE,
       }),
-      getMaterialCounts({ search: filters.search, plant: filters.plant }).catch(() => null),
+      getMaterialCounts({
+        search: filters.search,
+        plant: filters.plant,
+        classification: filters.classification,
+        mrpType: filters.mrpType,
+        criticality: filters.criticality,
+        movement: filters.movement,
+      }).catch(() => null),
     ])
     rows = list.items
     total = list.total
@@ -61,14 +71,21 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
     redirect(materialsHref({ ...filters, page: pageCountOf(total, DEFAULT_PAGE_SIZE) }))
   }
 
-  const filtered = Boolean(filters.search || filters.plant || filters.classification)
+  const filtered = Boolean(
+    filters.search ||
+      filters.plant ||
+      filters.classification ||
+      filters.mrpType ||
+      filters.criticality ||
+      filters.movement
+  )
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-6">
       <div className="mx-auto flex max-w-7xl flex-col gap-4">
         <PageHeader
           title="Materials"
-          description="Every active material at each plant with its unrestricted stock on hand, OAR and Non-OAR. Materials flagged for deletion in SAP are left out."
+          description="Every active material at each plant with its MRP type, criticality, current reorder point, maximum stock, OAR / Non-OAR and movement (fast, slow, non moving), and its unrestricted stock on hand. Materials flagged for deletion in SAP are left out."
           actions={<ProfileMenu />}
         />
 
@@ -85,7 +102,7 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
             title={filtered ? "No materials match these filters" : "No materials loaded yet"}
             description={
               filtered
-                ? "Try another search, or choose all plants and both classifications."
+                ? "Try another search, or choose all plants, MRP types and criticalities, and All in the first filter."
                 : "Materials appear here once the SAP material master (MARC) has been loaded."
             }
           />

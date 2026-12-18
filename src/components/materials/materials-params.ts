@@ -1,4 +1,10 @@
-import { MATERIAL_CLASSIFICATIONS, type MaterialClassification } from "@/lib/api/materials"
+import { CRITICALITY_TIERS, type CriticalityTier } from "@/features/initiative-7/types/criticality"
+import {
+  MATERIAL_CLASSIFICATIONS,
+  MATERIAL_MOVEMENTS,
+  type MaterialClassification,
+  type MaterialMovement,
+} from "@/lib/api/materials"
 
 /**
  * The Materials page's filters. They live in the URL, like the audit trail's:
@@ -9,6 +15,11 @@ export interface MaterialsFilters {
   search?: string
   plant?: string
   classification?: MaterialClassification
+  /** The MRP type SAP holds at the plant, e.g. VB. */
+  mrpType?: string
+  criticality?: CriticalityTier
+  /** Fast / slow / non moving. Set instead of `classification`: they share one dropdown. */
+  movement?: MaterialMovement
   /** 1-based. */
   page: number
 }
@@ -24,13 +35,20 @@ function single(value: string | string[] | undefined): string | undefined {
   return trimmed ? trimmed : undefined
 }
 
+/** An MRP type is a short SAP code (two characters in SAP); anything else is dropped. */
+const MRP_TYPE = /^[A-Z0-9]{1,4}$/
+
 export function parseMaterialsFilters(raw: RawParams): MaterialsFilters {
   const page = Number.parseInt(single(raw.page) ?? "", 10)
   const classification = MATERIAL_CLASSIFICATIONS.find((c) => c === single(raw.classification))
+  const mrpType = single(raw.mrp_type)?.toUpperCase()
   return {
     search: single(raw.search),
     plant: single(raw.plant),
     classification,
+    mrpType: mrpType && MRP_TYPE.test(mrpType) ? mrpType : undefined,
+    criticality: CRITICALITY_TIERS.find((t) => t === single(raw.criticality)),
+    movement: MATERIAL_MOVEMENTS.find((m) => m === single(raw.movement)),
     page: Number.isFinite(page) && page >= 1 ? page : 1,
   }
 }
@@ -41,6 +59,9 @@ export function materialsHref(filters: MaterialsFilters): string {
   if (filters.search) params.set("search", filters.search)
   if (filters.plant) params.set("plant", filters.plant)
   if (filters.classification) params.set("classification", filters.classification)
+  if (filters.mrpType) params.set("mrp_type", filters.mrpType)
+  if (filters.criticality) params.set("criticality", filters.criticality)
+  if (filters.movement) params.set("movement", filters.movement)
   if (filters.page > 1) params.set("page", String(filters.page))
   const query = params.toString()
   return query ? `${MATERIALS_PATH}?${query}` : MATERIALS_PATH

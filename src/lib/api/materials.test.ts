@@ -5,8 +5,10 @@ import { materialsQuery, toMaterialStock } from "@/lib/api/materials"
 describe("materialsQuery", () => {
   it("sends only the filters that are set", () => {
     expect(materialsQuery({})).toBe("")
-    expect(materialsQuery({ search: "ball bearing", plant: "1300", classification: "NON_OAR", limit: 25, offset: 50 })).toBe(
-      "?search=ball+bearing&plant=1300&classification=NON_OAR&limit=25&offset=50"
+    expect(
+      materialsQuery({ search: "ball bearing", plant: "1300", classification: "NON_OAR", mrpType: "VB", criticality: "CRITICAL", movement: "SLOW", limit: 25, offset: 50 })
+    ).toBe(
+      "?search=ball+bearing&plant=1300&classification=NON_OAR&mrp_type=VB&criticality=CRITICAL&movement=SLOW&limit=25&offset=50"
     )
   })
 
@@ -26,6 +28,11 @@ describe("toMaterialStock", () => {
         classification: "OAR",
         stock_on_hand: "15.500",
         unit: "EA",
+        mrp_type: "VB",
+        reorder_point: "4.000",
+        maximum_stock: "12.500",
+        criticality: "IMPACT",
+        movement: "SLOW",
       })
     ).toEqual({
       material: "1000000001",
@@ -34,6 +41,11 @@ describe("toMaterialStock", () => {
       classification: "OAR",
       stockOnHand: "15.500",
       unit: "EA",
+      mrpType: "VB",
+      reorderPoint: "4.000",
+      maximumStock: "12.500",
+      criticality: "IMPACT",
+      movement: "SLOW",
     })
   })
 
@@ -45,6 +57,11 @@ describe("toMaterialStock", () => {
       classification: "NON_OAR",
       stockOnHand: "0",
       unit: null,
+      mrpType: null,
+      reorderPoint: null,
+      maximumStock: null,
+      criticality: null,
+      movement: null,
     })
   })
 })
