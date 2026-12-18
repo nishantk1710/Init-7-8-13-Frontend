@@ -13,6 +13,8 @@ import {
   oarNeedsJustification,
   pendingLine,
   requestSaving,
+  needsStockCaution,
+  purchaseImpactOf,
   savingOf,
   suggestionSavingOf,
   withChoice,
@@ -237,8 +239,11 @@ describe("what the suggestion saves", () => {
     expect(savingOf(withRequired(priced(null), "3"))?.units).toBeNull()
   })
 
-  it("is the whole quantity when stock already covers it, but not when dropped against a positive suggestion", () => {
-    expect(savingOf(withChoice(withRequired(priced("0"), "5"), "suggested"))?.units).toBe(5)
+  it("is only the balance stock and open PO do not cover when stock covers the need, and nothing against a positive suggestion", () => {
+    // 2 in stock: of the 5 asked, only 3 would have been bought (user review, Dec 2026).
+    expect(savingOf(withChoice(withRequired(priced("0"), "5"), "suggested"))?.units).toBe(3)
+    // Fully covered: no PR would be raised, so nothing is saved.
+    expect(savingOf(withChoice(withRequired(priced("0"), "2"), "suggested"))?.units).toBe(0)
     expect(savingOf({ ...withRequired(priced("4"), "5"), decision: "not_needed" })?.units).toBe(0)
   })
 
@@ -252,7 +257,7 @@ describe("what the suggestion saves", () => {
     expect(suggestionSavingOf(withRequired(priced(null), "6"))).toBeNull()
     expect(suggestionSavingOf(withRequired(priced("4"), "6"))).toEqual({ units: 2, value: 501, priceNote: null })
     expect(suggestionSavingOf(withChoice(withRequired(priced("4"), "6"), "own"))?.units).toBe(2)
-    expect(suggestionSavingOf(withRequired(priced("0"), "5"))?.units).toBe(5)
+    expect(suggestionSavingOf(withRequired(priced("0"), "5"))?.units).toBe(3)
   })
 
   it("totals over the request", () => {
@@ -531,5 +536,52 @@ describe("the usage window's dates", () => {
     expect(lineIssues(row)).toEqual(["window fixed"])
     expect(isReady(row)).toBe(false)
     expect(isReady({ ...row, windowEnd: "2026-12-31" })).toBe(true)
+  })
+})
+
+describe("purchasing impact (user review, Dec 2026)", () => {
+  const line = (suggested: string | null, facts: Record<string, unknown>, price: string | null = "66.15") =>
+    lineFromPreview(
+      oarPreview(suggested, {
+        facts: { averageMonthlyConsumption: "2250", consumptionCount12m: 6, ...facts },
+        unitPrice: { price, currency: price ? "ZAR" : null, missing: null, note: null },
+      })
+    ) as OarLine
+
+  it("raises no PR when stock and open PO cover the request", () => {
+    const impact = purchaseImpactOf(withRequired(line("0", { stockOnHand: "23000", openPoQuantity: "50150" }), "30000"))
+    expect(impact).toMatchObject({ required: 30000, held: 73150, balance: 0, balanceValue: 0 })
+    expect(impact?.coverMonths).toBeCloseTo(32.51, 2)
+  })
+
+  it("prices only the balance left after stock and open PO", () => {
+    const impact = purchaseImpactOf(withRequired(line("0", { stockOnHand: "23000", openPoQuantity: "50150" }), "100000"))
+    expect(impact).toMatchObject({ balance: 26850, requiredValue: 6615000 })
+    expect(impact?.balanceValue).toBeCloseTo(1776127.5, 2)
+  })
+
+  it("is nothing until a quantity is typed", () => {
+    expect(purchaseImpactOf(line("0", { stockOnHand: "5", openPoQuantity: "0" }))).toBeNull()
+  })
+
+  it("cautions when stock is there, a PR would still be raised, and nothing was suggested", () => {
+    const noHistory = withRequired(line(null, { stockOnHand: "4000", openPoQuantity: "0" }), "8000")
+    expect(needsStockCaution(noHistory, purchaseImpactOf(noHistory))).toBe(true)
+    const covered = withRequired(line("0", { stockOnHand: "23000", openPoQuantity: "50150" }), "100000")
+    expect(needsStockCaution(covered, purchaseImpactOf(covered))).toBe(true)
+  })
+
+  it("does not caution with nothing in stock, nothing to buy, or a positive suggestion", () => {
+    const empty = withRequired(line(null, { stockOnHand: "0", openPoQuantity: "0" }), "3")
+    expect(needsStockCaution(empty, purchaseImpactOf(empty))).toBe(false)
+    const within = withRequired(line(null, { stockOnHand: "4000", openPoQuantity: "0" }), "4000")
+    expect(needsStockCaution(within, purchaseImpactOf(within))).toBe(false)
+    const backed = withRequired(line("4", { stockOnHand: "5", openPoQuantity: "0" }), "25")
+    expect(needsStockCaution(backed, purchaseImpactOf(backed))).toBe(false)
+  })
+
+  it("leaves the rand out without a price", () => {
+    const impact = purchaseImpactOf(withRequired(line(null, { stockOnHand: "1", openPoQuantity: "0" }, null), "3"))
+    expect(impact).toMatchObject({ balance: 2, balanceValue: null, requiredValue: null })
   })
 })
