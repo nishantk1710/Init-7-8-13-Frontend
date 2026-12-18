@@ -4,19 +4,29 @@ import { materialsHref, parseMaterialsFilters } from "@/components/materials/mat
 
 describe("parseMaterialsFilters", () => {
   it("reads every filter", () => {
-    expect(parseMaterialsFilters({ search: " bearing ", plant: "1500", classification: "OAR", page: "3" })).toEqual({
+    expect(
+      parseMaterialsFilters({ search: " bearing ", plant: "1500", classification: "OAR", mrp_type: "vb", criticality: "CRITICAL", movement: "FAST", page: "3" })
+    ).toEqual({
       search: "bearing",
       plant: "1500",
       classification: "OAR",
+      mrpType: "VB",
+      criticality: "CRITICAL",
+      movement: "FAST",
       page: 3,
     })
   })
 
   it("drops what it does not recognise and starts on page 1", () => {
-    expect(parseMaterialsFilters({ classification: "oar", page: "0", search: "", plant: ["1300", "1500"] })).toEqual({
+    expect(
+      parseMaterialsFilters({ classification: "oar", page: "0", search: "", plant: ["1300", "1500"], mrp_type: "P D", criticality: "critical", movement: "fast" })
+    ).toEqual({
       search: undefined,
       plant: undefined,
       classification: undefined,
+      mrpType: undefined,
+      criticality: undefined,
+      movement: undefined,
       page: 1,
     })
   })
@@ -31,7 +41,7 @@ describe("materialsHref", () => {
   })
 
   it("round-trips through the parser", () => {
-    const filters = { search: "hex bolt", plant: "1300", classification: "OAR" as const, page: 4 }
+    const filters = { search: "hex bolt", plant: "1300", classification: "OAR" as const, mrpType: "VM", criticality: "NORMAL" as const, page: 4 }
     const query = Object.fromEntries(new URLSearchParams(materialsHref(filters).split("?")[1]))
     expect(parseMaterialsFilters(query)).toEqual(filters)
   })

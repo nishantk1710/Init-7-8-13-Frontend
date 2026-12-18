@@ -2,10 +2,48 @@ import { MaterialName } from "@/components/shared/material-name"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatQuantity } from "@/lib/assistant/session-view"
-import { CLASSIFICATION_LABEL, type MaterialStock } from "@/lib/api/materials"
+import { TierBadge } from "@/features/initiative-7/components/criticality-browser"
+import { CLASSIFICATION_LABEL, MOVEMENT_LABEL, type MaterialStock } from "@/lib/api/materials"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
-/** One page of materials: material, plant, OAR / Non-OAR, stock on hand. */
+/** A MARC quantity with its unit, or a dash when SAP holds none. */
+function Quantity({ value, unit }: { value: string | null; unit: string | null }) {
+  if (value === null) return <span className="text-muted-foreground">—</span>
+  return (
+    <>
+      <span className="font-medium tabular-nums text-foreground">{formatQuantity(value, "0")}</span>
+      {unit && <span className="ml-1 text-xs text-muted-foreground">{unit}</span>}
+    </>
+  )
+}
+
+/** OAR / Non-OAR, then the movement band: "OAR → Non moving". */
+function Classification({ row }: { row: MaterialStock }) {
+  const oar = row.classification === "OAR"
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      {oar ? (
+        <StatusBadge>{CLASSIFICATION_LABEL.OAR}</StatusBadge>
+      ) : (
+        <StatusBadge className="bg-muted text-muted-foreground">{CLASSIFICATION_LABEL.NON_OAR}</StatusBadge>
+      )}
+      {row.movement && (
+        <>
+          <span aria-hidden className="text-muted-foreground">
+            →
+          </span>
+          <span className="text-sm font-medium text-foreground">{MOVEMENT_LABEL[row.movement]}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * One page of materials: material (number and description), plant, MRP type,
+ * criticality, current ROP, max stock, classification (OAR → movement) and
+ * stock on hand.
+ */
 export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -14,8 +52,21 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
           <TableRow>
             <TableHead>Material</TableHead>
             <TableHead>Plant</TableHead>
+            <TableHead title="The MRP type SAP holds for the material at that plant.">MRP Type</TableHead>
+            <TableHead title="The criticality SAP holds for the material at that plant (MARC-MAABC / TMABC). Blank in SAP reads as Normal.">
+              Criticality
+            </TableHead>
+            <TableHead className="text-right" title="The reorder point SAP holds for the material at that plant (MARC-MINBE).">
+              Current ROP
+            </TableHead>
             <TableHead
-              title="OAR by the same rule as the OAR Utilization pages: the MRP type SAP holds for the material at that plant. Everything else is Non-OAR."
+              className="text-right"
+              title="The maximum stock level SAP holds for the material at that plant (MARC-MABST)."
+            >
+              Max Stock
+            </TableHead>
+            <TableHead
+              title="OAR by the same rule as the OAR Utilization pages (the MRP type SAP holds for the material at that plant), everything else Non-OAR; then the movement band of Initiative 13 -- days since the last goods issue."
             >
               Classification
             </TableHead>
@@ -35,15 +86,26 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{sapPlantLabel(row.plant)}</TableCell>
               <TableCell>
-                {row.classification === "OAR" ? (
-                  <StatusBadge>{CLASSIFICATION_LABEL.OAR}</StatusBadge>
+                {row.mrpType ? (
+                  <StatusBadge className="bg-muted text-foreground">{row.mrpType}</StatusBadge>
                 ) : (
-                  <StatusBadge className="bg-muted text-muted-foreground">{CLASSIFICATION_LABEL.NON_OAR}</StatusBadge>
+                  <span className="text-muted-foreground">—</span>
                 )}
               </TableCell>
+              <TableCell>
+                {row.criticality ? <TierBadge tier={row.criticality} /> : <span className="text-muted-foreground">—</span>}
+              </TableCell>
               <TableCell className="text-right whitespace-nowrap">
-                <span className="font-medium tabular-nums text-foreground">{formatQuantity(row.stockOnHand, "0")}</span>
-                {row.unit && <span className="ml-1 text-xs text-muted-foreground">{row.unit}</span>}
+                <Quantity value={row.reorderPoint} unit={row.unit} />
+              </TableCell>
+              <TableCell className="text-right whitespace-nowrap">
+                <Quantity value={row.maximumStock} unit={row.unit} />
+              </TableCell>
+              <TableCell>
+                <Classification row={row} />
+              </TableCell>
+              <TableCell className="text-right whitespace-nowrap">
+                <Quantity value={row.stockOnHand} unit={row.unit} />
               </TableCell>
             </TableRow>
           ))}
