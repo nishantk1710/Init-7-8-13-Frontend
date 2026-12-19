@@ -6,8 +6,11 @@ import { TierBadge } from "@/features/initiative-7/components/criticality-browse
 import { CLASSIFICATION_LABEL, MOVEMENT_LABEL, type MaterialStock } from "@/lib/api/materials"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
-/** A MARC quantity with its unit, or a dash when SAP holds none. */
-function Quantity({ value, unit }: { value: string | null; unit: string | null }) {
+/**
+ * A quantity with its unit, or a dash when SAP holds none. Stock on hand shows
+ * the unit; the reorder point and maximum stock are counts, so they show none.
+ */
+function Quantity({ value, unit = null }: { value: string | null; unit?: string | null }) {
   if (value === null) return <span className="text-muted-foreground">—</span>
   return (
     <>
@@ -96,10 +99,10 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
                 {row.criticality ? <TierBadge tier={row.criticality} /> : <span className="text-muted-foreground">—</span>}
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
-                <Quantity value={row.reorderPoint} unit={row.unit} />
+                <Quantity value={row.reorderPoint} />
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
-                <Quantity value={row.maximumStock} unit={row.unit} />
+                <Quantity value={row.maximumStock} />
               </TableCell>
               <TableCell>
                 <Classification row={row} />
