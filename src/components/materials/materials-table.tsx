@@ -1,13 +1,16 @@
-import { MaterialName } from "@/components/shared/material-name"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatQuantity } from "@/lib/assistant/session-view"
 import { TierBadge } from "@/features/initiative-7/components/criticality-browser"
-import { CLASSIFICATION_LABEL, MOVEMENT_LABEL, type MaterialStock } from "@/lib/api/materials"
+import { CLASSIFICATION_LABEL, MOVEMENT_LABEL, type MaterialMovement, type MaterialStock } from "@/lib/api/materials"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
-/** A MARC quantity with its unit, or a dash when SAP holds none. */
-function Quantity({ value, unit }: { value: string | null; unit: string | null }) {
+/**
+ * A quantity with its unit, or a dash when SAP holds none. Stock on hand shows
+ * the unit; the reorder point and maximum stock are counts, so they show none.
+ */
+function Quantity({ value, unit = null }: { value: string | null; unit?: string | null }) {
   if (value === null) return <span className="text-muted-foreground">—</span>
   return (
     <>
@@ -16,6 +19,12 @@ function Quantity({ value, unit }: { value: string | null; unit: string | null }
     </>
   )
 }
+
+/** Fast is healthy (green), slow is a warning (amber), non-moving is the one to act on (red). */
+const MOVEMENT_TONE = { FAST: "success", SLOW: "warning", NON_MOVING: "danger" } as const satisfies Record<
+  MaterialMovement,
+  "success" | "warning" | "danger"
+>
 
 /** OAR / Non-OAR, then the movement band: "OAR → Non moving". */
 function Classification({ row }: { row: MaterialStock }) {
@@ -32,7 +41,7 @@ function Classification({ row }: { row: MaterialStock }) {
           <span aria-hidden className="text-muted-foreground">
             →
           </span>
-          <span className="text-sm font-medium text-foreground">{MOVEMENT_LABEL[row.movement]}</span>
+          <StatusBadge tone={MOVEMENT_TONE[row.movement]}>{MOVEMENT_LABEL[row.movement]}</StatusBadge>
         </>
       )}
     </span>
@@ -40,17 +49,19 @@ function Classification({ row }: { row: MaterialStock }) {
 }
 
 /**
- * One page of materials: material (number and description), plant, MRP type,
+ * One page of materials: material number, material description, plant, MRP type,
  * criticality, current ROP, max stock, classification (OAR → movement) and
  * stock on hand.
  */
 export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <Table>
+    // No `overflow-hidden` here: it would stop the scrollbar below from sticking to the window's bottom.
+    <div className="rounded-xl border border-border bg-card">
+      <StickyScrollTable minWidth={1250}>
         <TableHeader>
           <TableRow>
-            <TableHead>Material</TableHead>
+            <TableHead data-frozen-column>Material Number</TableHead>
+            <TableHead>Material Description</TableHead>
             <TableHead>Plant</TableHead>
             <TableHead title="The MRP type SAP holds for the material at that plant.">MRP Type</TableHead>
             <TableHead title="The criticality SAP holds for the material at that plant (MARC-MAABC / TMABC). Blank in SAP reads as Normal.">
@@ -81,8 +92,20 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
         <TableBody>
           {rows.map((row) => (
             <TableRow key={`${row.material}|${row.plant}`}>
+              <TableCell data-frozen-column className="font-medium tabular-nums whitespace-nowrap text-foreground">
+                {row.material}
+              </TableCell>
               <TableCell>
-                <MaterialName material={row.material} description={row.materialDescription} className="max-w-[200px] xl:max-w-[360px]" />
+                {row.materialDescription ? (
+                  <span
+                    className="block max-w-[220px] truncate text-foreground xl:max-w-[360px]"
+                    title={row.materialDescription}
+                  >
+                    {row.materialDescription}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{sapPlantLabel(row.plant)}</TableCell>
               <TableCell>
@@ -96,10 +119,10 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
                 {row.criticality ? <TierBadge tier={row.criticality} /> : <span className="text-muted-foreground">—</span>}
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
-                <Quantity value={row.reorderPoint} unit={row.unit} />
+                <Quantity value={row.reorderPoint} />
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
-                <Quantity value={row.maximumStock} unit={row.unit} />
+                <Quantity value={row.maximumStock} />
               </TableCell>
               <TableCell>
                 <Classification row={row} />
@@ -110,7 +133,7 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </StickyScrollTable>
     </div>
   )
 }
