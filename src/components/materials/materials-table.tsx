@@ -1,4 +1,3 @@
-import { MaterialName } from "@/components/shared/material-name"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -44,7 +43,7 @@ function Classification({ row }: { row: MaterialStock }) {
 }
 
 /**
- * One page of materials: material (number and description), plant, MRP type,
+ * One page of materials: material number, material description, plant, MRP type,
  * criticality, current ROP, max stock, classification (OAR → movement) and
  * stock on hand.
  */
@@ -52,10 +51,11 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
   return (
     // No `overflow-hidden` here: it would stop the scrollbar below from sticking to the window's bottom.
     <div className="rounded-xl border border-border bg-card">
-      <StickyScrollTable minWidth={1100}>
+      <StickyScrollTable minWidth={1250}>
         <TableHeader>
           <TableRow>
-            <TableHead data-frozen-column>Material</TableHead>
+            <TableHead data-frozen-column>Material Number</TableHead>
+            <TableHead>Material Description</TableHead>
             <TableHead>Plant</TableHead>
             <TableHead title="The MRP type SAP holds for the material at that plant.">MRP Type</TableHead>
             <TableHead title="The criticality SAP holds for the material at that plant (MARC-MAABC / TMABC). Blank in SAP reads as Normal.">
@@ -86,8 +86,20 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
         <TableBody>
           {rows.map((row) => (
             <TableRow key={`${row.material}|${row.plant}`}>
-              <TableCell data-frozen-column>
-                <MaterialName material={row.material} description={row.materialDescription} className="max-w-[200px] xl:max-w-[360px]" />
+              <TableCell data-frozen-column className="font-medium tabular-nums whitespace-nowrap text-foreground">
+                {row.material}
+              </TableCell>
+              <TableCell>
+                {row.materialDescription ? (
+                  <span
+                    className="block max-w-[220px] truncate text-foreground xl:max-w-[360px]"
+                    title={row.materialDescription}
+                  >
+                    {row.materialDescription}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{sapPlantLabel(row.plant)}</TableCell>
               <TableCell>
