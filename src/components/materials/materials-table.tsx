@@ -1,6 +1,7 @@
 import { MaterialName } from "@/components/shared/material-name"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatQuantity } from "@/lib/assistant/session-view"
 import { TierBadge } from "@/features/initiative-7/components/criticality-browser"
 import { CLASSIFICATION_LABEL, MOVEMENT_LABEL, type MaterialStock } from "@/lib/api/materials"
@@ -49,11 +50,12 @@ function Classification({ row }: { row: MaterialStock }) {
  */
 export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <Table>
+    // No `overflow-hidden` here: it would stop the scrollbar below from sticking to the window's bottom.
+    <div className="rounded-xl border border-border bg-card">
+      <StickyScrollTable minWidth={1100}>
         <TableHeader>
           <TableRow>
-            <TableHead>Material</TableHead>
+            <TableHead data-frozen-column>Material</TableHead>
             <TableHead>Plant</TableHead>
             <TableHead title="The MRP type SAP holds for the material at that plant.">MRP Type</TableHead>
             <TableHead title="The criticality SAP holds for the material at that plant (MARC-MAABC / TMABC). Blank in SAP reads as Normal.">
@@ -84,7 +86,7 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
         <TableBody>
           {rows.map((row) => (
             <TableRow key={`${row.material}|${row.plant}`}>
-              <TableCell>
+              <TableCell data-frozen-column>
                 <MaterialName material={row.material} description={row.materialDescription} className="max-w-[200px] xl:max-w-[360px]" />
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{sapPlantLabel(row.plant)}</TableCell>
@@ -113,7 +115,7 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </StickyScrollTable>
     </div>
   )
 }
