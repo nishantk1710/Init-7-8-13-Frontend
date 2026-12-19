@@ -3,7 +3,7 @@ import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatQuantity } from "@/lib/assistant/session-view"
 import { TierBadge } from "@/features/initiative-7/components/criticality-browser"
-import { CLASSIFICATION_LABEL, MOVEMENT_LABEL, type MaterialStock } from "@/lib/api/materials"
+import { CLASSIFICATION_LABEL, MOVEMENT_LABEL, type MaterialMovement, type MaterialStock } from "@/lib/api/materials"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 
 /**
@@ -20,6 +20,12 @@ function Quantity({ value, unit = null }: { value: string | null; unit?: string 
   )
 }
 
+/** Fast is healthy (green), slow is a warning (amber), non-moving is the one to act on (red). */
+const MOVEMENT_TONE = { FAST: "success", SLOW: "warning", NON_MOVING: "danger" } as const satisfies Record<
+  MaterialMovement,
+  "success" | "warning" | "danger"
+>
+
 /** OAR / Non-OAR, then the movement band: "OAR → Non moving". */
 function Classification({ row }: { row: MaterialStock }) {
   const oar = row.classification === "OAR"
@@ -35,7 +41,7 @@ function Classification({ row }: { row: MaterialStock }) {
           <span aria-hidden className="text-muted-foreground">
             →
           </span>
-          <span className="text-sm font-medium text-foreground">{MOVEMENT_LABEL[row.movement]}</span>
+          <StatusBadge tone={MOVEMENT_TONE[row.movement]}>{MOVEMENT_LABEL[row.movement]}</StatusBadge>
         </>
       )}
     </span>
