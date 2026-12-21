@@ -1,4 +1,5 @@
 import { StatusBadge } from "@/components/shared/status-badge"
+import { Bone } from "@/components/shared/page-skeleton"
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatQuantity } from "@/lib/assistant/session-view"
@@ -27,7 +28,7 @@ const MOVEMENT_TONE = { FAST: "success", SLOW: "warning", NON_MOVING: "danger" }
 >
 
 /** OAR / Non-OAR, then the movement band: "OAR → Non moving". */
-function Classification({ row }: { row: MaterialStock }) {
+function Classification({ row, loading }: { row: MaterialStock; loading: boolean }) {
   const oar = row.classification === "OAR"
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -36,6 +37,7 @@ function Classification({ row }: { row: MaterialStock }) {
       ) : (
         <StatusBadge className="bg-muted text-muted-foreground">{CLASSIFICATION_LABEL.NON_OAR}</StatusBadge>
       )}
+      {!row.movement && loading && <Bone className="h-5 w-24 animate-pulse rounded-full" />}
       {row.movement && (
         <>
           <span aria-hidden className="text-muted-foreground">
@@ -53,7 +55,7 @@ function Classification({ row }: { row: MaterialStock }) {
  * criticality, current ROP, max stock, classification (OAR → movement) and
  * stock on hand.
  */
-export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
+export function MaterialsTable({ rows, extrasLoading = false }: { rows: MaterialStock[]; extrasLoading?: boolean }) {
   return (
     // No `overflow-hidden` here: it would stop the scrollbar below from sticking to the window's bottom.
     <div className="rounded-xl border border-border bg-card">
@@ -116,7 +118,13 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
                 )}
               </TableCell>
               <TableCell>
-                {row.criticality ? <TierBadge tier={row.criticality} /> : <span className="text-muted-foreground">—</span>}
+                {row.criticality ? (
+                  <TierBadge tier={row.criticality} />
+                ) : extrasLoading ? (
+                  <Bone className="h-5 w-16 animate-pulse rounded-full" />
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
                 <Quantity value={row.reorderPoint} />
@@ -125,7 +133,7 @@ export function MaterialsTable({ rows }: { rows: MaterialStock[] }) {
                 <Quantity value={row.maximumStock} />
               </TableCell>
               <TableCell>
-                <Classification row={row} />
+                <Classification row={row} loading={extrasLoading} />
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
                 <Quantity value={row.stockOnHand} unit={row.unit} />
