@@ -13,12 +13,8 @@ import {
   oarNeedsJustification,
   pendingLine,
   requestSaving,
-  isHighValue,
   needsStockCaution,
   purchaseImpactOf,
-  reserveOf,
-  targetOf,
-  usualUseOf,
   savingOf,
   suggestionSavingOf,
   withChoice,
@@ -587,77 +583,5 @@ describe("purchasing impact (user review, Dec 2026)", () => {
   it("leaves the rand out without a price", () => {
     const impact = purchaseImpactOf(withRequired(line(null, { stockOnHand: "1", openPoQuantity: "0" }, null), "3"))
     expect(impact).toMatchObject({ balance: 2, balanceValue: null, requiredValue: null })
-  })
-})
-
-describe("reserve the whole quantity (I13_QTY_RESERVE_GROSS, user review Dec 2026)", () => {
-  const gross = (suggested: string | null, facts: Record<string, unknown>, on = true) =>
-    lineFromPreview(
-      oarPreview(suggested, {
-        facts: { averageMonthlyConsumption: "0.75", consumptionCount12m: 5, ...facts },
-        unitPrice: { price: "113.04", currency: "ZAR", missing: null, note: null },
-        reserveGross: on,
-      })
-    ) as OarLine
-
-  it("locks stock + what to buy: 5 + 4 = 9", () => {
-    const row = withChoice(withRequired(gross("4", { stockOnHand: "5", openPoQuantity: "0" }), "25"), "suggested")
-    expect([reserveOf(row), targetOf(row), row.quantity]).toEqual([9, 9, "9"])
-    // Your 25 would buy 20; the 9 buys 4: 16 saved.
-    expect(savingOf(row)?.units).toBe(16)
-    expect(oarNeedsJustification(row)).toBe(false)
-  })
-
-  it("with nothing to buy, reserves the need from stock, or what stock covers of it", () => {
-    const covered = withChoice(
-      withRequired(gross("0", { stockOnHand: "23000", openPoQuantity: "50150" }), "30000"),
-      "suggested"
-    )
-    expect([covered.quantity, covered.decision, savingOf(covered)?.units]).toEqual(["30000", "proceed", 0])
-    const over = withChoice(
-      withRequired(gross("0", { stockOnHand: "23000", openPoQuantity: "50150" }), "100000"),
-      "suggested"
-    )
-    expect([over.quantity, savingOf(over)?.units]).toEqual(["73150", 26850])
-  })
-
-  it("asks a reason for your own number above the reservation, not for one equal to it", () => {
-    const above = withChoice(withRequired(gross("4", { stockOnHand: "5", openPoQuantity: "0" }), "25"), "own")
-    expect(oarNeedsJustification(above)).toBe(true)
-    const equal = withChoice(withRequired(gross("4", { stockOnHand: "5", openPoQuantity: "0" }), "9"), "own")
-    expect(oarNeedsJustification(equal)).toBe(false)
-  })
-
-  it("is the quantity to buy, as before, with the flag off", () => {
-    const row = withChoice(withRequired(gross("4", { stockOnHand: "5", openPoQuantity: "0" }, false), "25"), "suggested")
-    expect([targetOf(row), row.quantity]).toEqual([4, "4"])
-  })
-})
-
-describe("usual use and high value (user review, Dec 2026)", () => {
-  const row = (facts: Record<string, unknown>, extra: Partial<ApiPreviewLine> = {}) =>
-    lineFromPreview(
-      oarPreview(null, {
-        facts: { stockOnHand: "5", openPoQuantity: "0", averageMonthlyConsumption: "0.75", consumptionCount12m: 5, ...facts },
-        unitPrice: { price: "100000", currency: "ZAR", missing: null, note: null },
-        ...extra,
-      })
-    ) as OarLine
-
-  it("says how many times the window's usual use the need is", () => {
-    const line = { ...withRequired(row({}), "25"), windowStart: "2027-04-16", windowEnd: "2027-09-23" }
-    const usual = usualUseOf(line)
-    expect(usual?.months).toBeGreaterThan(0)
-    expect(usual!.times).toBeGreaterThan(2)
-    expect(usualUseOf(withRequired(row({}), "25"))).toBeNull() // no window yet
-  })
-
-  it("warns on a high-value line only once the backend sends a rule", () => {
-    expect(isHighValue(withRequired(row({}), "25"))).toBe(false)
-    const rule = { highValue: { minValue: "500000", minQuantity: 10 } }
-    expect(isHighValue(withRequired(row({}, rule), "25"))).toBe(true) // R 2.5m, 25 >= 10
-    expect(isHighValue(withRequired(row({}, rule), "4"))).toBe(false) // R 400k, under the value
-    expect(isHighValue(withRequired(row({}, { highValue: { minValue: "500000", minQuantity: null } }), "8"))).toBe(false) // under a year's use (9)
-    expect(isHighValue(withRequired(row({}, { highValue: { minValue: "500000", minQuantity: null } }), "10"))).toBe(true)
   })
 })

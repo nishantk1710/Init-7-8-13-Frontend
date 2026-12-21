@@ -25,10 +25,7 @@ import { PATTERN_LABELS, type DemandPattern, type PatternResult } from "@/lib/as
 import {
   awaitsWindow,
   choiceOf,
-  heldOf,
   isAdvisory,
-  isGross,
-  isHighValue,
   lineIssues,
   needsStockCaution,
   oarNeedsJustification,
@@ -36,11 +33,8 @@ import {
   patternOf,
   purchaseImpactOf,
   requiredOf,
-  OVER_USUAL_TIMES,
   suggestionSavingOf,
-  targetOf,
   toNumber,
-  usualUseOf,
   withChoice,
   withRequired,
   windowError,
@@ -183,13 +177,6 @@ function OarRow({
   const saving = suggestionSavingOf(row)
   const impact = purchaseImpactOf(row)
   const caution = needsStockCaution(row, impact)
-  // Reservation locked, not the quantity to buy (user review, Dec 2026; backend flag).
-  const gross = isGross(row)
-  const target = targetOf(row)
-  const held = heldOf(row) ?? 0
-  const sameAsMine = gross && target !== null && target === required
-  const usual = usualUseOf(row)
-  const highValue = isHighValue(row)
   const justify = oarNeedsJustification(row)
   const kind = suggestionKind(row.suggested)
   const facts = row.preview.facts ?? {}
@@ -237,7 +224,7 @@ function OarRow({
                   advisory ? "bg-warning/15 text-warning" : "bg-accent text-accent-foreground"
                 )}
               >
-                <span className="text-[11px] font-medium">{advisory ? "Guide" : gross ? "To buy" : "Suggested"}</span>
+                <span className="text-[11px] font-medium">{advisory ? "Guide" : "Suggested"}</span>
                 <span className="font-mono text-lg leading-none font-semibold">{row.suggested}</span>
               </span>
             )}
@@ -269,17 +256,6 @@ function OarRow({
             </p>
           )}
           {impact && <PurchaseImpactPanel impact={impact} caution={caution} />}
-          {usual && usual.times >= OVER_USUAL_TIMES && (
-            <p className="text-[11px] leading-snug text-warning">
-              Your {required} is about {num(usual.times, 1)}× the {num(usual.usual, 1)} normally used in a{" "}
-              {usual.months}-month window.
-            </p>
-          )}
-          {highValue && (
-            <p role="note" className="rounded-md bg-warning/10 px-2 py-1 text-[11px] leading-snug text-warning">
-              High-value item: please check how many are installed on site before reserving.
-            </p>
-          )}
           {kind === "none" ? (
             <span className="text-[11px] text-muted-foreground">
               {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
@@ -294,46 +270,20 @@ function OarRow({
                 due={choice === null}
                 chosen={choice === "suggested"}
                 onClick={() => onChange(withChoice(row, "suggested"))}
-                label={
-                  gross
-                    ? target === 0
-                      ? "Not needed"
-                      : kind === "covered"
-                        ? `Reserve ${target} from stock`
-                        : `Reserve ${target}${advisory ? " (guide)" : ""}`
-                    : kind === "covered"
-                      ? "Not needed"
-                      : advisory
-                        ? `Use ${row.suggested} (guide)`
-                        : `Use ${row.suggested}`
-                }
+                label={kind === "covered" ? "Not needed" : advisory ? `Use ${row.suggested} (guide)` : `Use ${row.suggested}`}
                 title={
-                  gross
-                    ? kind === "covered"
-                      ? "Issued from stock: no PR"
-                      : `Reserve ${target}: ${qty(Math.ceil(held - 1e-9))} from stock and open PO + ${row.suggested} to buy`
-                    : kind === "covered"
-                      ? "Stock and open orders already cover it: reserve nothing"
-                      : "Lock the suggested quantity"
+                  kind === "covered"
+                    ? "Stock and open orders already cover it: reserve nothing"
+                    : "Lock the suggested quantity"
                 }
               />
-              {gross && kind === "suggested" && target !== null && (
-                <span className="text-[11px] leading-snug text-muted-foreground">
-                  {qty(Math.ceil(held - 1e-9))} from stock + {row.suggested} to buy
-                </span>
-              )}
-              {gross && kind === "covered" && target !== null && target > 0 && (
-                <span className="text-[11px] leading-snug text-muted-foreground">No PR: issued from stock</span>
-              )}
-              {!sameAsMine && (
-                <LockButton
-                  due={choice === null}
-                  chosen={choice === "own"}
-                  onClick={() => onChange(withChoice(row, "own"))}
-                  label={`Use mine (${required})`}
-                  title="Lock your own quantity"
-                />
-              )}
+              <LockButton
+                due={choice === null}
+                chosen={choice === "own"}
+                onClick={() => onChange(withChoice(row, "own"))}
+                label={`Use mine (${required})`}
+                title="Lock your own quantity"
+              />
             </div>
           )}
           {advisory && (
@@ -558,7 +508,7 @@ function OarRow({
           <td colSpan={7} className="px-3 pb-3">
             <JustificationFields
               idPrefix={row.key}
-              prompt={justificationPrompt(targetOf(row), quantity)}
+              prompt={justificationPrompt(row.suggested, quantity)}
               value={row.justification}
               showErrors={showErrors}
               reasons={reasons}
