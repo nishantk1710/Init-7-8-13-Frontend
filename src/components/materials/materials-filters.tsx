@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { CriticalityTier } from "@/features/initiative-7/types/criticality"
-import { TIER_LABEL } from "@/features/initiative-7/utils/criticality"
+import { SHOWN_TIERS, TIER_LABEL } from "@/features/initiative-7/utils/criticality"
 import {
   CLASSIFICATION_LABEL,
   fetchMaterialsWorkbook,
@@ -97,6 +97,9 @@ export function MaterialsFilterBar({
   // The types the counts found, plus the chosen one if it has no rows under
   // the other filters, so the trigger still names it.
   const mrpTypes = counts?.mrpTypes ?? []
+  // The MRP types come with the counts; until they do there is nothing to offer, so the menu is closed
+  // rather than opening empty.
+  const mrpTypesLoading = !filters.mrpType && mrpTypes.length === 0
   const mrpTypeChoices =
     filters.mrpType && !mrpTypes.some((t) => t.mrpType === filters.mrpType)
       ? [...mrpTypes, { mrpType: filters.mrpType, count: 0 }]
@@ -135,12 +138,13 @@ export function MaterialsFilterBar({
   const kindValue = filters.classification ?? filters.movement ?? ALL
   const kindLabel = kindChoices.find((c) => c.value === kindValue)?.label ?? "All"
 
-  // The tiers the counts found, plus the chosen one if it has no rows under the other filters.
-  const tiers = counts?.criticalities ?? []
-  const tierChoices =
-    filters.criticality && !tiers.some((t) => t.criticality === filters.criticality)
-      ? [...tiers, { criticality: filters.criticality, count: 0 }]
-      : tiers
+  // Every tier is offered (a fixed SAP list), so the menu is never empty while the counts are on their way; a
+  // tier's count shows once the backend has sent it, and a tier with no rows under the other filters reads 0.
+  const tierCounts = new Map((counts?.criticalities ?? []).map((t) => [t.criticality, t.count]))
+  const tierChoices = SHOWN_TIERS.map((criticality) => ({
+    criticality,
+    count: counts ? (tierCounts.get(criticality) ?? 0) : undefined,
+  }))
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
@@ -179,8 +183,8 @@ export function MaterialsFilterBar({
           }}
         >
           <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="Plant">
-            <SelectValue placeholder="All plants">
-              {(v: string) => (v === ALL ? "All plants" : sapPlantLabel(v))}
+            <SelectValue placeholder="Plant">
+              {(v: string) => (v === ALL ? "Plant" : sapPlantLabel(v))}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -196,6 +200,7 @@ export function MaterialsFilterBar({
 
       <div className="w-full sm:w-44">
         <Select
+          disabled={mrpTypesLoading}
           value={filters.mrpType ?? ALL}
           onValueChange={(v) => {
             const next = v ?? ALL
@@ -203,8 +208,10 @@ export function MaterialsFilterBar({
           }}
         >
           <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="MRP type">
-            <SelectValue placeholder="All MRP types">
-              {(v: string) => (v === ALL ? "All MRP types" : `MRP type ${v}`)}
+            <SelectValue placeholder="MRP type">
+              {(v: string) =>
+                v !== ALL ? `MRP type ${v}` : mrpTypesLoading ? "Loading MRP types…" : "MRP type"
+              }
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -228,8 +235,8 @@ export function MaterialsFilterBar({
           }}
         >
           <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="Criticality">
-            <SelectValue placeholder="All criticality">
-              {(v: string) => (v === ALL ? "All criticality" : TIER_LABEL[v as CriticalityTier])}
+            <SelectValue placeholder="Criticality">
+              {(v: string) => (v === ALL ? "Criticality" : TIER_LABEL[v as CriticalityTier])}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -237,7 +244,9 @@ export function MaterialsFilterBar({
             {tierChoices.map(({ criticality, count }) => (
               <SelectItem key={criticality} value={criticality}>
                 <span className="font-medium">{TIER_LABEL[criticality]}</span>
-                <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{formatCount(count)}</span>
+                {count !== undefined && (
+                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{formatCount(count)}</span>
+                )}
               </SelectItem>
             ))}
           </SelectContent>
