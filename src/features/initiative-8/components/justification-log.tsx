@@ -133,6 +133,7 @@ export function I08JustificationLog({
     <I08Page
       crumbs={[{ label: "Repairable Spares", href: "/repairable-spares" }, { label: "Justifications" }]}
       title="Justifications"
+      fill
       summary={
         <>
           <span>
@@ -216,7 +217,7 @@ export function I08JustificationLog({
           </div>
         ) : (
           <>
-            <StickyScrollTable tableClassName="table-fixed min-w-[1040px]">
+            <StickyScrollTable tableClassName="table-fixed min-w-[1040px]" stickyHeader scrollKey={page}>
               <colgroup>
                 {[14, 19, 10, 12, 13, 10, 12, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />

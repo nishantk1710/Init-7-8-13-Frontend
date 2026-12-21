@@ -464,6 +464,7 @@ export function RepairRegisterTable({
     <I08Page
       crumbs={[{ label: "Repairable Spares", href: "/repairable-spares" }, { label: "Repair Register" }]}
       title="Repair Register"
+      fill
       summary={
         <>
           {/* The caption describes the table under it. Until 2-Dec-2026 it
@@ -738,7 +739,7 @@ export function RepairRegisterTable({
           </div>
         ) : (
           <>
-            <StickyScrollTable tableClassName="table-fixed" minWidth={minWidthPx}>
+            <StickyScrollTable tableClassName="table-fixed" minWidth={minWidthPx} stickyHeader scrollKey={page}>
               <colgroup>
                 {widths.map((width, index) => (
                   <col key={index} style={{ width: `${((width / widthTotal) * 100).toFixed(2)}%` }} />
@@ -785,7 +786,10 @@ export function RepairRegisterTable({
                     </Head>
                   )}
                   {columns.includes("po") && <Head source="repairPo">Repair PO</Head>}
-                  <th className="sticky right-0 z-[2] h-[42px] bg-(--i08-head) px-1 text-center align-middle">
+                  <th
+                    data-pinned-right=""
+                    className="sticky right-0 z-[2] h-[42px] bg-(--i08-head) px-1 text-center align-middle"
+                  >
                     <ColumnPicker columns={columns} onToggle={toggleColumn} />
                   </th>
                 </TableRow>

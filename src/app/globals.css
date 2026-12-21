@@ -612,32 +612,80 @@
   overflow-y: hidden;
 }
 
-.sticky-hscroll-bar::-webkit-scrollbar {
+.sticky-hscroll-bar::-webkit-scrollbar,
+.sticky-header-viewport::-webkit-scrollbar {
   height: 14px;
+  width: 14px;
 }
 
-.sticky-hscroll-bar::-webkit-scrollbar-track {
+.sticky-hscroll-bar::-webkit-scrollbar-track,
+.sticky-header-viewport::-webkit-scrollbar-track {
   background-color: var(--muted);
   border-radius: 9999px;
 }
 
-.sticky-hscroll-bar::-webkit-scrollbar-thumb {
+.sticky-hscroll-bar::-webkit-scrollbar-thumb,
+.sticky-header-viewport::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--foreground) 45%, var(--muted));
   border: 2px solid var(--muted);
   border-radius: 9999px;
 }
 
 .sticky-hscroll-bar::-webkit-scrollbar-thumb:hover,
-.sticky-hscroll-bar::-webkit-scrollbar-thumb:active {
+.sticky-hscroll-bar::-webkit-scrollbar-thumb:active,
+.sticky-header-viewport::-webkit-scrollbar-thumb:hover,
+.sticky-header-viewport::-webkit-scrollbar-thumb:active {
   background-color: color-mix(in srgb, var(--foreground) 65%, var(--muted));
+}
+
+.sticky-header-viewport::-webkit-scrollbar-corner {
+  background-color: transparent;
 }
 
 /* Firefox has no ::-webkit-scrollbar. Chromium ignores those rules once
    scrollbar-color is set, so it is set only where they do not apply. */
 @supports not selector(::-webkit-scrollbar) {
-  .sticky-hscroll-bar {
+  .sticky-hscroll-bar,
+  .sticky-header-viewport {
     scrollbar-color: color-mix(in srgb, var(--foreground) 45%, var(--muted)) var(--muted);
   }
+}
+
+/* StickyScrollTable's `stickyHeader` mode: the table scrolls both ways in its
+   own box, so the header row can stick to the top of that box (a sticky cell
+   sticks to its nearest scroll container, and with `overflow-x: auto` alone
+   that was a box which never scrolled vertically). Its scrollbars stay in
+   view, at the box's bottom and right, so they are shown, in the pinned bar's
+   thick style. Sideways overscroll is kept in the box so a trackpad swipe to
+   the last column does not turn into the browser's Back gesture; vertical is
+   left alone, so on a window too short for the layout the page still takes
+   over once the rows end. */
+.sticky-header-viewport {
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* Every header cell sticks to the top. z-index: above the body's frozen cells
+   (1). The frozen Material heading and a right-pinned heading (the register's
+   column picker) stick on two sides and sit above the other headings (3), so
+   those slide under them sideways. The header's bottom line is a shadow: a
+   table border stays where the row was and scrolls away with the body. */
+.sticky-header-viewport thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.sticky-header-viewport thead th:is([data-frozen-column], [data-pinned-right]) {
+  z-index: 3;
+}
+
+[data-frozen-pinned] .sticky-header-viewport thead th[data-frozen-column] {
+  box-shadow:
+    inset 0 -1px 0 var(--border),
+    inset -1px 0 0 var(--border),
+    6px 0 6px -6px rgb(0 0 0 / 0.2);
 }
 
 /* The frozen column: stays at the left edge while the others scroll under it. */

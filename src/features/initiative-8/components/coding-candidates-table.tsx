@@ -340,6 +340,7 @@ export function CodingCandidatesTable({
     <I08Page
       crumbs={crumbs}
       title="Repair Candidates"
+      fill
       summary={
         <>
           <span>
@@ -545,7 +546,7 @@ export function CodingCandidatesTable({
           </div>
         ) : (
           <>
-            <StickyScrollTable tableClassName="table-fixed min-w-[1000px]">
+            <StickyScrollTable tableClassName="table-fixed min-w-[1000px]" stickyHeader scrollKey={page}>
               <colgroup>
                 {[4, 20, 15, 5, 26, 9, 8, 13].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />

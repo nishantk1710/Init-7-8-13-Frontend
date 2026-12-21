@@ -141,7 +141,7 @@ export function DeclarationLogTable({ rows: everyRow }: { rows: DeclarationLogRo
           </div>
         ) : (
           <>
-            <StickyScrollTable tableClassName="table-fixed min-w-[900px]">
+            <StickyScrollTable tableClassName="table-fixed min-w-[900px]" stickyHeader scrollKey={page}>
               <colgroup>
                 {[17, 27, 12, 17, 14, 13].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
