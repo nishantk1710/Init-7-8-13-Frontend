@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { connection } from "next/server"
 
 import { MaterialsFilterBar } from "@/components/materials/materials-filters"
-import { MaterialsLoadingBanner } from "@/components/materials/materials-loading"
+import { MaterialsLoadingSkeleton } from "@/components/materials/materials-loading"
 import { materialsHref, type MaterialsFilters } from "@/components/materials/materials-params"
 import { MaterialsTable } from "@/components/materials/materials-table"
 import { AlertBanner } from "@/components/shared/alert-banner"
@@ -92,7 +92,7 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
         <MaterialsFilterBar filters={filters} counts={counts} />
 
         {stillLoading !== null ? (
-          <MaterialsLoadingBanner message={stillLoading} />
+          <MaterialsLoadingSkeleton message={stillLoading} />
         ) : rows === null ? (
           <AlertBanner tone="critical" title="The materials list could not be loaded">
             {loadError}
