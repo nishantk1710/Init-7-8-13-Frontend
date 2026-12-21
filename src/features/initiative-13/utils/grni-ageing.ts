@@ -14,6 +14,10 @@ export const GRNI_AGE_BAND_LABELS: Record<GrniAgeBand, string> = {
   OVER_12M: "Over 12 months",
 }
 
+/** The bands the filter offers: the user review's three ageing categories (up to
+ * 3, 3-6 and 6-12 months). Over 12 months is still labelled on its rows. */
+export const GRNI_AGE_FILTER_BANDS: readonly GrniAgeBand[] = ["UP_TO_3M", "3_TO_6M", "6_TO_12M"]
+
 /** A band from the URL, or undefined for anything else. */
 export function grniAgeBand(value: string | null | undefined): GrniAgeBand | undefined {
   return GRNI_AGE_BANDS.find((band) => band === value)

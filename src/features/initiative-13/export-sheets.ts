@@ -135,7 +135,7 @@ export async function exportGrniSheet(
       "Last receipt",
       "Days since receipt",
       // Ageing (user review, Dec 2026): sent plant-wise to the users.
-      "Age band",
+      "Ageing",
       "Due for issue",
       "Outstanding",
     ],

@@ -405,6 +405,9 @@ export type PurchaseImpact = {
   required: number
   /** Stock on hand + open PO; null when unknown. */
   held: number | null
+  /** Stock on hand and open PO apart, for the wording VZI asked for; null when unknown. */
+  stock: number | null
+  openPo: number | null
   /** What a PR would be raised for: required less held, never below 0. */
   balance: number
   /** How many months stock + open PO last at the monthly use; null without a rate or holding. */
@@ -428,6 +431,7 @@ export function purchaseImpactOf(line: OarLine): PurchaseImpact | null {
   const required = requiredOf(line)
   if (required === null) return null
   const held = heldOf(line)
+  const facts = line.preview.facts ?? {}
   const balance = balanceToBuy(required, held)
   const pattern = patternOf(line)
   const rate = pattern ? pattern.monthlyUse : line.rate
@@ -438,6 +442,8 @@ export function purchaseImpactOf(line: OarLine): PurchaseImpact | null {
   return {
     required,
     held,
+    stock: toNumber(facts.stockOnHand),
+    openPo: toNumber(facts.openPoQuantity),
     balance,
     coverMonths,
     monthlyUse,

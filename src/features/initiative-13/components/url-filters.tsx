@@ -26,7 +26,7 @@ import {
   type QuickRange,
 } from "@/features/initiative-13/utils/created-range"
 import { DELIVERY_STATE_LABELS, PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
-import { GRNI_AGE_BAND_LABELS } from "@/features/initiative-13/utils/grni-ageing"
+import { GRNI_AGE_BAND_LABELS, GRNI_AGE_FILTER_BANDS } from "@/features/initiative-13/utils/grni-ageing"
 import { filterOptions, OAR_PLANTS } from "@/features/initiative-13/utils/filter-options"
 import {
   ISSUED_FILTER_LABELS,
@@ -170,7 +170,7 @@ export function I13UrlFilters({
   const selectedPlant = searchParams.get("plant")
   const panel = layout === "panel"
   const Shell = panel ? PanelBar : FilterBar
-  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","created":"Created","required":"Required by","ageBand":"Age since receipt","outstanding":"Outstanding","verdict":"Verdict"}
+  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","created":"Time period (created)","required":"Time period (required by)","ageBand":"Ageing of received, not issued stock","outstanding":"Outstanding to issue","verdict":"Verdict"}
   /** In the panel every control sits under its own name; in the bar it is left bare. */
   const wrap = (field: string, node: ReactNode) =>
     panel ? (
@@ -338,18 +338,19 @@ export function I13UrlFilters({
           />)}
 
         {fields.includes("ageBand") && wrap("ageBand", <UrlSelect
-            label="Any age"
+            label="All ageing"
             width="sm:w-44"
             value={searchParams.get("ageBand") ?? ""}
-            options={Object.entries(GRNI_AGE_BAND_LABELS).map(([value, label]) => ({ value, label }))}
+            // The review's three ageing categories (Dec 2026, observation 17); older lines still list under All.
+            options={GRNI_AGE_FILTER_BANDS.map((value) => ({ value, label: GRNI_AGE_BAND_LABELS[value] }))}
             onChange={(value) => push({ ageBand: value })}
           />)}
 
         {fields.includes("outstanding") && wrap("outstanding", <UrlSelect
-            label="Due or not"
+            label="All lines"
             width="sm:w-48"
             value={searchParams.get("outstanding") ?? ""}
-            options={[{ value: "yes", label: "Outstanding (past due)" }]}
+            options={[{ value: "yes", label: "Outstanding" }]}
             onChange={(value) => push({ outstanding: value })}
           />)}
 
@@ -571,11 +572,12 @@ function CreatedRangeFilter({
   const height = panel ? "h-8 text-sm" : "h-9"
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", !panel && "w-full sm:w-auto")}>
-      {!panel && <span className="text-sm text-muted-foreground">{label}</span>}
+      {!panel && <span className="text-sm text-muted-foreground">Time period ({label.toLowerCase()})</span>}
       <DayInput label={`${label} from`} value={from} max={to} onCommit={(day) => write(day, to)} className={height} />
       <span aria-hidden className="text-muted-foreground">–</span>
       <DayInput label={`${label} to`} value={to} min={from} onCommit={(day) => write(from, day)} className={height} />
       {/* One whole month at a time (user review, Dec 2026): the month and year in one picker. */}
+      <span className="text-xs text-muted-foreground">Month and year</span>
       <Input
         type="month"
         aria-label={`${label} in month`}

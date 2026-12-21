@@ -57,7 +57,7 @@ function periodText(searchParams: I13SearchParams, created: string): string {
   if (from && to) return `${created} ${formatIsoDateDMY(from)} – ${formatIsoDateDMY(to)}.`
   if (from) return `${created} on or after ${formatIsoDateDMY(from)}.`
   if (to) return `${created} up to ${formatIsoDateDMY(to)}.`
-  return `All dates in the SAP data, not one period. Pick a month, year or dates under Created to count a period.`
+  return `All dates in the SAP data, not one period. Use the time-based filter (month and year, or dates) to count a period.`
 }
 
 function LinkageBreakdown({ counts, total }: { counts: Record<string, number>; total: number }) {

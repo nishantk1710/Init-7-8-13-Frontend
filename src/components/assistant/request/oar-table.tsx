@@ -80,13 +80,13 @@ export function OarTable({
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-[1000px] text-sm">
+      <table className="w-full min-w-[1080px] text-sm">
         <thead className="bg-muted/40 text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           <tr>
             <th className="w-10 px-3 py-2 font-medium">#</th>
             <th className="min-w-36 px-3 py-2 font-medium">Material</th>
             <th className="px-3 py-2 font-medium">On hand</th>
-            <th className="w-32 px-3 py-2 font-medium">
+            <th className="w-44 px-3 py-2 font-medium">
               <Step n={1}>You need</Step>
             </th>
             {patternMode ? (
@@ -434,7 +434,7 @@ function OarRow({
             }
             className={cn(
               // Wide enough for 100,000 and more (user review, Dec 2026).
-              "h-8 w-28 font-mono",
+              "h-8 w-40 font-mono",
               !declined && required === null && "border-action ring-2 ring-action/20"
             )}
           />
@@ -579,14 +579,23 @@ function qty(value: number): string {
  * behind it: a prompt to review the quantity.
  */
 function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caution: boolean }) {
-  const { required, held, balance, coverMonths, monthlyUse, price, priceNote, balanceValue, requiredValue } = impact
+  const { required, held, stock, openPo, balance, coverMonths, monthlyUse, price, priceNote, balanceValue, requiredValue } =
+    impact
+  // Wording as VZI's user review (Dec 2026) puts it, observations 1, 3, 4 and 5.
   const lasts =
     coverMonths !== null && monthlyUse !== null
-      ? `Stock + open PO last about ${num(coverMonths, 1)} month${coverMonths === 1 ? "" : "s"} at ${qty(
+      ? `Available quantity will last about ${num(coverMonths, 1)} month${coverMonths === 1 ? "" : "s"} (usage ${qty(
           Math.round(monthlyUse * 100) / 100
-        )}/month.`
+        )}/month).`
       : null
-  const priceText = price !== null ? `Unit price ${rand(price)}` : (priceNote ?? "No price")
+  const holding =
+    stock !== null || openPo !== null
+      ? `Stock ${qty(stock ?? 0)} and open PO ${qty(openPo ?? 0)}`
+      : `Stock and open PO ${qty(held ?? 0)}`
+  const costText =
+    price !== null
+      ? `Cost: ${rand(price)} per unit${requiredValue !== null ? ` · total cost of ${qty(required)}: ${formatZAR(requiredValue)}` : ""}`
+      : (priceNote ?? "No price")
   const covered = balance === 0
   return (
     <div
@@ -604,43 +613,42 @@ function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caut
       <div className="flex min-w-0 flex-col gap-0.5 text-[11px] leading-snug text-muted-foreground">
         {covered ? (
           <>
-            <span className="text-xs font-semibold text-foreground">No new PR or PO</span>
+            <span className="text-xs font-semibold text-foreground">No new PR / PO will be created</span>
             <span>
-              Stock and open PO ({qty(held ?? 0)}) cover your {qty(required)}. No procurement impact: the reservation is
-              for issue only.
+              {holding} cover this reservation of {qty(required)}. No procurement impact – the reservation is only for
+              issue.
             </span>
+            <span>No further buying recommended at this stage.</span>
           </>
         ) : caution ? (
           <>
-            <span className="text-xs font-semibold text-warning">Check before you reserve</span>
+            <span className="text-xs font-semibold text-warning">Caution</span>
             <span>
-              {qty(held ?? 0)} is already in stock or on order. Your {qty(required)} would raise a PR for{" "}
-              <span className="font-mono text-foreground">{qty(balance)}</span> more
-              {balanceValue !== null ? ` (${formatZAR(balanceValue)})` : ""}. Please review the quantity if it is not
-              genuinely required.
+              {qty(held ?? 0)} is already available. This request may trigger a further PR of{" "}
+              <span className="font-mono text-foreground">{qty(balance)}</span>. Please review the quantity if genuinely
+              required.
             </span>
+            {balanceValue !== null && (
+              <span className="text-foreground">Financial impact: {formatZAR(balanceValue)}</span>
+            )}
           </>
         ) : (
           <>
             <span className="text-xs font-semibold text-foreground">
-              PR for {qty(balance)}
-              {balanceValue !== null ? ` · ${formatZAR(balanceValue)}` : ""}
+              PR will be created only for the balance: {qty(balance)}
             </span>
             <span>
               {held !== null && held > 0
-                ? `Your ${qty(required)} less ${qty(held)} in stock and on order: only the balance is bought.`
-                : `Nothing in stock or on order: the whole ${qty(required)} is bought.`}
+                ? `Analysis on the balance quantity only, after ${holding.charAt(0).toLowerCase()}${holding.slice(1)}.`
+                : "No stock or open PO: the whole quantity is the balance."}
             </span>
+            {balanceValue !== null && (
+              <span className="text-foreground">Financial impact: {formatZAR(balanceValue)}</span>
+            )}
           </>
         )}
         {lasts && <span>{lasts}</span>}
-        <span>
-          {priceText}
-          {requiredValue !== null && !covered && balance !== required
-            ? ` · your full ${qty(required)} is ${formatZAR(requiredValue)}`
-            : ""}
-          {requiredValue !== null && covered ? ` · ${formatZAR(requiredValue)} issued from stock` : ""}
-        </span>
+        <span>{costText}</span>
       </div>
     </div>
   )
