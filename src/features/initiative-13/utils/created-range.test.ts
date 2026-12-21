@@ -6,6 +6,7 @@ import {
   isoDay,
   monthOf,
   monthRange,
+  periodText,
   quickRange,
   quickRangeOf,
   saToday,
@@ -73,5 +74,36 @@ describe("month and year picks (user review, Dec 2026)", () => {
     expect(monthOf({ createdFrom: "2026-02-01", createdTo: "2026-02-28" })).toBe("2026-02")
     expect(monthOf({ createdFrom: "2026-02-01", createdTo: "2026-02-27" })).toBeUndefined()
     expect(monthOf({})).toBeUndefined()
+  })
+})
+
+describe("periodText: the period a Ledger card counts", () => {
+  const CREATED = "Created (RESB-CRDAT)"
+  const REQUIRED = "Required by (RESB-BDTER)"
+
+  it("says all dates with no time filter", () => {
+    expect(periodText({}, CREATED, REQUIRED)).toMatch(/^All dates in the SAP data, not one period\./)
+  })
+
+  it("names the created range", () => {
+    expect(periodText({ createdFrom: "2026-11-01", createdTo: "2026-11-30" }, CREATED, REQUIRED)).toBe(
+      "Created (RESB-CRDAT) 1 Nov 2026 – 30 Nov 2026."
+    )
+  })
+
+  it("names the required-by range when only it is set (was: all dates)", () => {
+    expect(periodText({ requiredFrom: "2027-01-01", requiredTo: "2027-01-31" }, CREATED, REQUIRED)).toBe(
+      "Required by (RESB-BDTER) 1 Jan 2027 – 31 Jan 2027."
+    )
+  })
+
+  it("names both when both are set, and open-ended ends", () => {
+    expect(periodText({ createdFrom: "2026-12-01", requiredTo: "2027-03-31" }, CREATED, REQUIRED)).toBe(
+      "Created (RESB-CRDAT) on or after 1 Dec 2026 · Required by (RESB-BDTER) up to 31 Mar 2027."
+    )
+  })
+
+  it("ignores a required-by range where the tab does not filter on it", () => {
+    expect(periodText({ requiredFrom: "2027-01-01" }, CREATED)).toMatch(/^All dates/)
   })
 })

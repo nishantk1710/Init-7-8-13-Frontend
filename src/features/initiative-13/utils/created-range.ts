@@ -7,6 +7,8 @@
  * for a PO raised without a PR.
  */
 
+import { formatIsoDateDMY } from "@/lib/utils"
+
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** A `YYYY-MM-DD` day that exists, else undefined -- a mistyped link filters nothing. */
@@ -121,4 +123,32 @@ export const CREATED_DATES_HEADER = "X-I13-Created-Dates"
 /** True when a range was asked for and the served data has no created dates yet. */
 export function createdDatesMissing(headers: Headers | undefined): boolean {
   return headers?.get(CREATED_DATES_HEADER) === "missing"
+}
+
+
+/** One date range in words: "Created 01/11/2026 – 30/11/2026", or undefined when unset. */
+function rangeWords(what: string, from: string | undefined, to: string | undefined): string | undefined {
+  if (from && to) return `${what} ${formatIsoDateDMY(from)} – ${formatIsoDateDMY(to)}`
+  if (from) return `${what} on or after ${formatIsoDateDMY(from)}`
+  if (to) return `${what} up to ${formatIsoDateDMY(to)}`
+  return undefined
+}
+
+/**
+ * The period a Ledger card counts, from its time filters: the created range
+ * and, on Reservations, the required-by range (21 Dec 2026: with only
+ * Required by set the card said "All dates" while counting one month).
+ * Pass `required` only where the tab filters on it.
+ */
+export function periodText(
+  range: { createdFrom?: string; createdTo?: string; requiredFrom?: string; requiredTo?: string },
+  created: string,
+  required?: string
+): string {
+  const parts = [
+    rangeWords(created, range.createdFrom, range.createdTo),
+    required ? rangeWords(required, range.requiredFrom, range.requiredTo) : undefined,
+  ].filter((part): part is string => part !== undefined)
+  if (parts.length > 0) return `${parts.join(" · ")}.`
+  return "All dates in the SAP data, not one period. Use the time-based filter (month and year, or dates) to count a period."
 }

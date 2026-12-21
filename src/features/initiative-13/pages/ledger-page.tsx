@@ -26,13 +26,14 @@ import {
   VERDICT_FILTERS,
   type ImportSummary,
 } from "@/features/initiative-13/utils/reservation-assessment"
+import { periodText } from "@/features/initiative-13/utils/created-range"
 import { percentLabel } from "@/features/initiative-13/utils/oar-display"
 import { pageHref, type I13SearchParams } from "@/features/initiative-13/utils/search-params"
 import { formatApiDate, formatApiDateTime } from "@/lib/api/format"
 import { getSession } from "@/lib/api/assistant"
 import { sessionIdentity } from "@/lib/assistant/trace-format"
 import { DEFAULT_PAGE_SIZE, pageCountOf } from "@/lib/pagination"
-import { cn, formatCount, formatIsoDateDMY } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 
 /**
  * How the lines are stitched, over every matching line (from `/ledger/counts`).
@@ -51,15 +52,6 @@ const LINKAGE_SEGMENTS: { key: string; label: string; tone: BarSegment["tone"] }
  * 280,298 and 298,086 is not clear"). With no created dates picked it is every
  * date the SAP data holds, which is said outright with how to narrow it.
  */
-function periodText(searchParams: I13SearchParams, created: string): string {
-  const from = searchParams.createdFrom
-  const to = searchParams.createdTo
-  if (from && to) return `${created} ${formatIsoDateDMY(from)} – ${formatIsoDateDMY(to)}.`
-  if (from) return `${created} on or after ${formatIsoDateDMY(from)}.`
-  if (to) return `${created} up to ${formatIsoDateDMY(to)}.`
-  return `All dates in the SAP data, not one period. Use the time-based filter (month and year, or dates) to count a period.`
-}
-
 function LinkageBreakdown({ counts, total }: { counts: Record<string, number>; total: number }) {
   const segments = LINKAGE_SEGMENTS.map((s) => ({ ...s, count: counts[s.key] ?? 0 }))
   return (
@@ -312,7 +304,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
               hint={
                 <>
                   {summary ? "Every prod OAR reservation item that matches the filters." : "Every OAR reservation item that matches the filters."}{" "}
-                  {periodText(searchParams, "Created (RESB-CRDAT)")}
+                  {periodText(searchParams, "Created (RESB-CRDAT)", summary ? undefined : "Required by (RESB-BDTER)")}
                 </>
               }
             />
