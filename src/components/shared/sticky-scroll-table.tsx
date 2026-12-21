@@ -27,6 +27,16 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
  * Takes the table's contents (header and body) and draws the `<table>` itself,
  * with the shared Table's classes, rather than wrapping `<Table>`: that one
  * brings its own sideways-scroll box, and the scroll has to happen in this one.
+ *
+ * `stickyHeader` (I08, 21-Dec-2026, user review observation 18): the header
+ * row stays on screen while the rows scroll. A sticky `<thead>` cannot work
+ * in the mode above: `overflow-x: auto` makes the box a scroll container in
+ * both directions, so the header sticks to a box that never scrolls up or down
+ * while the page scrolls around it. So in this mode the box itself scrolls
+ * both ways, and its parent must give it a bounded height (a flex column with
+ * `min-h-0` all the way up, as `I08Page fill` does); the page does not scroll.
+ * The box's own scrollbars are then always at the bottom and right of the
+ * window, so the pinned copy above is not drawn.
  */
 export function StickyScrollTable({
   children,
@@ -35,6 +45,8 @@ export function StickyScrollTable({
   widths,
   minWidth,
   wrapCells,
+  stickyHeader,
+  scrollKey,
 }: {
   children: ReactNode
   className?: string
@@ -54,6 +66,13 @@ export function StickyScrollTable({
   /** Let cell text wrap (the shared Table's cells are `nowrap`), so a fixed
    *  column shows its whole value rather than spilling into the next one. */
   wrapCells?: boolean
+  /** Freeze the header row: the table scrolls inside its own box, which
+   *  fills the height its parent leaves it. See above. */
+  stickyHeader?: boolean
+  /** With `stickyHeader`: when this changes (the page number), the rows go
+   *  back to the top, so the next page starts at its first row and not
+   *  wherever the last one was left. */
+  scrollKey?: string | number
 }) {
   const widthTotal = widths?.reduce((sum, w) => sum + w, 0) ?? 0
   const tableClasses = [
@@ -115,6 +134,15 @@ export function StickyScrollTable({
     return () => observer.disconnect()
   }, [markPinned])
 
+  // Only the box scrolls in sticky-header mode, so a new page would otherwise
+  // open part way down. The first render needs nothing: the box is at the top.
+  const lastScrollKeyRef = useRef(scrollKey)
+  useEffect(() => {
+    if (lastScrollKeyRef.current === scrollKey) return
+    lastScrollKeyRef.current = scrollKey
+    if (stickyHeader && viewportRef.current) viewportRef.current.scrollTop = 0
+  }, [scrollKey, stickyHeader])
+
   // A hidden bar cannot hold a scroll position, so line it up whenever it
   // appears or its track changes length.
   useLayoutEffect(() => {
@@ -144,8 +172,15 @@ export function StickyScrollTable({
   }
 
   return (
-    <div ref={wrapperRef} className={className}>
-      <div ref={viewportRef} onScroll={onViewportScroll} className="sticky-hscroll-viewport">
+    <div
+      ref={wrapperRef}
+      className={[stickyHeader ? "flex min-h-0 flex-col" : "", className ?? ""].filter(Boolean).join(" ") || undefined}
+    >
+      <div
+        ref={viewportRef}
+        onScroll={onViewportScroll}
+        className={stickyHeader ? "sticky-header-viewport min-h-0" : "sticky-hscroll-viewport"}
+      >
         <table
           ref={tableRef}
           data-slot="table"
@@ -166,16 +201,19 @@ export function StickyScrollTable({
           readers and the keyboard; both still scroll the table itself.
           `-bottom-6` rather than `bottom-0`: a sticky box stops at its scroll
           container's padding, and pages scroll in a `p-6` box, so `bottom-0`
-          left the bar 24px above the window with rows showing beneath it. */}
-      <div
-        hidden={!overflowing}
-        aria-hidden="true"
-        className="sticky -bottom-6 z-10 bg-background py-1.5"
-      >
-        <div ref={barRef} onScroll={onBarScroll} tabIndex={-1} className="sticky-hscroll-bar">
-          <div style={{ width: contentWidth }} className="h-px" />
+          left the bar 24px above the window with rows showing beneath it.
+          Not drawn with `stickyHeader`: the box's own bar is in view. */}
+      {!stickyHeader && (
+        <div
+          hidden={!overflowing}
+          aria-hidden="true"
+          className="sticky -bottom-6 z-10 bg-background py-1.5"
+        >
+          <div ref={barRef} onScroll={onBarScroll} tabIndex={-1} className="sticky-hscroll-bar">
+            <div style={{ width: contentWidth }} className="h-px" />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

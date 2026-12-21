@@ -26,6 +26,7 @@ export function DeclarationsScreen({ log }: { log: DeclarationLogRow[] | null })
     <I08Page
       crumbs={[{ label: "Repairable Spares", href: "/repairable-spares" }, { label: "Repair Declarations" }]}
       title="Repair Declarations"
+      fill
       summary={
         <>
           {recorded ? (

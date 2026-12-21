@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react"
 import { ChevronRight } from "lucide-react"
 
 import { DataFreshness } from "@/features/initiative-8/components/kit/data-freshness"
+import { cn } from "@/lib/utils"
 
 /**
  * The frame of every I08 Live screen (I08_Live_UI_Redesign_Plan.md, L0): a
@@ -18,6 +19,16 @@ import { DataFreshness } from "@/features/initiative-8/components/kit/data-fresh
  *
  * The bottom padding stays `p-6` (24px) on purpose: the tables' pinned
  * sideways scrollbar (`StickyScrollTable`) is offset by exactly that much.
+ *
+ * `fill` is for the list screens (21-Dec-2026, user review observation 18,
+ * "freeze the header rows"): the page stops scrolling and the results card
+ * (`ResultsCard`) takes whatever height is left under the title and filters,
+ * so the table can scroll inside it with its header row held at the top
+ * (`StickyScrollTable stickyHeader`). A short table keeps its own height; it
+ * is not stretched to the bottom. Everything else in the frame keeps its
+ * natural height. Below `min-h-[34rem]` -- a very short window -- the frame
+ * stops shrinking and the page scrolls again, so the rows never get squeezed
+ * to nothing under a tall filter bar.
  */
 export type Crumb = { label: string; href?: string }
 
@@ -26,6 +37,7 @@ export function I08Page({
   title,
   summary,
   actions,
+  fill,
   children,
 }: {
   crumbs: Crumb[]
@@ -33,11 +45,23 @@ export function I08Page({
   /** One line under the title: counts and freshness, joined by dots. */
   summary?: ReactNode
   actions?: ReactNode
+  /** The results card fills the window and its table scrolls, not the page. */
+  fill?: boolean
   children?: ReactNode
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-i08-canvas px-6 pt-5 pb-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-[1480px] flex-col">
+    <div
+      className={cn(
+        "min-h-0 flex-1 overflow-y-auto bg-i08-canvas px-6 pt-5 pb-6 lg:px-8",
+        fill && "flex flex-col",
+      )}
+    >
+      <div
+        className={cn(
+          "mx-auto flex w-full max-w-[1480px] flex-col",
+          fill && "min-h-[34rem] flex-1 [&>*:not([data-results-card])]:shrink-0",
+        )}
+      >
         <Breadcrumbs crumbs={crumbs} />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">

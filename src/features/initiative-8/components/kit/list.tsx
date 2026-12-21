@@ -248,6 +248,11 @@ export function ClearFiltersAction({
  *
  * `overflow-clip`, not `overflow-hidden`: hidden would make the card a scroll
  * box, and the table's pinned sideways scrollbar sticks to the page's.
+ *
+ * A flex column that may shrink (`min-h-0`), as is the box inside it: on an
+ * `I08Page fill` screen the card is squeezed to the height left in the window
+ * and passes that on to the table, which then scrolls inside it with the
+ * pagination row kept below. Elsewhere it is just as tall as what it holds.
  */
 export function ResultsCard({
   pending = false,
@@ -261,10 +266,16 @@ export function ResultsCard({
   return (
     <section
       aria-busy={pending || undefined}
-      className={cn("relative mt-3.5 overflow-clip rounded-xl border border-border bg-card shadow-xs", className)}
+      data-results-card=""
+      className={cn(
+        "relative mt-3.5 flex min-h-0 flex-col overflow-clip rounded-xl border border-border bg-card shadow-xs",
+        className,
+      )}
     >
       <div aria-hidden="true" data-on={pending ? "" : undefined} className="i08-progress absolute inset-x-0 top-0 z-30 h-0.5" />
-      <div className={cn("transition-opacity duration-150", pending && "opacity-50")}>{children}</div>
+      <div className={cn("flex min-h-0 flex-col transition-opacity duration-150", pending && "opacity-50")}>
+        {children}
+      </div>
     </section>
   )
 }
