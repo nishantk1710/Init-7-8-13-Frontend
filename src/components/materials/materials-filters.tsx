@@ -120,7 +120,7 @@ export function MaterialsFilterBar({
   }
 
   // Classification and movement share one dropdown, so the page sets one or the other.
-  const kindChoices: KindChoice[] = [
+  const allKindChoices: KindChoice[] = [
     { value: ALL, label: "All", count: counts?.total },
     { value: "OAR", label: CLASSIFICATION_LABEL.OAR, classification: "OAR", count: counts?.oar },
     { value: "NON_OAR", label: CLASSIFICATION_LABEL.NON_OAR, classification: "NON_OAR", count: counts?.nonOar },
@@ -128,6 +128,10 @@ export function MaterialsFilterBar({
     { value: "SLOW", label: MOVEMENT_LABEL.SLOW, movement: "SLOW", count: counts?.slow },
     { value: "FAST", label: MOVEMENT_LABEL.FAST, movement: "FAST", count: counts?.fast },
   ]
+  // The movement bands load after the list; until they have, those choices would show 0 and filter to nothing.
+  const kindChoices = allKindChoices.filter(
+    (choice) => !choice.movement || counts?.movementReady !== false || filters.movement === choice.movement
+  )
   const kindValue = filters.classification ?? filters.movement ?? ALL
   const kindLabel = kindChoices.find((c) => c.value === kindValue)?.label ?? "All"
 
