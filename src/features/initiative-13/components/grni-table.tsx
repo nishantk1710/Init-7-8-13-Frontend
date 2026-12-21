@@ -17,6 +17,7 @@ import { formatCount } from "@/lib/utils"
 import { Qty } from "@/features/initiative-13/components/ui/qty"
 import { MaterialName } from "@/components/shared/material-name"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
+import { GRNI_AGE_BAND_LABELS } from "@/features/initiative-13/utils/grni-ageing"
 
 /**
  * Goods received 30+ days ago and not (fully) issued, one row per PO line.
@@ -41,7 +42,7 @@ export function GrniTable({ rows }: { rows: GrniEntry[] }) {
   }
 
   return (
-    <DataTable className={FITTED_TABLE} widths={[34, 14, 14, 14, 12, 12]} minWidth={760}>
+    <DataTable className={FITTED_TABLE} widths={[30, 12, 13, 13, 10, 11, 11]} minWidth={860}>
       <TableHeader>
         <TableRow>
           <ColumnHead source="material">Material</ColumnHead>
@@ -57,6 +58,12 @@ export function GrniTable({ rows }: { rows: GrniEntry[] }) {
             Received qty
           </ColumnHead>
           <ColumnHead source="daysSinceGr" className="text-right">Days since GR</ColumnHead>
+          <ColumnHead
+            source="dueDate"
+            note="When the stock should have been issued: the consumption plan's next issue date, or 3 months after receipt when there is no plan. After it the line is outstanding."
+          >
+            Due for issue
+          </ColumnHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -83,9 +90,28 @@ export function GrniTable({ rows }: { rows: GrniEntry[] }) {
             </TableCell>
             <TableCell className="text-right font-semibold text-foreground"><Qty value={row.receivedQuantity} unit={row.unit} /></TableCell>
             <TableCell className="text-right">
-              <StatusPill tone={row.daysSinceGr >= row.thresholdDays * 3 ? "urgent" : "caution"}>
-                {formatCount(row.daysSinceGr)} days
-              </StatusPill>
+              <div className="flex flex-col items-end gap-0.5">
+                <StatusPill tone={row.daysSinceGr >= row.thresholdDays * 3 ? "urgent" : "caution"}>
+                  {formatCount(row.daysSinceGr)} days
+                </StatusPill>
+                {row.ageBand && (
+                  <span className="text-xs whitespace-nowrap text-muted-foreground">{GRNI_AGE_BAND_LABELS[row.ageBand]}</span>
+                )}
+              </div>
+            </TableCell>
+            <TableCell>
+              {row.dueDate ? (
+                <div className="flex flex-col items-start gap-0.5">
+                  <span className="whitespace-nowrap text-foreground">{formatApiDate(row.dueDate)}</span>
+                  {row.outstanding ? (
+                    <StatusPill tone="urgent">Outstanding</StatusPill>
+                  ) : row.outstanding === false ? (
+                    <span className="text-xs whitespace-nowrap text-muted-foreground">Not due yet</span>
+                  ) : null}
+                </div>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              )}
             </TableCell>
           </TableRow>
         ))}

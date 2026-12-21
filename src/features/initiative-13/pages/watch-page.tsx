@@ -130,7 +130,12 @@ async function GrniView({ searchParams }: { searchParams: I13SearchParams }) {
   let loadError: string | null = null
   try {
     live = await loadLiveGrni(
-      { plant: searchParams.plant, material: searchParams.material },
+      {
+        plant: searchParams.plant,
+        material: searchParams.material,
+        ageBand: searchParams.ageBand,
+        outstanding: searchParams.outstanding,
+      },
       pagingOf(searchParams)
     )
   } catch (error) {
@@ -155,13 +160,23 @@ async function GrniView({ searchParams }: { searchParams: I13SearchParams }) {
           <SheetExport
             kind="grni"
             total={live?.total}
-            filters={{ plant: searchParams.plant, material: searchParams.material }}
+            filters={{
+              plant: searchParams.plant,
+              material: searchParams.material,
+              ageBand: searchParams.ageBand,
+              outstanding: searchParams.outstanding,
+            }}
           />
         }
       />
       <ToolbarRow>
         <WatchTabs active="grni" />
-        <I13UrlFilters className="flex-1" fields={["plant", "material"]} plants={live?.plantOptions} />
+        {/* Age since receipt and Outstanding: the plant-wise lists VZI sends to users (user review, Dec 2026). */}
+        <I13UrlFilters
+          className="flex-1"
+          fields={["plant", "material", "ageBand", "outstanding"]}
+          plants={live?.plantOptions}
+        />
       </ToolbarRow>
 
       {live === null ? (

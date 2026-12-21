@@ -19,11 +19,14 @@ import {
   QUICK_RANGE_LABEL,
   QUICK_RANGES,
   createdRangeQuery,
+  monthOf,
+  monthRange,
   quickRange,
   quickRangeOf,
   type QuickRange,
 } from "@/features/initiative-13/utils/created-range"
 import { DELIVERY_STATE_LABELS, PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
+import { GRNI_AGE_BAND_LABELS, GRNI_AGE_FILTER_BANDS } from "@/features/initiative-13/utils/grni-ageing"
 import { filterOptions, OAR_PLANTS } from "@/features/initiative-13/utils/filter-options"
 import {
   ISSUED_FILTER_LABELS,
@@ -110,6 +113,12 @@ export function I13UrlFilters({
     | "verdict"
     /** Created from / to (`createdFrom`, `createdTo`) with quick picks -- the Ledger tabs. */
     | "created"
+    /** Required from / to (`requiredFrom`, `requiredTo`) -- the Reservations tab's future lines. */
+    | "required"
+    /** GR-not-issued age band (`ageBand`): months since the last goods receipt. */
+    | "ageBand"
+    /** GR-not-issued: `yes` keeps lines past their due date. */
+    | "outstanding"
   )[]
   /** Bands seen in the data. Added to the full list, never instead of it. */
   agingBands?: string[]
@@ -145,7 +154,12 @@ export function I13UrlFilters({
   }
 
   /** The URL parameters a field writes: its own name, except the date range's two. */
-  const keysOf = (field: string) => (field === "created" ? ["createdFrom", "createdTo"] : [field])
+  const keysOf = (field: string) =>
+    field === "created"
+      ? ["createdFrom", "createdTo"]
+      : field === "required"
+        ? ["requiredFrom", "requiredTo"]
+        : [field]
   const activeCount = fields.filter((field) => keysOf(field).some((key) => searchParams.get(key))).length
 
   /** Only the parameters this bar owns — `?view=grni` and the like stay. */
@@ -156,7 +170,7 @@ export function I13UrlFilters({
   const selectedPlant = searchParams.get("plant")
   const panel = layout === "panel"
   const Shell = panel ? PanelBar : FilterBar
-  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","created":"Created","verdict":"Verdict"}
+  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","created":"Time period (created)","required":"Time period (required by)","ageBand":"Ageing of received, not issued stock","outstanding":"Outstanding to issue","verdict":"Verdict"}
   /** In the panel every control sits under its own name; in the bar it is left bare. */
   const wrap = (field: string, node: ReactNode) =>
     panel ? (
@@ -313,6 +327,31 @@ export function I13UrlFilters({
             from={searchParams.get("createdFrom") ?? ""}
             to={searchParams.get("createdTo") ?? ""}
             onChange={(range) => push(range)}
+          />)}
+
+        {fields.includes("required") && wrap("required", <CreatedRangeFilter
+            label="Required by"
+            quickPicks={false}
+            from={searchParams.get("requiredFrom") ?? ""}
+            to={searchParams.get("requiredTo") ?? ""}
+            onChange={(range) => push({ requiredFrom: range.createdFrom, requiredTo: range.createdTo })}
+          />)}
+
+        {fields.includes("ageBand") && wrap("ageBand", <UrlSelect
+            label="All ageing"
+            width="sm:w-44"
+            value={searchParams.get("ageBand") ?? ""}
+            // The review's three ageing categories (Dec 2026, observation 17); older lines still list under All.
+            options={GRNI_AGE_FILTER_BANDS.map((value) => ({ value, label: GRNI_AGE_BAND_LABELS[value] }))}
+            onChange={(value) => push({ ageBand: value })}
+          />)}
+
+        {fields.includes("outstanding") && wrap("outstanding", <UrlSelect
+            label="All lines"
+            width="sm:w-48"
+            value={searchParams.get("outstanding") ?? ""}
+            options={[{ value: "yes", label: "Outstanding" }]}
+            onChange={(value) => push({ outstanding: value })}
           />)}
 
         {fields.includes("reservationStatus") && wrap("reservationStatus", <UrlSelect
@@ -516,10 +555,16 @@ function CreatedRangeFilter({
   from,
   to,
   onChange,
+  label = "Created",
+  quickPicks = true,
 }: {
   from: string
   to: string
   onChange: (range: { createdFrom?: string; createdTo?: string }) => void
+  /** What the range is of: "Created", or "Required by" for the requirement date. */
+  label?: string
+  /** The past-facing quick picks (last 7 days, last year...); off for a range that looks ahead. */
+  quickPicks?: boolean
 }) {
   const panel = useContext(PanelContext)
   const pick = quickRangeOf({ createdFrom: from || undefined, createdTo: to || undefined })
@@ -527,18 +572,31 @@ function CreatedRangeFilter({
   const height = panel ? "h-8 text-sm" : "h-9"
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", !panel && "w-full sm:w-auto")}>
-      {!panel && <span className="text-sm text-muted-foreground">Created</span>}
-      <DayInput label="Created from" value={from} max={to} onCommit={(day) => write(day, to)} className={height} />
+      {!panel && <span className="text-sm text-muted-foreground">Time period ({label.toLowerCase()})</span>}
+      <DayInput label={`${label} from`} value={from} max={to} onCommit={(day) => write(day, to)} className={height} />
       <span aria-hidden className="text-muted-foreground">–</span>
-      <DayInput label="Created to" value={to} min={from} onCommit={(day) => write(from, day)} className={height} />
-      <Select
+      <DayInput label={`${label} to`} value={to} min={from} onCommit={(day) => write(from, day)} className={height} />
+      {/* One whole month at a time (user review, Dec 2026): the month and year in one picker. */}
+      <span className="text-xs text-muted-foreground">Month and year</span>
+      <Input
+        type="month"
+        aria-label={`${label} in month`}
+        title={`${label} in month: pick a month and year`}
+        value={monthOf({ createdFrom: from || undefined, createdTo: to || undefined }) ?? ""}
+        onChange={(e) => {
+          const range = monthRange(e.target.value)
+          if (range) onChange(range)
+        }}
+        className={cn(height, "w-[9.5rem]")}
+      />
+      {quickPicks && <Select
         value={pick ?? (from || to ? CUSTOM : ALL)}
         onValueChange={(v) => {
           if (!v || v === CUSTOM) return
           onChange(v === ALL ? { createdFrom: undefined, createdTo: undefined } : quickRange(v as QuickRange))
         }}
       >
-        <SelectTrigger aria-label="Created: quick pick" className={cn(height, "w-[8.5rem]")}>
+        <SelectTrigger aria-label={`${label}: quick pick`} className={cn(height, "w-[8.5rem]")}>
           <SelectValue>
             {(v: string) =>
               v === ALL ? "Any date" : v === CUSTOM ? "Custom" : QUICK_RANGE_LABEL[v as QuickRange] ?? v
@@ -554,15 +612,15 @@ function CreatedRangeFilter({
           ))}
           {pick === undefined && (from || to) && <SelectItem value={CUSTOM}>Custom</SelectItem>}
         </SelectContent>
-      </Select>
+      </Select>}
       {(from || to) && (
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={() => onChange({ createdFrom: undefined, createdTo: undefined })}
-          aria-label="Clear the created dates"
-          title="Clear the created dates"
+          aria-label={`Clear the ${label.toLowerCase()} dates`}
+          title={`Clear the ${label.toLowerCase()} dates`}
           className="h-8 px-2"
         >
           <X className="size-3.5" />

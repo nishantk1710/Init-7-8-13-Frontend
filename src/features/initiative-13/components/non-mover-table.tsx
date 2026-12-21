@@ -81,7 +81,7 @@ export function NonMoverTable({
     const { rows: all, total: matched } = await exportNonMoverRows(filters)
     const built = await downloadExcel(
       datedFilename("i13-non-movers.xlsx"),
-      ["Material", "Plant", "MRP type", "Last issued", "Stock on hand", "Unit"],
+      ["Material", "Description", "Plant", "MRP type", "Last issued", "Stock on hand", "Unit"],
       nonMoverRowsToCsv(all)
     )
     if (!built) throw new Error("The workbook could not be built")

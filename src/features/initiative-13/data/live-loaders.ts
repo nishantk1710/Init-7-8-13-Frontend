@@ -65,7 +65,12 @@ import {
   type WatchMetric,
   type Zmm065Upload,
 } from "@/lib/api/i13"
-import { createdDatesMissing, createdRangeQuery } from "@/features/initiative-13/utils/created-range"
+import {
+  createdDatesMissing,
+  createdRangeQuery,
+  requiredRangeQuery,
+} from "@/features/initiative-13/utils/created-range"
+import { grniAgeBand } from "@/features/initiative-13/utils/grni-ageing"
 import { aiQuery, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
 import { pageOffset } from "@/lib/pagination"
 
@@ -359,13 +364,15 @@ export type LiveGrni = Capped<GrniEntry> & {
  * first — FRS FR-6, the same rule WATCH applies per material and plant.
  */
 export async function loadLiveGrni(
-  filters: LedgerFilters & { minDays?: number } = {},
+  filters: LedgerFilters & { minDays?: number; ageBand?: string; outstanding?: string } = {},
   paging?: Paging
 ): Promise<LiveGrni> {
   const { items: rows, total } = await getI13Grni({
     plant: filters.plant || undefined,
     material: filters.material || undefined,
     minDays: filters.minDays,
+    ageBand: grniAgeBand(filters.ageBand),
+    outstanding: filters.outstanding === "yes" ? true : undefined,
     ...pageRequest(paging),
   })
   return {
@@ -428,6 +435,9 @@ export type ReservationLedgerFilters = LedgerFilters & {
   /** `YYYY-MM-DD` from the URL: RESB-CRDAT on or after / on or before. */
   createdFrom?: string
   createdTo?: string
+  /** `YYYY-MM-DD` from the URL: required (RESB-BDTER) on or after / on or before. */
+  requiredFrom?: string
+  requiredTo?: string
   /** With `source`: one verdict bucket (`disagree`, `covered`, `no-concern`, `ai`, `not-judged`). */
   verdict?: string
   /** `prod`: the imported copy of prod's ledger (Reservations tab, 15 Dec 2026). */
@@ -462,6 +472,7 @@ export async function loadLiveReservationLedger(
     lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
     ai: aiQuery(filters.origin),
     ...createdRangeQuery(filters.createdFrom, filters.createdTo),
+    ...requiredRangeQuery(filters.requiredFrom, filters.requiredTo),
     source: filters.source || undefined,
     verdict: filters.source ? filters.verdict || undefined : undefined,
     ...pageRequest(paging),

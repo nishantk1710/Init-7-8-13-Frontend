@@ -384,6 +384,92 @@ function lockedQuantity(line: OarLine): string {
   return ""
 }
 
+/**
+ * Stock on hand plus open PO: what SAP nets a reservation against before it
+ * raises a PR. Null when neither figure is known -- unknown, not zero.
+ */
+export function heldOf(line: OarLine): number | null {
+  const facts = line.preview.facts ?? {}
+  const stock = toNumber(facts.stockOnHand)
+  const onOrder = toNumber(facts.openPoQuantity)
+  if (stock === null && onOrder === null) return null
+  return (stock ?? 0) + (onOrder ?? 0)
+}
+
+/** What a reservation of `quantity` makes SAP buy: the part `held` does not cover. */
+export function balanceToBuy(quantity: number, held: number | null): number {
+  return Math.max(quantity - (held ?? 0), 0)
+}
+
+export type PurchaseImpact = {
+  required: number
+  /** Stock on hand + open PO; null when unknown. */
+  held: number | null
+  /** Stock on hand and open PO apart, for the wording VZI asked for; null when unknown. */
+  stock: number | null
+  openPo: number | null
+  /** What a PR would be raised for: required less held, never below 0. */
+  balance: number
+  /** How many months stock + open PO last at the monthly use; null without a rate or holding. */
+  coverMonths: number | null
+  monthlyUse: number | null
+  /** Unit price in ZAR (I07 MBEW); null without one. */
+  price: number | null
+  priceNote: string | null
+  /** The balance at the unit price: the reservation's purchasing impact in rand. */
+  balanceValue: number | null
+  /** The whole required quantity at the unit price. */
+  requiredValue: number | null
+}
+
+/**
+ * The purchasing impact of the quantity the requester needs (user review, Dec
+ * 2026): a reservation is met from stock and open PO first, and a PR is raised
+ * only for the balance. Null until a required quantity is typed.
+ */
+export function purchaseImpactOf(line: OarLine): PurchaseImpact | null {
+  const required = requiredOf(line)
+  if (required === null) return null
+  const held = heldOf(line)
+  const facts = line.preview.facts ?? {}
+  const balance = balanceToBuy(required, held)
+  const pattern = patternOf(line)
+  const rate = pattern ? pattern.monthlyUse : line.rate
+  const monthlyUse = rate > 0 ? rate : null
+  const coverMonths = monthlyUse !== null && held !== null && held > 0 ? held / monthlyUse : null
+  const price = toNumber(line.preview.unitPrice?.price)
+  const priceNote = line.preview.unitPrice?.note ?? (line.preview.unitPrice ? null : "No price")
+  return {
+    required,
+    held,
+    stock: toNumber(facts.stockOnHand),
+    openPo: toNumber(facts.openPoQuantity),
+    balance,
+    coverMonths,
+    monthlyUse,
+    price,
+    priceNote,
+    balanceValue: price === null ? null : cents(balance * price),
+    requiredValue: price === null ? null : cents(required * price),
+  }
+}
+
+/** To the cent, so a float product reads as the rand figure it is. */
+function cents(amount: number): number {
+  return Math.round(amount * 100) / 100
+}
+
+/**
+ * A caution is due when stock or open PO is already there, the request still
+ * raises a PR, and the assistant does not back that PR: it suggested nothing
+ * (too little history) or 0 (stock covers the window). User review, Dec 2026.
+ */
+export function needsStockCaution(line: OarLine, impact: PurchaseImpact | null): boolean {
+  if (impact === null || impact.held === null || impact.held <= 0 || impact.balance <= 0) return false
+  if (suggestionPending(line) || isAdvisory(line)) return false
+  return line.suggested === null || line.suggested === 0
+}
+
 export type LineSaving = {
   /** Null: no suggestion could be made, so nothing is counted. */
   units: number | null
@@ -406,7 +492,9 @@ export function savingOf(line: OarLine): LineSaving | null {
   let units: number | null
   // A Lumpy guide is not a suggestion a saving can be counted against.
   if (line.suggested === null || isAdvisory(line)) units = null
-  else if (line.decision === "not_needed") units = line.suggested > 0 ? 0 : required
+  // Stock covered it: only the balance stock and open PO do not cover would have
+  // been bought, so only that is saved (user review, Dec 2026). Same as the backend.
+  else if (line.decision === "not_needed") units = line.suggested > 0 ? 0 : balanceToBuy(required, heldOf(line))
   else units = Math.max(required - (parseQuantity(line.quantity) ?? required), 0)
   return { units, value: units === null || price === null ? null : units * price, priceNote }
 }

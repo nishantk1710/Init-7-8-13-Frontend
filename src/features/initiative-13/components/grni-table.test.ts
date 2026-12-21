@@ -35,6 +35,9 @@ const line: GrniEntry = {
   nextPlannedIssueDate: "2026-12-01",
   nextPlannedIssueQuantity: 3,
   utilisationStatus: "PARTIALLY_ISSUED",
+  ageBand: "UP_TO_3M",
+  dueDate: "2026-12-01",
+  outstanding: true,
 }
 
 function render(rows: GrniEntry[]): string {
@@ -52,6 +55,15 @@ describe("GrniTable", () => {
     }
     expect(html).toContain("latest of 2 deliveries")
     expect(html).toContain("53 days")
+  })
+
+  it("shows the age band and when the stock was due for issue (user review, Dec 2026)", () => {
+    const html = render([line, { ...line, poItem: "20", ageBand: "OVER_12M", outstanding: false }])
+    expect(html).toContain(">Due for issue<")
+    expect(html).toContain("Up to 3 months")
+    expect(html).toContain("Over 12 months")
+    expect(html).toContain("Outstanding")
+    expect(html).toContain("Not due yet")
   })
 
   it("says plainly when nothing is listed", () => {

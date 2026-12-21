@@ -2,10 +2,12 @@
 
 import { Fragment, useState } from "react"
 import {
+  AlertTriangle,
   Ban,
   CalendarRange,
   CheckCircle2,
   ChevronDown,
+  Info,
   Loader2,
   Lock,
   PiggyBank,
@@ -25,9 +27,11 @@ import {
   choiceOf,
   isAdvisory,
   lineIssues,
+  needsStockCaution,
   oarNeedsJustification,
   parseQuantity,
   patternOf,
+  purchaseImpactOf,
   requiredOf,
   suggestionSavingOf,
   toNumber,
@@ -36,6 +40,7 @@ import {
   windowError,
   type LineSaving,
   type OarLine,
+  type PurchaseImpact,
 } from "@/lib/assistant/request/lines"
 import { justificationPrompt, suggestionKind } from "@/lib/assistant/request/suggest"
 import { cn, formatZAR } from "@/lib/utils"
@@ -75,13 +80,13 @@ export function OarTable({
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-[960px] text-sm">
+      <table className="w-full min-w-[1080px] text-sm">
         <thead className="bg-muted/40 text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           <tr>
             <th className="w-10 px-3 py-2 font-medium">#</th>
             <th className="min-w-36 px-3 py-2 font-medium">Material</th>
             <th className="px-3 py-2 font-medium">On hand</th>
-            <th className="w-[5.5rem] px-3 py-2 font-medium">
+            <th className="w-44 px-3 py-2 font-medium">
               <Step n={1}>You need</Step>
             </th>
             {patternMode ? (
@@ -170,6 +175,8 @@ function OarRow({
   const required = requiredOf(row)
   const choice = choiceOf(row)
   const saving = suggestionSavingOf(row)
+  const impact = purchaseImpactOf(row)
+  const caution = needsStockCaution(row, impact)
   const justify = oarNeedsJustification(row)
   const kind = suggestionKind(row.suggested)
   const facts = row.preview.facts ?? {}
@@ -248,6 +255,7 @@ function OarRow({
               {reasonText}
             </p>
           )}
+          {impact && <PurchaseImpactPanel impact={impact} caution={caution} />}
           {kind === "none" ? (
             <span className="text-[11px] text-muted-foreground">
               {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
@@ -287,6 +295,7 @@ function OarRow({
             saving={saving}
             price={toNumber(row.preview.unitPrice?.price)}
             ownChosen={choice === "own"}
+            covered={impact !== null && impact.balance === 0}
           />
         </div>
       )}
@@ -424,7 +433,8 @@ function OarRow({
               onChange(withRequired({ ...row, changed: false }, e.target.value, choice === "own" ? "own" : null))
             }
             className={cn(
-              "h-8 w-16 font-mono",
+              // Wide enough for 100,000 and more (user review, Dec 2026).
+              "h-8 w-40 font-mono",
               !declined && required === null && "border-action ring-2 ring-action/20"
             )}
           />
@@ -556,6 +566,94 @@ function rand(amount: number): string {
   return `R ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+/** A quantity with thousands separators: 73150 -> "73,150". */
+function qty(value: number): string {
+  return value.toLocaleString("en-US", { maximumFractionDigits: 2 })
+}
+
+/**
+ * What the quantity the requester needs means for purchasing (user review,
+ * Dec 2026). SAP meets a reservation from stock and open PO first and raises a
+ * PR only for the balance, so the cost shown is the balance's, not the whole
+ * quantity's. Amber when stock is already there and the PR has no suggestion
+ * behind it: a prompt to review the quantity.
+ */
+function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caution: boolean }) {
+  const { required, held, stock, openPo, balance, coverMonths, monthlyUse, price, priceNote, balanceValue, requiredValue } =
+    impact
+  // Wording as VZI's user review (Dec 2026) puts it, observations 1, 3, 4 and 5.
+  const lasts =
+    coverMonths !== null && monthlyUse !== null
+      ? `Available quantity will last about ${num(coverMonths, 1)} month${coverMonths === 1 ? "" : "s"} (usage ${qty(
+          Math.round(monthlyUse * 100) / 100
+        )}/month).`
+      : null
+  const holding =
+    stock !== null || openPo !== null
+      ? `Stock ${qty(stock ?? 0)} and open PO ${qty(openPo ?? 0)}`
+      : `Stock and open PO ${qty(held ?? 0)}`
+  const costText =
+    price !== null
+      ? `Cost: ${rand(price)} per unit${requiredValue !== null ? ` · total cost of ${qty(required)}: ${formatZAR(requiredValue)}` : ""}`
+      : (priceNote ?? "No price")
+  const covered = balance === 0
+  return (
+    <div
+      role={caution ? "alert" : undefined}
+      className={cn(
+        "flex items-start gap-2 rounded-lg border-l-[3px] px-2.5 py-1.5",
+        caution ? "border-warning bg-warning/10" : "border-action bg-accent/40"
+      )}
+    >
+      {caution ? (
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+      ) : (
+        <Info className="mt-0.5 size-4 shrink-0 text-action" aria-hidden />
+      )}
+      <div className="flex min-w-0 flex-col gap-0.5 text-[11px] leading-snug text-muted-foreground">
+        {covered ? (
+          <>
+            <span className="text-xs font-semibold text-foreground">No new PR / PO will be created</span>
+            <span>
+              {holding} cover this reservation of {qty(required)}. No procurement impact – the reservation is only for
+              issue.
+            </span>
+            <span>No further buying recommended at this stage.</span>
+          </>
+        ) : caution ? (
+          <>
+            <span className="text-xs font-semibold text-warning">Caution</span>
+            <span>
+              {qty(held ?? 0)} is already available. This request may trigger a further PR of{" "}
+              <span className="font-mono text-foreground">{qty(balance)}</span>. Please review the quantity if genuinely
+              required.
+            </span>
+            {balanceValue !== null && (
+              <span className="text-foreground">Financial impact: {formatZAR(balanceValue)}</span>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="text-xs font-semibold text-foreground">
+              PR will be created only for the balance: {qty(balance)}
+            </span>
+            <span>
+              {held !== null && held > 0
+                ? `Analysis on the balance quantity only, after ${holding.charAt(0).toLowerCase()}${holding.slice(1)}.`
+                : "No stock or open PO: the whole quantity is the balance."}
+            </span>
+            {balanceValue !== null && (
+              <span className="text-foreground">Financial impact: {formatZAR(balanceValue)}</span>
+            )}
+          </>
+        )}
+        {lasts && <span>{lasts}</span>}
+        <span>{costText}</span>
+      </div>
+    </div>
+  )
+}
+
 /**
  * What taking the suggestion saves on the row, under the choice: the rand
  * amount and the sum behind it. Dimmed when the requester keeps their own
@@ -565,12 +663,16 @@ function SavingStrip({
   saving,
   price,
   ownChosen,
+  covered = false,
 }: {
   saving: LineSaving | null
   price: number | null
   ownChosen: boolean
+  /** Stock and open PO cover the request: the impact panel already says nothing is bought. */
+  covered?: boolean
 }) {
   if (saving === null || saving.units === null) return null
+  if (saving.units === 0 && covered) return null
   if (saving.units === 0) {
     return <span className="text-[11px] text-muted-foreground">No saving: you need no more than the suggestion.</span>
   }

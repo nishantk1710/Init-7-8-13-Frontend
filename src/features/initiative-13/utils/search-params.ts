@@ -58,6 +58,13 @@ export type I13SearchParams = {
   /** Ledger screen, both views: created on or after / on or before (`YYYY-MM-DD`, 10 Dec 2026). */
   createdFrom?: string
   createdTo?: string
+  /** Ledger screen, reservations view: required (RESB-BDTER) on or after / before -- future lines (user review, Dec 2026). */
+  requiredFrom?: string
+  requiredTo?: string
+  /** GR not issued: months since the last goods receipt (`UP_TO_3M`, `3_TO_6M`, `6_TO_12M`, `OVER_12M`). */
+  ageBand?: string
+  /** GR not issued: `yes` keeps lines past their due date. */
+  outstanding?: string
   /** Dashboard, Acquired vs required tab: `ASSISTANT` or `SAP` (old links; the tab now shows both tables). */
   source?: string
   /** Dashboard, Acquired vs required tab: one row status (`NOT_ISSUED`, `PARTIALLY_ISSUED`, ...). */
@@ -113,6 +120,10 @@ export function parseSearchParams(raw: RawSearchParams): I13SearchParams {
     verdict: single(raw.verdict),
     createdFrom: isoDay(single(raw.createdFrom)),
     createdTo: isoDay(single(raw.createdTo)),
+    requiredFrom: isoDay(single(raw.requiredFrom)),
+    requiredTo: isoDay(single(raw.requiredTo)),
+    ageBand: single(raw.ageBand),
+    outstanding: single(raw.outstanding),
     source: single(raw.source),
     planStatus: single(raw.planStatus),
     overdue: single(raw.overdue),

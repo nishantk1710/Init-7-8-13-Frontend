@@ -76,6 +76,7 @@ import {
   type Zmm065Upload,
   type Zmm065UploadResult,
   type Zmm065Validation,
+  GRNI_AGE_BANDS,
 } from "@/lib/api/i13-types"
 import {
   mergeJustifications,
@@ -1227,6 +1228,9 @@ function toGrniEntry(raw: RawRecord): GrniEntry {
     nextPlannedIssueDate: str(raw.next_planned_issue_date),
     nextPlannedIssueQuantity: toNumber(raw.next_planned_issue_quantity as string) ?? null,
     utilisationStatus: oneOf(raw.utilisation_status as string, LEDGER_UTILISATION_STATUSES, "NOT_ISSUED"),
+    ageBand: GRNI_AGE_BANDS.find((band) => band === raw.age_band) ?? null,
+    dueDate: str(raw.due_date),
+    outstanding: typeof raw.outstanding === "boolean" ? raw.outstanding : null,
   }
 }
 
@@ -1238,6 +1242,10 @@ export function getI13Grni(params?: {
   plant?: string
   material?: string
   minDays?: number
+  /** Months since the last goods receipt (user review, Dec 2026). */
+  ageBand?: string
+  /** True: only lines past their due date. */
+  outstanding?: boolean
   limit?: number
   offset?: number
 }): Promise<ApiList<GrniEntry>> {
@@ -1245,6 +1253,8 @@ export function getI13Grni(params?: {
     plant: params?.plant,
     material: params?.material,
     min_days: params?.minDays,
+    age_band: params?.ageBand,
+    outstanding: params?.outstanding,
     limit: params?.limit ?? 500,
     offset: params?.offset,
   })
@@ -1410,6 +1420,9 @@ export function getI13ReservationLedgerList(params?: {
   /** Created (RESB-CRDAT) on or after / on or before, `YYYY-MM-DD`, inclusive. */
   createdFrom?: string
   createdTo?: string
+  /** Required (RESB-BDTER) on or after / on or before, inclusive. Not on the imported copy (`source`). */
+  requiredFrom?: string
+  requiredTo?: string
   /** With `source` only: one verdict bucket (`disagree`, `covered`, `no-concern`, `ai`, `not-judged`). */
   verdict?: string
   /** `prod`: the imported copy of that environment's ledger, with verdicts (Reservations tab only). */
@@ -1426,6 +1439,9 @@ export function getI13ReservationLedgerList(params?: {
     ai: params?.ai,
     created_from: params?.createdFrom,
     created_to: params?.createdTo,
+    // The imported copy keeps no requirement date: the backend refuses the range there.
+    required_from: params?.source ? undefined : params?.requiredFrom,
+    required_to: params?.source ? undefined : params?.requiredTo,
     verdict: params?.source ? params?.verdict : undefined,
     source: params?.source,
     limit: params?.limit ?? 1000,
