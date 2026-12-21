@@ -19,16 +19,25 @@ import {
   type MaterialCounts,
   type MaterialMovement,
 } from "@/lib/api/materials"
+import { OAR_MRP_TYPES, PLANNED_MRP_TYPE } from "@/lib/material-scope"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn, formatCount } from "@/lib/utils"
 
 const ALL = "all"
 const DEBOUNCE_MS = 400
+/** The MRP types always offered: the OAR ones (ND, PD) and the planned one (VB), from the shared scope config. */
+const FIXED_MRP_TYPES: readonly string[] = [...OAR_MRP_TYPES, PLANNED_MRP_TYPE]
+
 /** The in-scope plants (the backend's app/shared/plant_scope.py). */
 const PLANTS = ["1300", "1500"] as const
 
 /** Focus in the page's action blue rather than the theme's indigo ring, on the search box and the dropdowns. */
 const FOCUS_BLUE = "focus-visible:border-action focus-visible:ring-action/30"
+
+/** The open menus in the same blue: their outline, and the highlighted and ticked item. */
+const MENU_BLUE = "outline-action/40"
+const ITEM_BLUE =
+  "focus:bg-action/10 focus:text-action not-data-[variant=destructive]:focus:**:text-action data-selected:text-action"
 
 /** The same action-blue outline the audit trail's Export and Clear filters use. */
 const ACTION_BUTTON =
@@ -94,16 +103,16 @@ export function MaterialsFilterBar({
       filters.movement
   )
 
-  // The types the counts found, plus the chosen one if it has no rows under
-  // the other filters, so the trigger still names it.
-  const mrpTypes = counts?.mrpTypes ?? []
-  // The MRP types come with the counts; until they do there is nothing to offer, so the menu is closed
-  // rather than opening empty.
-  const mrpTypesLoading = !filters.mrpType && mrpTypes.length === 0
-  const mrpTypeChoices =
-    filters.mrpType && !mrpTypes.some((t) => t.mrpType === filters.mrpType)
-      ? [...mrpTypes, { mrpType: filters.mrpType, count: 0 }]
-      : mrpTypes
+  // The MRP types the client asked for are always offered -- the OAR ones and the planned one, from the shared scope
+  // config -- so the menu is never empty, even while the counts are on their way. Any other type SAP holds (the
+  // counts name them) follows, and so does the chosen one if it has no rows under the other filters. A type's count
+  // shows once the backend has sent it.
+  const mrpTypeCounts = new Map((counts?.mrpTypes ?? []).map((t) => [t.mrpType, t.count]))
+  const mrpTypeNames = [...new Set<string>([...FIXED_MRP_TYPES, ...mrpTypeCounts.keys(), ...(filters.mrpType ? [filters.mrpType] : [])])]
+  const mrpTypeChoices = mrpTypeNames.map((mrpType) => ({
+    mrpType,
+    count: counts ? (mrpTypeCounts.get(mrpType) ?? 0) : undefined,
+  }))
 
   async function handleExport() {
     setExporting(true)
@@ -159,9 +168,9 @@ export function MaterialsFilterBar({
           <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="OAR, Non-OAR and movement">
             <SelectValue placeholder="All">{() => kindLabel}</SelectValue>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className={MENU_BLUE}>
             {kindChoices.map((choice) => (
-              <SelectItem key={choice.value} value={choice.value}>
+              <SelectItem key={choice.value} value={choice.value} className={ITEM_BLUE}>
                 <span className="font-medium">{choice.label}</span>
                 {choice.count !== undefined && (
                   <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
@@ -187,10 +196,12 @@ export function MaterialsFilterBar({
               {(v: string) => (v === ALL ? "Plant" : sapPlantLabel(v))}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>All plants</SelectItem>
+          <SelectContent className={MENU_BLUE}>
+            <SelectItem value={ALL} className={ITEM_BLUE}>
+              All plants
+            </SelectItem>
             {PLANTS.map((plant) => (
-              <SelectItem key={plant} value={plant}>
+              <SelectItem key={plant} value={plant} className={ITEM_BLUE}>
                 {sapPlantLabel(plant)}
               </SelectItem>
             ))}
@@ -200,7 +211,6 @@ export function MaterialsFilterBar({
 
       <div className="w-full sm:w-44">
         <Select
-          disabled={mrpTypesLoading}
           value={filters.mrpType ?? ALL}
           onValueChange={(v) => {
             const next = v ?? ALL
@@ -209,17 +219,19 @@ export function MaterialsFilterBar({
         >
           <SelectTrigger className={cn("h-9 w-full", FOCUS_BLUE)} aria-label="MRP type">
             <SelectValue placeholder="MRP type">
-              {(v: string) =>
-                v !== ALL ? `MRP type ${v}` : mrpTypesLoading ? "Loading MRP types…" : "MRP type"
-              }
+              {(v: string) => (v === ALL ? "MRP type" : `MRP type ${v}`)}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>All MRP types</SelectItem>
+          <SelectContent className={MENU_BLUE}>
+            <SelectItem value={ALL} className={ITEM_BLUE}>
+              All MRP types
+            </SelectItem>
             {mrpTypeChoices.map(({ mrpType, count }) => (
-              <SelectItem key={mrpType} value={mrpType}>
+              <SelectItem key={mrpType} value={mrpType} className={ITEM_BLUE}>
                 <span className="font-medium">{mrpType}</span>
-                <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{formatCount(count)}</span>
+                {count !== undefined && (
+                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{formatCount(count)}</span>
+                )}
               </SelectItem>
             ))}
           </SelectContent>
@@ -239,10 +251,12 @@ export function MaterialsFilterBar({
               {(v: string) => (v === ALL ? "Criticality" : TIER_LABEL[v as CriticalityTier])}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>All criticality</SelectItem>
+          <SelectContent className={MENU_BLUE}>
+            <SelectItem value={ALL} className={ITEM_BLUE}>
+              All criticality
+            </SelectItem>
             {tierChoices.map(({ criticality, count }) => (
-              <SelectItem key={criticality} value={criticality}>
+              <SelectItem key={criticality} value={criticality} className={ITEM_BLUE}>
                 <span className="font-medium">{TIER_LABEL[criticality]}</span>
                 {count !== undefined && (
                   <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{formatCount(count)}</span>
