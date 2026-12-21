@@ -224,6 +224,8 @@ export interface SizingInfo {
   donorReference: { rop: number | null; maxStock: number | null; label: string } | null
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   showDonors: boolean
+  /** The approval roles that may answer a criticality review (a backend policy setting). */
+  reviewRoles: string[]
 }
 
 export interface Recommendation {

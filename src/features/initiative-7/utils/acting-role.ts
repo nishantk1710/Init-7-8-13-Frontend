@@ -48,22 +48,23 @@ export function resolveActingRole({ roles, authEnabled, pendingRole, testLoginRo
 }
 
 export interface ReviewActingRoleInput extends Omit<ActingRoleInput, "pendingRole"> {
-  /** The approval route of the recommendation under review (GET .../workflow-state), first role first. */
-  route: readonly string[]
+  /** The roles that may answer a criticality review (the backend's `criticality_review_roles` policy, sent as
+   * `sizing.review_roles`), first role first. It is a business setting, not the approval route. */
+  allowedRoles: readonly string[]
 }
 
 /**
- * The role to claim when answering a criticality review. The backend refuses a role that is not in the recommendation's
- * own route, so the first role of the route that the person holds is preferred; with none, the usual choice
- * (resolveActingRole) -- and the backend says no.
+ * The role to claim when answering a criticality review. The backend refuses a role that is not one of the allowed review
+ * roles, so the first allowed role the person holds is preferred; with none, the usual choice (resolveActingRole) -- and the
+ * backend says no.
  */
-export function resolveReviewRole({ route, ...rest }: ReviewActingRoleInput): ApiApprovalRole {
+export function resolveReviewRole({ allowedRoles, ...rest }: ReviewActingRoleInput): ApiApprovalRole {
   if (rest.testLoginRole) return rest.testLoginRole
   if (rest.authEnabled) {
-    const heldInRoute = route.find(
+    const held = allowedRoles.find(
       (role) => role in ENTRA_ROLE_FOR_APPROVAL_ROLE && rest.roles.includes(ENTRA_ROLE_FOR_APPROVAL_ROLE[role as ApiApprovalRole]),
     )
-    if (heldInRoute) return heldInRoute as ApiApprovalRole
+    if (held) return held as ApiApprovalRole
   }
-  return resolveActingRole({ ...rest, pendingRole: route[0] ?? null })
+  return resolveActingRole({ ...rest, pendingRole: allowedRoles[0] ?? null })
 }

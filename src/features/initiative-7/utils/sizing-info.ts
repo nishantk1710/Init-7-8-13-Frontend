@@ -14,6 +14,10 @@ import type {
 import type { CriticalityChoice, Recommendation, SizingInfo, SizingShadow } from "@/features/initiative-7/types/inventory"
 
 export const CRITICALITY_REVIEW_ACTION = "CRITICALITY_REVIEW"
+
+/** The roles the backend allows to answer a criticality review unless its setting says otherwise. Used only when a payload
+ * does not carry `sizing.review_roles`; the backend is what enforces it. */
+export const DEFAULT_REVIEW_ROLES = ["Inventory Controller", "Engineering Head"] as const
 /** The backend status of a criticality review answered "Normal": displayed as "Closed". */
 export const DOWNGRADE_RECOMMENDED_STATUS = "DOWNGRADE_RECOMMENDED"
 
@@ -62,6 +66,7 @@ export function mapSizingInfo(api: ApiSizingInfo | null | undefined): SizingInfo
       ? { rop: num(api.donor_reference.rop), maxStock: num(api.donor_reference.max_stock), label: api.donor_reference.label }
       : null,
     showDonors: api.show_donors ?? false,
+    reviewRoles: api.review_roles && api.review_roles.length > 0 ? api.review_roles : [...DEFAULT_REVIEW_ROLES],
   }
 }
 
@@ -159,11 +164,14 @@ export function reviewPanelProps(rec: ReviewRow & Pick<Recommendation, "sizing">
   pending: boolean
   insuranceMinRop: number | null
   insuranceMinMax: number | null
+  /** The roles that may answer the review (the backend's policy). */
+  roles: readonly string[]
 } {
   return {
     pending: isCriticalityReviewPending(rec),
     insuranceMinRop: rec.sizing?.insuranceMinRop ?? null,
     insuranceMinMax: rec.sizing?.insuranceMinMax ?? null,
+    roles: rec.sizing?.reviewRoles ?? DEFAULT_REVIEW_ROLES,
   }
 }
 

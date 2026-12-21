@@ -153,6 +153,8 @@ export interface ApiSizingInfo {
   donor_reference: { rop: ApiDecimal | null; max_stock: ApiDecimal | null; label: string } | null
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   show_donors: boolean
+  /** The approval roles that may answer a criticality review (a backend policy setting). Optional: older payloads omit it. */
+  review_roles?: string[]
 }
 
 /** One row of GET /recommendations -- see RecommendationSummary.
@@ -513,6 +515,8 @@ export interface ApiCriticalityDowngradeItem {
 }
 
 export interface ApiCriticalityDowngradeList {
+  /** When the last pipeline run rebuilt the results behind this list (ISO). The list is what that run saw, not live SAP. */
+  as_of?: string | null
   items: ApiCriticalityDowngradeItem[]
   total: number
   page: number

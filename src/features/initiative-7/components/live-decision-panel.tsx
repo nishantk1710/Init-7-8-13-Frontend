@@ -47,6 +47,7 @@ import {
   ledgerActionLabel,
   submitBlockedByReview,
   type DowngradeSummary,
+  DEFAULT_REVIEW_ROLES,
 } from "@/features/initiative-7/utils/sizing-info"
 import {
   decisionPanelMode,
@@ -112,7 +113,7 @@ export function LiveDecisionActions({
   currentValues?: StockParameters
   /** A critical material with no usable history waits for a reviewer to say whether it is a production stopper. Until
    * then nothing can be submitted. `pending` is isCriticalityReviewPending(rec); the insurance minimum is the one offered. */
-  review?: { pending: boolean; insuranceMinRop: number | null; insuranceMinMax: number | null }
+  review?: { pending: boolean; insuranceMinRop: number | null; insuranceMinMax: number | null; roles?: readonly string[] }
   /** The summary of a criticality review answered "Normal" (the Closed status), shown instead of any action. */
   closed?: DowngradeSummary | null
 }) {
@@ -249,7 +250,7 @@ export function LiveDecisionActions({
     const reviewRole = resolveReviewRole({
       roles,
       authEnabled,
-      route: workflow?.route ?? [],
+      allowedRoles: review?.roles ?? DEFAULT_REVIEW_ROLES,
       testLoginRole: testLoginApprovalRole() as ApiApprovalRole | null,
     })
     return (

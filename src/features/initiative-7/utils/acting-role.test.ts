@@ -36,22 +36,27 @@ describe("resolveActingRole", () => {
 })
 
 describe("resolveReviewRole", () => {
-  const route = ["Inventory Controller", "Engineering Head", "Plant Head", "Commercial Head"]
-  const reviewBase = { authEnabled: true, testLoginRole: null, route } as const
+  const allowedRoles = ["Inventory Controller", "Engineering Head"]
+  const reviewBase = { authEnabled: true, testLoginRole: null, allowedRoles } as const
 
-  it("claims the first role of the recommendation's own route the person holds", () => {
+  it("claims the first allowed review role the person holds", () => {
     expect(
       resolveReviewRole({ ...reviewBase, roles: [ROLES.PLANT_HEAD, ROLES.ENGINEERING_HEAD] }),
     ).toBe("Engineering Head")
   })
 
-  it("prefers a role in the route over an earlier one outside it (the backend refuses a role not in the route)", () => {
+  it("prefers an allowed role over an earlier one that is not allowed (the backend refuses it)", () => {
     expect(
-      resolveReviewRole({ ...reviewBase, roles: [ROLES.END_USER, ROLES.PLANT_HEAD] }),
-    ).toBe("Plant Head")
+      resolveReviewRole({ ...reviewBase, roles: [ROLES.END_USER, ROLES.ENGINEERING_HEAD] }),
+    ).toBe("Engineering Head")
   })
 
-  it("falls back to the usual choice when nothing held is in the route, and the backend says no", () => {
+  it("does not claim a role that is held but not allowed to answer a review", () => {
+    expect(resolveReviewRole({ ...reviewBase, roles: [ROLES.PLANT_HEAD] })).toBe("Plant Head") // the usual choice; the backend says no
+    expect(resolveReviewRole({ ...reviewBase, allowedRoles: ["Plant Head"], roles: [ROLES.ENGINEERING_HEAD, ROLES.PLANT_HEAD] })).toBe("Plant Head")
+  })
+
+  it("falls back to the usual choice when nothing held is an allowed role, and the backend says no", () => {
     expect(resolveReviewRole({ ...reviewBase, roles: [ROLES.END_USER] })).toBe("End User")
     expect(resolveReviewRole({ ...reviewBase, roles: [] })).toBe("End User")
   })
@@ -65,7 +70,7 @@ describe("resolveReviewRole", () => {
   })
 
   it("copes with a route it does not know yet", () => {
-    expect(resolveReviewRole({ ...reviewBase, route: [], roles: [ROLES.PLANT_HEAD] })).toBe("Plant Head")
-    expect(resolveReviewRole({ ...reviewBase, route: ["Somebody New"], roles: [ROLES.PLANT_HEAD] })).toBe("Plant Head")
+    expect(resolveReviewRole({ ...reviewBase, allowedRoles: [], roles: [ROLES.PLANT_HEAD] })).toBe("Plant Head")
+    expect(resolveReviewRole({ ...reviewBase, allowedRoles: ["Somebody New"], roles: [ROLES.PLANT_HEAD] })).toBe("Plant Head")
   })
 })

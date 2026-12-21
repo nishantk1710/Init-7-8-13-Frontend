@@ -5,6 +5,7 @@ import type { Recommendation, SizingInfo } from "@/features/initiative-7/types/i
 import {
   canConfirmCriticalityReview,
   criticalityChoiceOptions,
+  DEFAULT_REVIEW_ROLES,
   downgradeSummary,
   fallbackChainText,
   isCriticalityReviewPending,
@@ -97,6 +98,7 @@ describe("mapSizingInfo", () => {
       shadow: [{ method: "oar_model", status: "SIZED", rop: 15, maxStock: 43, note: null }],
       donorReference: { rop: 12, maxStock: 30, label: "From similar materials." },
       showDonors: true,
+      reviewRoles: ["Inventory Controller", "Engineering Head"],
     })
   })
 
@@ -248,6 +250,23 @@ describe("downgradeSummary", () => {
   })
 })
 
+describe("who may answer a criticality review", () => {
+  it("takes the roles the backend sends", () => {
+    expect(mapSizingInfo(apiSizing({ review_roles: ["Plant Head"] }))?.reviewRoles).toEqual(["Plant Head"])
+  })
+
+  it("falls back to the default roles when an older payload has none (the backend is what enforces it)", () => {
+    expect(mapSizingInfo(apiSizing())?.reviewRoles).toEqual([...DEFAULT_REVIEW_ROLES])
+    expect(mapSizingInfo(apiSizing({ review_roles: [] }))?.reviewRoles).toEqual(["Inventory Controller", "Engineering Head"])
+  })
+
+  it("hands the allowed roles to the review panel, with the defaults when there is no sizing block", () => {
+    const rec = { rawStatus: "NOT_EVALUABLE", sizingAction: "CRITICALITY_REVIEW", criticalityReviewChoice: null }
+    expect(reviewPanelProps({ ...rec, sizing: sizing({ reviewRoles: ["Plant Head"] }) }).roles).toEqual(["Plant Head"])
+    expect(reviewPanelProps({ ...rec, sizing: undefined }).roles).toEqual([...DEFAULT_REVIEW_ROLES])
+  })
+})
+
 describe("what the review panel shows", () => {
   it("shows the similar-materials list only where the backend says donors belong", () => {
     expect(showSimilarMaterials({ sizing: sizing({ showDonors: true }) })).toBe(true)
@@ -278,8 +297,13 @@ describe("what the review panel shows", () => {
         rawStatus: "NOT_EVALUABLE",
         sizing: sizing({ insuranceMinRop: 0, insuranceMinMax: 1 }),
       }),
-    ).toEqual({ pending: true, insuranceMinRop: 0, insuranceMinMax: 1 })
-    expect(reviewPanelProps({ rawStatus: "READY_FOR_REVIEW" })).toEqual({ pending: false, insuranceMinRop: null, insuranceMinMax: null })
+    ).toEqual({ pending: true, insuranceMinRop: 0, insuranceMinMax: 1, roles: ["Inventory Controller", "Engineering Head"] })
+    expect(reviewPanelProps({ rawStatus: "READY_FOR_REVIEW" })).toEqual({
+      pending: false,
+      insuranceMinRop: null,
+      insuranceMinMax: null,
+      roles: [...DEFAULT_REVIEW_ROLES],
+    })
   })
 })
 
