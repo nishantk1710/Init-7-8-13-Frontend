@@ -52,6 +52,8 @@ export interface MaterialCounts {
   total: number
   oar: number
   nonOar: number
+  /** False while the backend is still reading the goods-movement history: no movement bands (and no counts) yet. */
+  movementReady: boolean
   /** Rows per movement band, for the Fast / Slow / Non moving choices. */
   fast: number
   slow: number
@@ -147,6 +149,8 @@ export async function getMaterialCounts(params: MaterialFilterParams): Promise<M
     total: toCount(raw.total),
     oar: toCount(raw.oar),
     nonOar: toCount(raw.non_oar),
+    // A backend that does not send the field has the bands from the start.
+    movementReady: raw.movement_ready !== false,
     fast: toCount(raw.fast),
     slow: toCount(raw.slow),
     nonMoving: toCount(raw.non_moving),

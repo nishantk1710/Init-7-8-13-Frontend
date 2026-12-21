@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { connection } from "next/server"
 
 import { MaterialsFilterBar } from "@/components/materials/materials-filters"
-import { MaterialsLoadingSkeleton } from "@/components/materials/materials-loading"
+import { MaterialsExtrasLoading, MaterialsLoadingSkeleton } from "@/components/materials/materials-loading"
 import { materialsHref, type MaterialsFilters } from "@/components/materials/materials-params"
 import { MaterialsTable } from "@/components/materials/materials-table"
 import { AlertBanner } from "@/components/shared/alert-banner"
@@ -71,6 +71,10 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
     redirect(materialsHref({ ...filters, page: pageCountOf(total, DEFAULT_PAGE_SIZE) }))
   }
 
+  // The backend serves the list first and reads criticality and movement after it; until they land those two
+  // columns hold placeholders and the page asks again by itself.
+  const extrasLoading = counts !== null && !counts.movementReady
+
   const filtered = Boolean(
     filters.search ||
       filters.plant ||
@@ -108,7 +112,8 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
           />
         ) : (
           <>
-            <MaterialsTable rows={rows} />
+            <MaterialsTable rows={rows} extrasLoading={extrasLoading} />
+            {extrasLoading && <MaterialsExtrasLoading />}
             <div className="flex flex-col gap-1">
               <TablePagination
                 page={filters.page}
