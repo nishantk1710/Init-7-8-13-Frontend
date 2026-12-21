@@ -18,22 +18,7 @@ import { useEffect, useState } from "react"
 import { fetchRecommendations, fetchWorkflowState } from "@/features/initiative-7/services/i7-api"
 import type { ApiWorkflowStateResponse } from "@/features/initiative-7/types/api"
 import type { Recommendation } from "@/features/initiative-7/types/inventory"
-
-/** The backend's own submitted-state statuses -- everything that has left
- * READY_FOR_REVIEW and entered (or finished) the approval chain. Matches
- * i7-api.ts's mapStatus reduction: PENDING_APPROVAL/HELD -> "In Approval",
- * APPROVED/SAP_EXECUTION_PENDING -> "Approved", REJECTED -> "Rejected",
- * SENT_BACK -> "Returned", ADJUSTED -> "In Approval". */
-const SUBMITTED_STATUSES = [
-  "PENDING_APPROVAL",
-  "HELD",
-  "APPROVED",
-  "REJECTED",
-  "SENT_BACK",
-  "ADJUSTED",
-  "SAP_EXECUTION_PENDING",
-  "SAP_EXECUTED",
-]
+import { SUBMITTED_STATUSES } from "@/features/initiative-7/utils/approval-queue-statuses"
 
 const LIVE_APPROVALS_PAGE_SIZE = 200
 

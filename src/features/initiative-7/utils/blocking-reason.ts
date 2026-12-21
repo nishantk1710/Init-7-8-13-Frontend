@@ -22,6 +22,10 @@ const PLAIN_REASONS: Record<string, string> = {
     "A month in this material's recent history is missing or incomplete in the SAP data, so its history cannot be assessed. OAR stock recommendations are not generated until the data is corrected.",
   HISTORY_STATUS_UNKNOWN:
     "The consumption history of this material is not known. OAR stock recommendations are not generated.",
+  // Sized from the material's own usage: a critical material with no usable history has no value until a reviewer
+  // says whether it really is a production stopper.
+  CRITICALITY_REVIEW:
+    "A reviewer has to say whether this part is a production stopper before anything can be recommended for it.",
   SERVICE_LEVEL_UNSET:
     "The service level for this criticality has not been signed off, so Min-Max values could not be calculated.",
 }

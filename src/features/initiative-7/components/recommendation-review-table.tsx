@@ -24,6 +24,7 @@ import { LiveDecisionActions } from "@/features/initiative-7/components/live-dec
 import { useLiveRecommendation } from "@/features/initiative-7/hooks/use-live-recommendations"
 import type { Recommendation } from "@/features/initiative-7/types/inventory"
 import { hasRealCircuit } from "@/features/initiative-7/utils/circuit"
+import { downgradeSummary, isCriticalityReviewPending, reviewPanelProps } from "@/features/initiative-7/utils/sizing-info"
 import { sortByValueChangeDirection, valueChangeView, type ValueChangeSort } from "@/features/initiative-7/utils/value-change"
 
 const COLUMN_COUNT = 11 // every column, with the optional Circuit, Confidence and Min-Max conversion ones counted
@@ -41,6 +42,7 @@ const STATUS_TONE: Record<Recommendation["status"], "default" | "success" | "war
   Rejected: "danger",
   Returned: "warning",
   Implemented: "success",
+  Closed: "default",
 }
 
 const STATUS_LABEL: Partial<Record<Recommendation["status"], string>> = {
@@ -171,6 +173,8 @@ function LiveExpandedRecommendationPanel({
           canRequestAgain={detail.oarConversion?.conversionEligibility === "NOT_ELIGIBLE"}
           rejectionReason={detail.rejectionReason}
           currentValues={detail.recommended}
+          review={reviewPanelProps(detail)}
+          closed={downgradeSummary(detail)}
         />
       }
     />
@@ -387,9 +391,12 @@ export function RecommendationReviewTable({
                       <RopChangeCell rec={rec} liveDetail={liveDetails[rec.id]} />
                     </TableCell>
                     <TableCell>
-                      <StatusBadge tone={STATUS_TONE[rec.status]}>
-                        {STATUS_LABEL[rec.status] ?? rec.status}
-                      </StatusBadge>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <StatusBadge tone={STATUS_TONE[rec.status]}>
+                          {STATUS_LABEL[rec.status] ?? rec.status}
+                        </StatusBadge>
+                        {isCriticalityReviewPending(rec) && <StatusBadge tone="warning">Review criticality</StatusBadge>}
+                      </div>
                     </TableCell>
                     {showConfidence && (
                       <TableCell>

@@ -27,6 +27,10 @@ import {
   adoptionPageStatus,
   mapAdoptionListItem,
   mapSummaryToRecommendation,
+  fetchCriticalityDowngrades,
+  fetchCriticalityDowngradesExcelBlob,
+  fetchSizingMethod,
+  submitCriticalityReview,
 } from "./i7-api"
 import type {
   ApiAdoptionListItem,
@@ -35,6 +39,7 @@ import type {
   ApiQuarterlyReportListResponse,
   ApiRecommendationDetail,
   ApiRecommendationSummary,
+  ApiSizingInfo,
 } from "@/features/initiative-7/types/api"
 
 function summaryFixture(overrides: Partial<ApiRecommendationSummary> = {}): ApiRecommendationSummary {
@@ -1384,5 +1389,222 @@ describe("a list row the history gate blocked says why", () => {
   it("keeps the generic line for a NOT_EVALUABLE row that carries no reason", () => {
     const rec = mapSummaryToRecommendation(summaryFixture({ status: "NOT_EVALUABLE" }))
     expect(rec.factors).toEqual([{ label: "Blocked", detail: "Not yet evaluated by the backend." }])
+  })
+})
+
+
+// --- Sizing methods and the criticality review (Phase 6) ----------------------------------------------------------------
+
+const sizingBlock: ApiSizingInfo = {
+  method_requested: "oar_statistic",
+  method_used: "oar_statistic",
+  model_type: null,
+  model_version: null,
+  fallback_chain: [],
+  history_tier: "SPARSE",
+  demand_pattern: "INTERMITTENT",
+  lead_time_source: "PLIFZ",
+  review_flags: ["MAX_ABOVE_12M_USAGE"],
+  action: null,
+  values_source: "SIZED",
+  insurance_min_rop: null,
+  insurance_min_max: null,
+  criticality_review: null,
+  reason: "Based on this material's own usage: 2 issues over 12 months.",
+  key_values: [{ label: "Variability cover", value: "0.83" }],
+  shadow: [],
+  donor_reference: null,
+  show_donors: false,
+}
+
+describe("the sizing fields on a list row", () => {
+  it("maps them when the backend sends them", () => {
+    const rec = mapSummaryToRecommendation(
+      summaryFixture({
+        status: "NOT_EVALUABLE",
+        sizing_method_used: "oar_statistic",
+        sizing_review_flags: ["CRITICALITY_REVIEW"],
+        sizing_action: "CRITICALITY_REVIEW",
+        criticality_review_choice: null,
+        values_source: null,
+      }),
+    )
+    expect(rec).toMatchObject({
+      rawStatus: "NOT_EVALUABLE",
+      sizingMethodUsed: "oar_statistic",
+      sizingReviewFlags: ["CRITICALITY_REVIEW"],
+      sizingAction: "CRITICALITY_REVIEW",
+      criticalityReviewChoice: null,
+      valuesSource: null,
+    })
+  })
+
+  it("maps an old payload without them to nothing, never a guessed method", () => {
+    const rec = mapSummaryToRecommendation(summaryFixture())
+    expect(rec).toMatchObject({
+      rawStatus: "READY_FOR_REVIEW",
+      sizingMethodUsed: null,
+      sizingReviewFlags: [],
+      sizingAction: null,
+      criticalityReviewChoice: null,
+      valuesSource: null,
+    })
+    expect(rec.sizing).toBeUndefined()
+  })
+
+  it("carries the reviewer's choice and where the values came from", () => {
+    const rec = mapSummaryToRecommendation(
+      summaryFixture({ status: "READY_FOR_REVIEW", criticality_review_choice: "INSURANCE_MINIMUM", values_source: "INSURANCE_MINIMUM" }),
+    )
+    expect(rec.criticalityReviewChoice).toBe("INSURANCE_MINIMUM")
+    expect(rec.valuesSource).toBe("INSURANCE_MINIMUM")
+  })
+})
+
+describe("the sizing block on a detail", () => {
+  it("is mapped, with the sizing fields beside it", () => {
+    const rec = mapDetailToRecommendation(
+      detailFixture({ sizing: sizingBlock, sizing_method_used: "oar_statistic", sizing_review_flags: ["MAX_ABOVE_12M_USAGE"] }),
+    )
+    expect(rec.rawStatus).toBe("READY_FOR_REVIEW")
+    expect(rec.sizingMethodUsed).toBe("oar_statistic")
+    expect(rec.sizingReviewFlags).toEqual(["MAX_ABOVE_12M_USAGE"])
+    expect(rec.sizing).toMatchObject({
+      methodUsed: "oar_statistic",
+      historyTier: "SPARSE",
+      reason: "Based on this material's own usage: 2 issues over 12 months.",
+      keyValues: [{ label: "Variability cover", value: "0.83" }],
+      showDonors: false,
+    })
+  })
+
+  it("is absent for a stock item, and for an old payload", () => {
+    expect(mapDetailToRecommendation(detailFixture({ sizing: null })).sizing).toBeUndefined()
+    const old = mapDetailToRecommendation(detailFixture())
+    expect(old.sizing).toBeUndefined()
+    expect(old).toMatchObject({ sizingMethodUsed: null, sizingReviewFlags: [], sizingAction: null, valuesSource: null })
+  })
+
+  it("reads a closed criticality downgrade: Closed, with who decided and why", () => {
+    const rec = mapDetailToRecommendation(
+      detailFixture({
+        status: "DOWNGRADE_RECOMMENDED",
+        sizing: {
+          ...sizingBlock,
+          criticality_review: { choice: "NORMAL", decided_by: "alice", decided_at: "2026-12-22T10:00:00Z", comment: "a spare, not a stopper" },
+        },
+        criticality_review_choice: "NORMAL",
+      }),
+    )
+    expect(rec.status).toBe("Closed")
+    expect(rec.rawStatus).toBe("DOWNGRADE_RECOMMENDED")
+    expect(rec.sizing?.criticalityReview).toEqual({
+      choice: "NORMAL",
+      decidedBy: "alice",
+      decidedAt: "2026-12-22T10:00:00Z",
+      comment: "a spare, not a stopper",
+    })
+  })
+})
+
+describe("the Closed status", () => {
+  it("is the display status of a criticality downgrade, and nothing else maps to it", () => {
+    expect(mapStatus("DOWNGRADE_RECOMMENDED")).toBe("Closed")
+    expect(mapStatus("REJECTED")).toBe("Rejected")
+    expect(mapStatus("NOT_EVALUABLE")).toBe("Pending Review")
+    expect(mapStatus("SOMETHING_NEW")).toBe("Pending Review")
+  })
+
+  it("is on the list row too", () => {
+    expect(mapSummaryToRecommendation(summaryFixture({ status: "DOWNGRADE_RECOMMENDED" })).status).toBe("Closed")
+  })
+
+  it("is a status the filter offers and the backend accepts as a status group", async () => {
+    const { RECOMMENDATION_STATUSES } = await import("@/features/initiative-7/types/inventory")
+    expect(RECOMMENDATION_STATUSES).toContain("Closed")
+    stubFetchJson({ items: [], total: 0, page: 1, page_size: 25 })
+    await fetchRecommendations({ statusGroup: "Closed" })
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/status_group=Closed/)
+  })
+})
+
+describe("submitCriticalityReview", () => {
+  it("POSTs the role, the choice and the comment -- and no user id", async () => {
+    stubFetchJson({
+      recommendation_id: "REC-OAR-1-1300",
+      status: "READY_FOR_REVIEW",
+      choice: "INSURANCE_MINIMUM",
+      decided_by: "alice",
+      decided_at: "2026-12-22T10:00:00Z",
+    })
+    const result = await submitCriticalityReview("REC-OAR-1-1300", "Inventory Controller", "INSURANCE_MINIMUM", "It stops the mill.")
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toMatch(/\/v1\/i7\/recommendations\/REC-OAR-1-1300\/criticality-review$/)
+    expect(init?.method).toBe("POST")
+    expect(JSON.parse(init?.body as string)).toEqual({
+      actor_role: "Inventory Controller",
+      choice: "INSURANCE_MINIMUM",
+      comment: "It stops the mill.",
+    })
+    expect(result).toMatchObject({ status: "READY_FOR_REVIEW", choice: "INSURANCE_MINIMUM", decided_by: "alice" })
+  })
+
+  it("encodes the id and surfaces the backend's own refusal", async () => {
+    stubFetchJson({ detail: "this recommendation is not waiting for a criticality review" }, false, 409)
+    await expect(submitCriticalityReview("REC/1", "Plant Head", "NORMAL", "x")).rejects.toMatchObject({ status: 409 })
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/recommendations\/REC%2F1\/criticality-review$/)
+  })
+})
+
+describe("fetchSizingMethod", () => {
+  it("reads GET /sizing-method", async () => {
+    const body = {
+      method: "oar_statistic",
+      model_type: "auto",
+      shadow: true,
+      lightgbm_enabled: false,
+      donor_fallback_enabled: false,
+      order_cycle_months: 3,
+      insurance_min_rop: 0,
+      insurance_min_max: 1,
+    }
+    stubFetchJson(body)
+    expect(await fetchSizingMethod()).toEqual(body)
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/\/v1\/i7\/sizing-method$/)
+  })
+})
+
+describe("the criticality changes for the inventory team", () => {
+  it("lists them with the plant and paging asked for", async () => {
+    stubFetchJson({ items: [], total: 0, page: 2, page_size: 50 })
+    await fetchCriticalityDowngrades({ plant: "1300", page: 2, pageSize: 50 })
+    const url = String(vi.mocked(fetch).mock.calls[0][0])
+    expect(url).toMatch(/\/recommendations\/criticality-downgrades\?/)
+    expect(url).toMatch(/plant=1300/)
+    expect(url).toMatch(/page=2/)
+    expect(url).toMatch(/page_size=50/)
+  })
+
+  it("asks for no query at all when nothing is chosen", async () => {
+    stubFetchJson({ items: [], total: 0, page: 1, page_size: 25 })
+    await fetchCriticalityDowngrades()
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/criticality-downgrades$/)
+  })
+
+  it("downloads the workbook under the name the backend gives it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        blob: async () => new Blob(["x"]),
+        headers: new Headers({ "Content-Disposition": 'attachment; filename="i7-criticality-changes-2026-12-22.xlsx"' }),
+      }),
+    )
+    vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:test" })
+    const { blobUrl, filename } = await fetchCriticalityDowngradesExcelBlob({ plant: "1500" })
+    expect(blobUrl).toBe("blob:test")
+    expect(filename).toBe("i7-criticality-changes-2026-12-22.xlsx")
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/criticality-downgrades\/export\?plant=1500$/)
   })
 })

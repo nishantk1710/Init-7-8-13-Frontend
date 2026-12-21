@@ -74,7 +74,8 @@ export interface DashboardFilterState {
    * OAR recommendation: "HIGH", "MEDIUM" or "LOW". Only OAR rows carry one. */
   confidence: string
   /** Live mode (Recommendations page, OAR only). The OAR -> Min-Max conversion decision:
-   * "ELIGIBLE" or "NOT_ELIGIBLE", as the backend stores it. Applied in SQL. */
+   * "ELIGIBLE" or "NOT_ELIGIBLE", as the backend stores it (the API also accepts "UNKNOWN"; this page does not offer it).
+   * Applied in SQL. */
   conversion: string
   /** Live mode only. Reconciliation result against SAP change-document
    * evidence (see use-live-adoption.ts) -- "Adopted" / "Partially adopted" /

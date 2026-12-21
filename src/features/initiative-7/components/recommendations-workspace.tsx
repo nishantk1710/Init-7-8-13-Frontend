@@ -15,6 +15,8 @@ import {
   DashboardFilters,
   type DashboardFilterState,
 } from "@/features/initiative-7/components/dashboard-filters"
+import { AdminSizingMethodLine } from "@/features/initiative-7/components/admin-sizing-method-line"
+import { CriticalityDowngradesExportButton } from "@/features/initiative-7/components/criticality-downgrades-export-button"
 import { MinMaxToOarWorkspace } from "@/features/initiative-7/components/min-max-to-oar-workspace"
 import { RecommendationTypeToggle } from "@/features/initiative-7/components/recommendation-type-toggle"
 import { isMinMaxToOarView, RECOMMENDATION_TOGGLE_OPTIONS } from "@/features/initiative-7/utils/reverse-conversion-query"
@@ -201,20 +203,26 @@ function LiveRecommendationsWorkspace({
         showCircuitFilter={hasRealCircuit(data ?? [])}
         mergeCriticalIntoHigh
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            // Same highlighted style as "Clear filters", beside it.
-            className="shrink-0 grow-0 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
-            onClick={exportExcel}
-            disabled={exportState === "preparing"}
-            title="Download the recommendations shown in the table (every page) as an Excel file"
-          >
-            <Download className="size-3.5" />
-            {exportState === "preparing" ? "Preparing Excel…" : "Export Excel"}
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              // Same highlighted style as "Clear filters", beside it.
+              className="shrink-0 grow-0 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"
+              onClick={exportExcel}
+              disabled={exportState === "preparing"}
+              title="Download the recommendations shown in the table (every page) as an Excel file"
+            >
+              <Download className="size-3.5" />
+              {exportState === "preparing" ? "Preparing Excel…" : "Export Excel"}
+            </Button>
+            {filters.type === "oar" && (
+              <CriticalityDowngradesExportButton plant={filters.plant !== ALL_FILTER ? filters.plant : undefined} />
+            )}
+          </>
         }
       />
+      <AdminSizingMethodLine />
       {exportError && (
         <p role="alert" className="text-xs text-destructive">
           {exportError}

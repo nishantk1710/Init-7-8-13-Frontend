@@ -24,13 +24,22 @@ export type DecisionPanelMode =
   /** Someone is waiting to decide. */
   | "awaiting-approval"
   | "rejected"
+  /** A critical material with no usable history, waiting for a reviewer to say whether it is a production stopper. */
+  | "review-pending"
+  /** A criticality review answered "Normal": closed, not rejected; nobody is waiting. */
+  | "closed"
   /** Every approver in the chain approved it. */
   | "chain-complete"
   /** No approver is waiting and the chain did not finish -- never claimed as complete. */
   | "no-pending-step"
 
-export function decisionPanelMode(rawStatus: string, pendingRole: string | null): DecisionPanelMode {
-  if (rawStatus === "NOT_EVALUABLE") return "not-reviewable"
+export function decisionPanelMode(
+  rawStatus: string,
+  pendingRole: string | null,
+  criticalityReviewPending = false,
+): DecisionPanelMode {
+  if (rawStatus === "DOWNGRADE_RECOMMENDED") return "closed"
+  if (rawStatus === "NOT_EVALUABLE") return criticalityReviewPending ? "review-pending" : "not-reviewable"
   if (rawStatus === "READY_FOR_REVIEW") return "ready-to-submit"
   if (rawStatus === "REJECTED") return "rejected"
   if (pendingRole !== null) return "awaiting-approval"
@@ -53,6 +62,9 @@ export type PanelContent =
   /** The approval buttons (Approve, Adjust, Send back, Hold, Release hold, Reject). */
   | "decision-controls"
   | "rejected"
+  /** The disabled Convert button with why, and the Review criticality action. */
+  | "review-pending"
+  | "closed"
   | "chain-complete"
   | "no-pending-step"
 
