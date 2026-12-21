@@ -99,10 +99,9 @@ export function MaterialsTable({ rows, extrasLoading = false }: { rows: Material
               </TableCell>
               <TableCell>
                 {row.materialDescription ? (
-                  <span
-                    className="block max-w-[220px] truncate text-foreground xl:max-w-[360px]"
-                    title={row.materialDescription}
-                  >
+                  // The whole description at any zoom or window size: it wraps onto more lines instead of being cut
+                  // off with "...". The table's cells are nowrap, so this one opts out.
+                  <span className="block max-w-[360px] min-w-[200px] break-words whitespace-normal text-foreground">
                     {row.materialDescription}
                   </span>
                 ) : (
