@@ -29,6 +29,15 @@ import { cn } from "@/lib/utils"
  * natural height. Below `min-h-[34rem]` -- a very short window -- the frame
  * stops shrinking and the page scrolls again, so the rows never get squeezed
  * to nothing under a tall filter bar.
+ *
+ * `fill` screens also use the whole width of the window (21-Dec-2026). The
+ * frame was capped at 1480px, centred, but the register's table needs 1961px
+ * before it stops scrolling sideways, so on a wide or zoomed-out window the
+ * reader got an empty band either side of a table whose Stage and Days open
+ * columns were still off to the right: zooming out bought nothing. The
+ * reading screens (Overview, a repair's own page) keep the cap, where long
+ * lines of figures and text are the harder thing to read. `ListSkeleton`
+ * follows the same rule, so the page does not jump sideways when it lands.
  */
 export type Crumb = { label: string; href?: string }
 
@@ -45,7 +54,8 @@ export function I08Page({
   /** One line under the title: counts and freshness, joined by dots. */
   summary?: ReactNode
   actions?: ReactNode
-  /** The results card fills the window and its table scrolls, not the page. */
+  /** The results card fills the window -- its height and its whole width --
+   *  and its table scrolls, not the page. */
   fill?: boolean
   children?: ReactNode
 }) {
@@ -58,8 +68,8 @@ export function I08Page({
     >
       <div
         className={cn(
-          "mx-auto flex w-full max-w-[1480px] flex-col",
-          fill && "min-h-[34rem] flex-1 [&>*:not([data-results-card])]:shrink-0",
+          "mx-auto flex w-full flex-col",
+          fill ? "min-h-[34rem] flex-1 [&>*:not([data-results-card])]:shrink-0" : "max-w-[1480px]",
         )}
       >
         <Breadcrumbs crumbs={crumbs} />

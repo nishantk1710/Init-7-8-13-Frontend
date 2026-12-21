@@ -26,7 +26,8 @@ function Block({ className, children }: { className?: string; children?: React.R
   )
 }
 
-function Frame({ label, children }: { label: string; children: React.ReactNode }) {
+/** `wide`: no 1480px cap, as on the list screens (`I08Page fill`). */
+function Frame({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <div
       role="status"
@@ -34,7 +35,7 @@ function Frame({ label, children }: { label: string; children: React.ReactNode }
       aria-label={label}
       className="skeleton-frame min-h-0 flex-1 overflow-y-auto bg-i08-canvas px-6 pt-5 pb-6 lg:px-8"
     >
-      <div className="mx-auto flex w-full max-w-[1480px] flex-col">
+      <div className={cn("mx-auto flex w-full flex-col", !wide && "max-w-[1480px]")}>
         <Line className="w-40" />
         <Bone className="mt-3 h-6 w-64" />
         <Line className="mt-3 w-[28rem] max-w-full" />
@@ -66,7 +67,7 @@ function Rows({ count = 9 }: { count?: number }) {
 
 export function ListSkeleton({ label, tabs = false }: { label: string; tabs?: boolean }) {
   return (
-    <Frame label={label}>
+    <Frame label={label} wide>
       {tabs ? (
         <div className="mt-6 flex gap-6 border-b border-border pb-3">
           <Line className="w-28" />
