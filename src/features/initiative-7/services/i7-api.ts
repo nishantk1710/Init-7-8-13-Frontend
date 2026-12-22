@@ -504,9 +504,8 @@ export interface RecommendationListParams {
    * declining and normal together (everything that is not OAR). */
   type?: "oar" | "declining" | "normal" | "stock_item"
   confidence?: string
-  /** ELIGIBLE | NOT_ELIGIBLE | UNKNOWN | ELIGIBLE_NO_HISTORY -- the OAR -> Min-Max conversion decision, applied in SQL.
-   * ELIGIBLE_NO_HISTORY is eligible for the conversion but with no consumption history. (The Recommendations page offers
-   * ELIGIBLE, NOT_ELIGIBLE and ELIGIBLE_NO_HISTORY; the API also accepts UNKNOWN.) */
+  /** ELIGIBLE | NOT_ELIGIBLE | UNKNOWN -- the OAR -> Min-Max conversion decision, applied in SQL. (The Recommendations
+   * page offers ELIGIBLE and NOT_ELIGIBLE; the API also accepts UNKNOWN.) */
   conversionEligibility?: string
   /** Only recommendations issued more than the policy threshold in the policy's window (the window comes from the
    * policy and is recorded on each recommendation as `consumptionCountMonths`) -- drops zero-consumption materials

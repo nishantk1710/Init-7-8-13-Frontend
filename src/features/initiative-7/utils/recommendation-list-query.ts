@@ -7,7 +7,6 @@
 import type { RecommendationListParams } from "@/features/initiative-7/services/i7-api"
 import {
   ALL_FILTER,
-  ELIGIBLE_NO_HISTORY,
   EMPTY_DASHBOARD_FILTERS,
   type DashboardFilterState,
 } from "@/features/initiative-7/components/dashboard-filters"
@@ -132,10 +131,7 @@ export function listParamsFromFilters(
   page: number,
   valueSort: ValueChangeSort = null,
 ): RecommendationListParams {
-  // "Eligible, no consumption history" is the one view that lists rows with no calculation behind them (an own-usage
-  // method leaves such a part without a value), so it is not narrowed to calculated rows like the others.
-  const noHistoryView = filters.type === "oar" && filters.conversion === ELIGIBLE_NO_HISTORY
-  const onlyCalculated = filters.type !== ALL_FILTER && !noHistoryView
+  const onlyCalculated = filters.type !== ALL_FILTER
   const statusDecides = filters.status !== ALL_FILTER && filters.status !== "Pending Review"
   const search = filters.material.trim()
   // Stock items are ordered by Value change across every page -- released first, the largest release at the top,

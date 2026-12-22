@@ -76,7 +76,8 @@ const CONVERSION_ELIGIBILITY_TONE:Record<string, "success" | "warning" | "defaul
 }
 
 const CONVERSION_TRIGGER_LABEL: Record<string, string> = {
-  // The rule is an OR: usage above the threshold, or a CRITICAL / IMPACT / INSURANCE tier. The trigger says which held.
+  // The rule is an AND: usage above the threshold AND a CRITICAL / IMPACT / INSURANCE tier. Only the "both" trigger makes a part eligible;
+  // the other two are kept so a row stored under the earlier OR rule still reads sensibly.
   CONSUMPTION_AND_CRITICALITY: "its usage and criticality level",
   CONSUMPTION_FREQUENCY: "how often it is used",
   PRODUCTION_IMPACT: "its criticality level",
