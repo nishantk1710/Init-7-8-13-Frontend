@@ -4,7 +4,9 @@ import type { Recommendation } from "@/features/initiative-7/types/inventory"
 import {
   anyRecommendedSafetyStock,
   hasRecommendedSafetyStock,
+  isOarRecommendation,
   recHasRecommendedSafetyStock,
+  recommendedForDisplay,
   safetyStockText,
 } from "@/features/initiative-7/utils/safety-stock-display"
 import { stockFigure } from "@/features/initiative-7/utils/stock-figure"
@@ -67,5 +69,40 @@ describe("a safety stock column is shown only when some row has a recommendation
   it("keeps it when an older recommendation still carries one", () => {
     const older = rec({ id: "R3", recommended: { rop: 120, safetyStock: 89, maxStock: 255 } })
     expect(anyRecommendedSafetyStock([rec(), older])).toBe(true)
+  })
+})
+
+describe("an OAR to Stock item row never shows or adjusts a safety stock", () => {
+  // An own-usage OAR row carries a real 0 (the data keeps it); a similarity row may carry an old figure.
+  const oar = (over: Partial<Recommendation> = {}) =>
+    rec({ isOar: true, recommended: { rop: 6, safetyStock: 0, maxStock: 9 }, ...over })
+
+  it("is false for an OAR row whatever its figure, with or without `present`", () => {
+    expect(isOarRecommendation(oar())).toBe(true)
+    expect(recHasRecommendedSafetyStock(oar())).toBe(false)
+    expect(recHasRecommendedSafetyStock(oar({ recommended: { rop: 6, safetyStock: 89, maxStock: 9 } }))).toBe(false)
+    expect(
+      recHasRecommendedSafetyStock(
+        oar({ present: { current: { rop: true, safetyStock: true, maxStock: true }, recommended: { rop: true, safetyStock: true, maxStock: true } } }),
+      ),
+    ).toBe(false)
+  })
+
+  it("leaves a stock item exactly as it was: a sent 0 or a figure still counts", () => {
+    expect(recHasRecommendedSafetyStock(rec({ isOar: false, recommended: { rop: 6, safetyStock: 0, maxStock: 9 } }))).toBe(true)
+    expect(recHasRecommendedSafetyStock(rec({ isOar: null, recommended: { rop: 6, safetyStock: 12, maxStock: 9 } }))).toBe(true)
+    expect(recHasRecommendedSafetyStock(rec({ isOar: false }))).toBe(false)
+  })
+
+  it("a table shows a safety stock column only when some stock item carries one, never for OAR rows", () => {
+    expect(anyRecommendedSafetyStock([oar(), oar()])).toBe(false)
+    expect(anyRecommendedSafetyStock([oar(), rec({ isOar: false, recommended: { rop: 1, safetyStock: 3, maxStock: 5 } })])).toBe(true)
+  })
+
+  it("the displayed recommended values drop the safety stock for an OAR row only", () => {
+    expect(recommendedForDisplay(oar())).toEqual({ rop: 6, safetyStock: null, maxStock: 9 })
+    const stock = rec({ isOar: false, recommended: { rop: 6, safetyStock: 4, maxStock: 9 } })
+    expect(recommendedForDisplay(stock)).toBe(stock.recommended)
+    expect(oar().recommended.safetyStock).toBe(0) // the data itself is untouched
   })
 })

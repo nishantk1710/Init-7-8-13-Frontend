@@ -15,6 +15,7 @@ import {
   DashboardFilters,
   type DashboardFilterState,
 } from "@/features/initiative-7/components/dashboard-filters"
+import { showsSimilarityConfidence } from "@/features/initiative-7/utils/sizing-info"
 import { AdminSizingMethodLine } from "@/features/initiative-7/components/admin-sizing-method-line"
 import { MinMaxToOarWorkspace } from "@/features/initiative-7/components/min-max-to-oar-workspace"
 import { RecommendationTypeToggle } from "@/features/initiative-7/components/recommendation-type-toggle"
@@ -184,6 +185,8 @@ function LiveRecommendationsWorkspace({
   // The view (OAR to Min-Max or Stock item) is chosen with the toggle above, not in this bar, so the bar never changes
   // it, and "Clear filters" puts back this view's own starting point instead of jumping to OAR.
   const resetFilters = resetFiltersForView(filters.type)
+  // Confidence is the similarity engine's; rows sized from the part's own usage (statistic or model) have none.
+  const confidenceApplies = showsSimilarityConfidence(filtered)
 
   return (
     <div className="flex flex-col gap-4">
@@ -197,7 +200,7 @@ function LiveRecommendationsWorkspace({
         layout="bar"
         plantOptions={plantOptions}
         showStatusFilter={false}
-        showConfidenceFilter={filters.type === "oar"}
+        showConfidenceFilter={filters.type === "oar" && confidenceApplies}
         showConversionFilter={filters.type === "oar"}
         showCircuitFilter={hasRealCircuit(data ?? [])}
         mergeCriticalIntoHigh
@@ -262,7 +265,7 @@ function LiveRecommendationsWorkspace({
             valueOrderFromBackend={filters.type === "stock_item"}
             // Any listed row with a backend conversion decision -- cold-start or
             // standard-path -- brings the column in, under whichever filter.
-            showConfidence={filters.type === "oar" || filtered.some((rec) => rec.confidence)}
+            showConfidence={(filters.type === "oar" && confidenceApplies) || filtered.some((rec) => rec.confidence)}
             showMinMaxConversion={filters.type === "oar" || filtered.some((rec) => rec.conversionEligibility)}
           />
           {/* `count` is the rows the backend sent for this page, before the dedupe and the Circuit filter

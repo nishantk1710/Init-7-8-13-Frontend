@@ -118,8 +118,27 @@ export interface ApiSizingInfo {
   /** The plain-language reason the backend wrote for this method; shown as it is. */
   reason: string | null
   key_values: { label: string; value: string }[]
+  /** The step-by-step calculation the backend wrote from the trace (formula, numbers filled in, result). `null` when none. */
+  calculation?: ApiSizingCalculation | null
+  /** Months of the material's own usage the sizing read (the 24-month window); `null` when unknown. */
+  history_months?: number | null
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   show_donors: boolean
+}
+
+export interface ApiSizingStep {
+  title: string
+  formula: string | null
+  numbers: string | null
+  result: string | null
+  note: string | null
+  table: { headers: string[]; rows: string[][] } | null
+}
+
+export interface ApiSizingCalculation {
+  steps: ApiSizingStep[]
+  /** The raw trace values behind the steps, for a collapsed "Technical details" section. */
+  technical: { label: string; value: string }[]
 }
 
 /** One row of GET /recommendations -- see RecommendationSummary.

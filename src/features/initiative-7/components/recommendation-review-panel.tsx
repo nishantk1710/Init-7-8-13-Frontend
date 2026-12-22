@@ -18,6 +18,7 @@ import type {
   SizingInfo,
 } from "@/features/initiative-7/types/inventory"
 import { hasRecentConsumption, serviceLevelZFactor } from "@/features/initiative-7/utils/inventory-calc"
+import { recommendedForDisplay } from "@/features/initiative-7/utils/safety-stock-display"
 import { showSimilarMaterials } from "@/features/initiative-7/utils/sizing-info"
 
 /** ABC class from the criticality tier, most severe first. */
@@ -75,7 +76,8 @@ const CONVERSION_ELIGIBILITY_TONE:Record<string, "success" | "warning" | "defaul
 }
 
 const CONVERSION_TRIGGER_LABEL: Record<string, string> = {
-  // The rule is an OR: usage above the threshold, or a CRITICAL / IMPACT / INSURANCE tier. The trigger says which held.
+  // The rule is an AND: usage above the threshold AND a CRITICAL / IMPACT / INSURANCE tier. Only the "both" trigger makes a part eligible;
+  // the other two are kept so a row stored under the earlier OR rule still reads sensibly.
   CONSUMPTION_AND_CRITICALITY: "its usage and criticality level",
   CONSUMPTION_FREQUENCY: "how often it is used",
   PRODUCTION_IMPACT: "its criticality level",
@@ -112,7 +114,9 @@ function OarConversionSection({ oar, reason, sizing }: { oar: OarConversionInfo;
   const timesIssuedLabel =
     issuedMonths !== null ? `Times issued, last ${issuedMonths} ${issuedMonths === 1 ? "month" : "months"}` : "Times issued"
   const usagePattern = oar.demandClass && oar.demandClass !== "UNCLASSIFIED" ? oar.demandClass : null
-  const hasFacts = timesIssued !== null || usagePattern !== null
+  // The sizing reads a longer window than the eligibility count above: both are shown so neither is mistaken for the other.
+  const historyMonths = sizing?.historyMonths != null && sizing.historyMonths > 0 ? sizing.historyMonths : null
+  const hasFacts = timesIssued !== null || usagePattern !== null || historyMonths !== null
 
   return (
     <div className="rounded-lg border border-border bg-background p-3">
@@ -144,6 +148,7 @@ function OarConversionSection({ oar, reason, sizing }: { oar: OarConversionInfo;
             </Fact>
           )}
           {usagePattern !== null && <Fact label="Usage pattern">{usagePattern}</Fact>}
+          {historyMonths !== null && <Fact label="History used for sizing">{historyMonths} months</Fact>}
         </dl>
       )}
       {(oar.conversionDetail || reason) && (
@@ -234,7 +239,7 @@ export function RecommendationReviewPanel({
             Recommended inventory
           </h4>
           <div className="mt-1.5">
-            <ParameterComparison current={rec.current} recommended={rec.recommended} />
+            <ParameterComparison current={rec.current} recommended={recommendedForDisplay(rec)} />
           </div>
         </div>
 

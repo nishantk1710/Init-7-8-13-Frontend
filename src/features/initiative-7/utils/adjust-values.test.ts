@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
+import type { Recommendation } from "@/features/initiative-7/types/inventory"
 import { adjustFieldsFrom, checkAdjustedValues, hasAdjustSafetyStock } from "@/features/initiative-7/utils/adjust-values"
+import { recommendedForDisplay } from "@/features/initiative-7/utils/safety-stock-display"
 
 const current = { rop: 27, safetyStock: 14, maxStock: 32 }
 const noSafetyStock = { rop: 27, safetyStock: null, maxStock: 32 }
@@ -76,3 +78,24 @@ describe("adjust values for a recommendation without a safety stock", () => {
   })
 })
 
+
+describe("the adjust form for an OAR to Stock item row", () => {
+  const oarRow = { isOar: true, recommended: { rop: 6, safetyStock: 0, maxStock: 9 } } as unknown as Recommendation
+  const stockRow = { isOar: false, recommended: { rop: 6, safetyStock: 4, maxStock: 9 } } as unknown as Recommendation
+
+  it("offers no safety stock input and sends none, though the row carries a 0", () => {
+    const values = recommendedForDisplay(oarRow)
+    expect(hasAdjustSafetyStock(values)).toBe(false)
+    expect(adjustFieldsFrom(values)).toEqual({ rop: "6", maxStock: "9" })
+    expect(checkAdjustedValues({ rop: "7", maxStock: "10" }, values)).toEqual({
+      ok: true,
+      values: { rop: 7, safetyStock: null, maxStock: 10 },
+    })
+  })
+
+  it("is unchanged for a stock item: the input and the three-value rule stay", () => {
+    const values = recommendedForDisplay(stockRow)
+    expect(hasAdjustSafetyStock(values)).toBe(true)
+    expect(adjustFieldsFrom(values)).toEqual({ rop: "6", safetyStock: "4", maxStock: "9" })
+  })
+})

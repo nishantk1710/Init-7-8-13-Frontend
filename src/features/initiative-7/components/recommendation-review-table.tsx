@@ -24,6 +24,7 @@ import { LiveDecisionActions } from "@/features/initiative-7/components/live-dec
 import { useLiveRecommendation } from "@/features/initiative-7/hooks/use-live-recommendations"
 import type { Recommendation } from "@/features/initiative-7/types/inventory"
 import { hasRealCircuit } from "@/features/initiative-7/utils/circuit"
+import { recommendedForDisplay } from "@/features/initiative-7/utils/safety-stock-display"
 import { sortByValueChangeDirection, valueChangeView, type ValueChangeSort } from "@/features/initiative-7/utils/value-change"
 
 const COLUMN_COUNT = 11 // every column, with the optional Circuit, Confidence and Min-Max conversion ones counted
@@ -170,7 +171,7 @@ function LiveExpandedRecommendationPanel({
           convertToMinMax={Boolean(detail.oarConversion)}
           canRequestAgain={detail.oarConversion?.conversionEligibility === "NOT_ELIGIBLE"}
           rejectionReason={detail.rejectionReason}
-          currentValues={detail.recommended}
+          currentValues={recommendedForDisplay(detail)}
         />
       }
     />
