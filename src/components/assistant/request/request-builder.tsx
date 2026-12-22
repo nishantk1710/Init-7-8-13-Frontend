@@ -619,7 +619,7 @@ export function RequestBuilder({
             count={oarRows.length}
           />
           {QTY_PATTERN_MOCK && oarRows.some((row) => row.pattern && !row.preview.pattern) && (
-            <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-snug text-warning">
+            <p className="rounded-lg border border-notice/60 bg-notice-tint px-3 py-2 text-xs leading-snug text-notice-ink">
               Preview: these suggestions are sized by demand pattern in the browser, but this backend still uses
               today&apos;s rule, so a line locked to a different number is refused on submit. Use Save draft while
               trying it, or switch on I13_QTY_PATTERN_ENABLED on the backend.
@@ -960,7 +960,7 @@ function AddMaterials({
         {requestPlant
           ? `Showing plant ${requestPlant} only: this request is for ${requestPlant}.`
           : "The first material you add sets the request's plant."}{" "}
-        {full && <span className="text-warning">This request is full ({maxLines} materials).</span>}
+        {full && <span className="font-medium text-notice-ink">This request is full ({maxLines} materials).</span>}
       </p>
       {upload}
       <div className="relative flex flex-col gap-1.5">
@@ -993,7 +993,7 @@ function AddMaterials({
                     {m.description ?? <span className="text-muted-foreground italic">No description</span>}
                   </span>
                   <span className="text-xs text-muted-foreground">Plant {m.plant}</span>
-                  <Chip tone="muted">{m.flowHint === "i13" ? "OAR" : m.flowHint === "i08" ? "Repairable" : "Neither"}</Chip>
+                  <Chip tone="warn">{m.flowHint === "i13" ? "OAR" : m.flowHint === "i08" ? "Repairable" : "Neither"}</Chip>
                   {added(m) ? <Chip tone="muted">Added</Chip> : <Plus className="size-4 text-action" aria-hidden />}
                 </button>
               </li>

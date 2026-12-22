@@ -28,9 +28,9 @@ export type ChipTone = "ready" | "todo" | "muted" | "warn" | "bad"
 
 const TONE: Record<ChipTone, string> = {
   ready: "border-success/30 bg-success/10 text-success",
-  todo: "border-warning/40 bg-warning/15 text-warning",
+  todo: "border-notice/60 bg-notice-tint text-notice-ink",
   muted: "border-border bg-muted text-muted-foreground",
-  warn: "border-warning/40 bg-warning/15 text-warning",
+  warn: "border-notice/60 bg-notice-tint text-notice-ink",
   bad: "border-destructive/30 bg-destructive/10 text-destructive",
 }
 
@@ -80,7 +80,7 @@ export function JustificationFields({
   reasons: readonly ApiReasonCategory[]
 }) {
   return (
-    <div className="@container flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3">
+    <div className="@container flex flex-col gap-2 rounded-lg border border-notice/50 bg-notice-tint/50 p-3">
       <span className="text-xs font-medium text-foreground">{prompt}</span>
       {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
       <div className="grid gap-2 @xl:grid-cols-[14rem_minmax(0,1fr)]">

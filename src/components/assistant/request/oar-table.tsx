@@ -237,7 +237,7 @@ function OarRow({
               <span
                 className={cn(
                   "inline-flex items-baseline gap-1.5 rounded-lg px-2.5 py-1",
-                  advisory ? "bg-warning/15 text-warning" : "bg-accent text-accent-foreground"
+                  advisory ? "bg-notice-tint text-notice-ink" : "bg-accent text-accent-foreground"
                 )}
               >
                 <span className="text-[11px] font-medium">{advisory ? "Guide" : "Suggested"}</span>
@@ -251,7 +251,7 @@ function OarRow({
             )}
             {highValue && <HighValueChips value={highValue} />}
             {kind === "none" && (
-              <Chip tone="muted" className="py-1 text-xs">
+              <Chip tone="warn" className="py-1 text-xs">
                 No suggestion
               </Chip>
             )}
@@ -262,7 +262,7 @@ function OarRow({
               </Chip>
             )}
             {patternState?.status === "error" && (
-              <Chip tone="muted" title={patternState.message}>
+              <Chip tone="warn" title={patternState.message}>
                 Pattern unavailable · today&apos;s rule
               </Chip>
             )}
@@ -457,7 +457,7 @@ function OarRow({
                       · {qty(po.openQuantity)} open ·{" "}
                       {po.expectedDate ? `expected ${formatIsoDateDMY(po.expectedDate)}` : "no expected date"}
                       {timing && (
-                        <span className={cn(timing === "overdue" ? "text-destructive" : "text-muted-foreground")}>
+                        <span className={cn(timing === "overdue" ? "font-medium text-notice-ink" : "text-muted-foreground")}>
                           {" "}
                           ({timing})
                         </span>
@@ -706,11 +706,11 @@ function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caut
       role={caution ? "alert" : undefined}
       className={cn(
         "flex items-start gap-2 rounded-lg border-l-[3px] px-2.5 py-1.5",
-        caution ? "border-warning bg-warning/10" : "border-action bg-accent/40"
+        caution ? "border-notice bg-notice-tint/70" : "border-action bg-accent/40"
       )}
     >
       {caution ? (
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-notice" aria-hidden />
       ) : (
         <Info className="mt-0.5 size-4 shrink-0 text-action" aria-hidden />
       )}
@@ -726,7 +726,7 @@ function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caut
           </>
         ) : caution ? (
           <>
-            <span className="text-xs font-semibold text-warning">Caution</span>
+            <span className="text-xs font-semibold text-notice-ink">Caution</span>
             <span>
               {qty(held ?? 0)} is already available. This request may trigger a further PR of{" "}
               <span className="font-mono text-foreground">{qty(balance)}</span>. Please review the quantity if genuinely
@@ -810,8 +810,8 @@ const PATTERN_TONE: Record<DemandPattern, string> = {
   SMOOTH: "border-border bg-muted text-foreground",
   ERRATIC: "border-border bg-muted text-foreground",
   INTERMITTENT: "border-action/30 bg-accent text-accent-foreground",
-  LUMPY: "border-warning/40 bg-warning/15 text-warning",
-  UNCLASSIFIED: "border-dashed border-border bg-transparent text-muted-foreground",
+  LUMPY: "border-notice/60 bg-notice-tint text-notice-ink",
+  UNCLASSIFIED: "border-notice/60 bg-notice-tint text-notice-ink",
 }
 
 /** MOCK: the demand pattern as a tag under the material. */
@@ -857,7 +857,7 @@ function UsageGraph({ result }: { result: PatternResult }) {
               m.quantity <= 0
                 ? "h-0.5 bg-border"
                 : c.pattern === "LUMPY" && m.quantity === result.largestMonth
-                  ? "bg-warning"
+                  ? "bg-notice"
                   : "bg-action"
             )}
             style={m.quantity > 0 ? { height: `${Math.max(4, (m.quantity / max) * 100)}%` } : undefined}

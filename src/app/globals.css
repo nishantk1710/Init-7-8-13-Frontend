@@ -300,6 +300,10 @@
   --color-urgent-ink: var(--urgent-ink);
   --color-urgent-tint: var(--urgent-tint);
   --color-attention: var(--attention);
+  /* Yellow warnings on the reservation assistant's request screens. */
+  --color-notice: var(--notice);
+  --color-notice-ink: var(--notice-ink);
+  --color-notice-tint: var(--notice-tint);
   --color-attention-line: var(--attention-line);
   --color-attention-ink: var(--attention-ink);
   --radius-card: 16px;
@@ -329,6 +333,9 @@
   --attention: #fff7ed;
   --attention-line: #fdba74;
   --attention-ink: #9a3412;
+  --notice: #eab308;
+  --notice-ink: #854d0e;
+  --notice-tint: #fef9c3;
 }
 
 .dark {
@@ -352,6 +359,9 @@
   --attention: rgba(249, 115, 22, 0.1);
   --attention-line: rgba(253, 186, 116, 0.45);
   --attention-ink: #fdba74;
+  --notice: #facc15;
+  --notice-ink: #fde047;
+  --notice-tint: rgba(234, 179, 8, 0.16);
 }
 
 /* `.nav-blue-scope`: the restyled Home and assistant pages (Requests, Request,
