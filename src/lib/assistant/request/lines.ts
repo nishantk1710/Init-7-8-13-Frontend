@@ -13,6 +13,7 @@
 import type {
   ApiLineAnswers,
   ApiLineDeclaration,
+  ApiOpenPoLine,
   ApiPreviewLine,
   ApiReasonCategory,
   QuantityChoice,
@@ -22,7 +23,7 @@ import {
   type MonthIssue,
   type PatternResult,
 } from "@/lib/assistant/request/demand-pattern"
-import { needsJustification } from "@/lib/assistant/request/suggest"
+import { needsJustification, suggestionKind, type SuggestionKind } from "@/lib/assistant/request/suggest"
 
 /** Used until the backend's own cap arrives with the first preview. */
 export const DEFAULT_MAX_LINES = 20
@@ -180,6 +181,23 @@ export function suggestionPending(line: OarLine): boolean {
   return line.pattern?.status === "loading" || awaitsWindow(line)
 }
 
+/**
+ * The suggestion is the plan for the window before stock and open PO (user
+ * review, Dec 2026) -- every row sized by demand pattern. "Use N" then reserves
+ * the smaller of the plan and the quantity needed, a reason is asked only above
+ * the plan, and the saving is counted in new PR. Without a pattern (the
+ * backend's flag off) the old net suggestion and its rules stand.
+ */
+export function isGross(line: OarLine): boolean {
+  return line.pattern?.status === "ready" || line.preview.pattern != null
+}
+
+/** How the Suggested column reads: a gross plan is never "covered" -- stock is said beside it. */
+export function suggestionKindOf(line: OarLine): SuggestionKind {
+  if (isGross(line)) return line.suggested === null ? "none" : "suggested"
+  return suggestionKind(line.suggested)
+}
+
 /** Lumpy rows: the number is a guide for engineering review; no reason, no saving. */
 export function isAdvisory(line: OarLine): boolean {
   const result = patternOf(line)
@@ -217,8 +235,10 @@ export function withPattern(line: OarLine, usage: UsageState | undefined): OarLi
 
 function relock(line: OarLine, suggested: number | null): OarLine {
   const keep = line.choice ?? null
-  // A "Use N" lock on 0 means not needed; it no longer holds once N is positive.
-  const decision = keep === "suggested" ? (suggested === 0 ? "not_needed" : "proceed") : line.decision
+  // A "Use N" lock on a net 0 means not needed; it no longer holds once N is positive.
+  // A gross plan is never "not needed": only the requester marks a row so.
+  const decision =
+    keep === "suggested" ? (suggested === 0 && !isGross(line) ? "not_needed" : "proceed") : line.decision
   return withRequired({ ...line, suggested, decision }, line.required ?? "", keep)
 }
 
@@ -368,11 +388,12 @@ export function withRequired(line: OarLine, required: string, keep: QuantityChoi
 }
 
 /**
- * Lock the suggestion or the requester's own number. Taking a suggestion of 0
- * means nothing needs reserving: the row is marked not needed.
+ * Lock the suggestion or the requester's own number. Taking a net suggestion
+ * of 0 means nothing needs reserving: the row is marked not needed. A gross
+ * plan never does that -- stock covering it still needs the reservation.
  */
 export function withChoice(line: OarLine, choice: QuantityChoice): OarLine {
-  const declined = choice === "suggested" && line.suggested === 0
+  const declined = choice === "suggested" && line.suggested === 0 && !isGross(line)
   const next: OarLine = { ...line, choice, decision: declined ? "not_needed" : "proceed", changed: false }
   return { ...next, quantity: lockedQuantity(next) }
 }
@@ -380,7 +401,12 @@ export function withChoice(line: OarLine, choice: QuantityChoice): OarLine {
 function lockedQuantity(line: OarLine): string {
   const choice = line.suggested === null && !suggestionPending(line) ? "own" : line.choice
   if (choice === "own") return requiredOf(line) === null ? "" : String(requiredOf(line))
-  if (choice === "suggested" && line.suggested !== null && line.suggested > 0) return String(line.suggested)
+  if (choice === "suggested" && line.suggested !== null && line.suggested > 0) {
+    if (!isGross(line)) return String(line.suggested)
+    // Never more than was asked for: the plan, or the need when it is smaller.
+    const required = requiredOf(line)
+    return required === null ? "" : String(Math.min(line.suggested, required))
+  }
   return ""
 }
 
@@ -399,6 +425,89 @@ export function heldOf(line: OarLine): number | null {
 /** What a reservation of `quantity` makes SAP buy: the part `held` does not cover. */
 export function balanceToBuy(quantity: number, held: number | null): number {
   return Math.max(quantity - (held ?? 0), 0)
+}
+
+/** A quantity as SAP would meet it: stock first, then open PO, and a new PR for the rest. */
+export type QuantitySplit = {
+  quantity: number
+  fromStock: number
+  fromOpenPo: number
+  newPr: number
+  /** The new PR at the unit price; null without one. */
+  newPrValue: number | null
+}
+
+/** How `quantity` would be met on this row: stock, open PO, new PR, and the new PR's cost. */
+export function splitOf(line: OarLine, quantity: number): QuantitySplit {
+  const facts = line.preview.facts ?? {}
+  const stock = Math.max(toNumber(facts.stockOnHand) ?? 0, 0)
+  const openPo = Math.max(toNumber(facts.openPoQuantity) ?? 0, 0)
+  const fromStock = Math.min(quantity, stock)
+  const fromOpenPo = Math.min(quantity - fromStock, openPo)
+  const newPr = Math.max(quantity - fromStock - fromOpenPo, 0)
+  const price = toNumber(line.preview.unitPrice?.price)
+  return { quantity, fromStock, fromOpenPo, newPr, newPrValue: price === null ? null : cents(newPr * price) }
+}
+
+export type HighValue = {
+  /** One unit costs at least the item threshold and a new PR is needed. */
+  item: boolean
+  /** The new PR costs at least the procurement threshold. */
+  procurement: boolean
+  price: number | null
+  newPrValue: number | null
+  itemLimit: number | null
+  procurementLimit: number | null
+}
+
+/**
+ * The high-value headings for `quantity` (user review, Dec 2026): a costly item
+ * at any quantity, or a costly purchase of anything. Both look at the new PR:
+ * a reservation stock and open PO cover buys nothing, so it is not flagged.
+ * Null without a rule from the backend or a quantity.
+ */
+export function highValueOf(line: OarLine, quantity: number | null): HighValue | null {
+  const rule = line.preview.highValue
+  if (!rule || quantity === null) return null
+  const price = toNumber(line.preview.unitPrice?.price)
+  const itemLimit = toNumber(rule.item)
+  const procurementLimit = toNumber(rule.procurement)
+  const split = splitOf(line, quantity)
+  return {
+    item: price !== null && itemLimit !== null && price >= itemLimit && split.newPr > 0,
+    procurement: split.newPrValue !== null && procurementLimit !== null && split.newPrValue >= procurementLimit,
+    price,
+    newPrValue: split.newPrValue,
+    itemLimit,
+    procurementLimit,
+  }
+}
+
+/** The quantity a row's headings speak of: the one locked, else the one needed. */
+export function headlineQuantityOf(line: OarLine): number | null {
+  return parseQuantity(line.quantity) ?? requiredOf(line)
+}
+
+export type OpenPo = { poNumber: string; poItem: string; openQuantity: number; expectedDate: string | null }
+
+/** The open PO lines the backend sent, earliest expected first. Empty on an older backend. */
+export function openPoLinesOf(line: OarLine): OpenPo[] {
+  return (line.preview.openPoLines ?? []).map((po: ApiOpenPoLine) => ({
+    poNumber: po.poNumber,
+    poItem: po.poItem,
+    openQuantity: toNumber(po.openQuantity) ?? 0,
+    expectedDate: po.expectedDate,
+  }))
+}
+
+/** When an open PO line is expected, against today and the row's window. Null when nothing can be said. */
+export function deliveryTiming(expected: string | null, windowStart: string, windowEnd: string, today: string): string | null {
+  if (!expected) return null
+  if (expected < today) return "overdue"
+  if (windowStart && expected <= windowStart) return "before your window starts"
+  if (windowEnd && expected <= windowEnd) return "during your window"
+  if (windowEnd) return "after your window ends"
+  return null
 }
 
 export type PurchaseImpact = {
@@ -467,7 +576,9 @@ function cents(amount: number): number {
 export function needsStockCaution(line: OarLine, impact: PurchaseImpact | null): boolean {
   if (impact === null || impact.held === null || impact.held <= 0 || impact.balance <= 0) return false
   if (suggestionPending(line) || isAdvisory(line)) return false
-  return line.suggested === null || line.suggested === 0
+  if (line.suggested === null) return true
+  // A gross plan stock and open PO already cover: your number still needs a PR.
+  return isGross(line) ? line.suggested <= impact.held : line.suggested === 0
 }
 
 export type LineSaving = {
@@ -495,7 +606,12 @@ export function savingOf(line: OarLine): LineSaving | null {
   // Stock covered it: only the balance stock and open PO do not cover would have
   // been bought, so only that is saved (user review, Dec 2026). Same as the backend.
   else if (line.decision === "not_needed") units = line.suggested > 0 ? 0 : balanceToBuy(required, heldOf(line))
-  else units = Math.max(required - (parseQuantity(line.quantity) ?? required), 0)
+  else if (isGross(line)) {
+    // The new PR your number raises less the one the locked number raises -- never stock (Dec 2026).
+    const held = heldOf(line)
+    const final = parseQuantity(line.quantity) ?? required
+    units = Math.max(balanceToBuy(required, held) - balanceToBuy(final, held), 0)
+  } else units = Math.max(required - (parseQuantity(line.quantity) ?? required), 0)
   return { units, value: units === null || price === null ? null : units * price, priceNote }
 }
 
@@ -530,8 +646,15 @@ export function oarNeedsJustification(line: OarLine): boolean {
   const result = patternOf(line)
   if (result !== null && (result.advisory || result.method === "none")) return false
   const quantity = parseQuantity(line.quantity)
-  // Your own number under the suggestion needs a reason too (3 Nov), not only one above it.
-  if (choiceOf(line) === "own" && line.suggested !== null && quantity !== null && quantity < line.suggested) {
+  // Your own number under a net suggestion needs a reason too (3 Nov). Under a
+  // gross plan it does not: asking for less than the window's plan is no risk.
+  if (
+    !isGross(line) &&
+    choiceOf(line) === "own" &&
+    line.suggested !== null &&
+    quantity !== null &&
+    quantity < line.suggested
+  ) {
     return true
   }
   return needsJustification(line.suggested, quantity)

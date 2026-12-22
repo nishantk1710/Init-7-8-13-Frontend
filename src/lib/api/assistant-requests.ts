@@ -47,6 +47,25 @@ export type ApiPreviewLine = {
    * suggestion as the window changes. Absent with it off.
    */
   pattern?: ApiDemandPattern | null
+  /** OAR only (Dec 2026): every open PO line, earliest expected first. Absent on an older backend. */
+  openPoLines?: ApiOpenPoLine[] | null
+  /** OAR only (Dec 2026): the high-value thresholds in ZAR; null when both are off. */
+  highValue?: ApiHighValue | null
+}
+
+/** One open PO line (EKPO), what is still to come, and when (EKET-EINDT). */
+export type ApiOpenPoLine = {
+  poNumber: string
+  poItem: string
+  openQuantity: string
+  /** `YYYY-MM-DD`; null without a schedule line. */
+  expectedDate: string | null
+}
+
+/** "High value item": one unit at least `item`. "High value procurement": the new PR at least `procurement`. */
+export type ApiHighValue = {
+  item: string | null
+  procurement: string | null
 }
 
 export type ApiDemandPattern = {

@@ -25,25 +25,34 @@ import { PATTERN_LABELS, type DemandPattern, type PatternResult } from "@/lib/as
 import {
   awaitsWindow,
   choiceOf,
+  deliveryTiming,
+  headlineQuantityOf,
+  highValueOf,
   isAdvisory,
+  isGross,
   lineIssues,
   needsStockCaution,
   oarNeedsJustification,
+  openPoLinesOf,
   parseQuantity,
   patternOf,
   purchaseImpactOf,
   requiredOf,
+  splitOf,
+  suggestionKindOf,
   suggestionSavingOf,
   toNumber,
   withChoice,
   withRequired,
   windowError,
+  type HighValue,
   type LineSaving,
   type OarLine,
   type PurchaseImpact,
+  type QuantitySplit,
 } from "@/lib/assistant/request/lines"
-import { justificationPrompt, suggestionKind } from "@/lib/assistant/request/suggest"
-import { cn, formatZAR } from "@/lib/utils"
+import { justificationPrompt } from "@/lib/assistant/request/suggest"
+import { cn, formatIsoDateDMY, formatZAR } from "@/lib/utils"
 
 /**
  * The OAR (I13) rows of a request.
@@ -178,7 +187,14 @@ function OarRow({
   const impact = purchaseImpactOf(row)
   const caution = needsStockCaution(row, impact)
   const justify = oarNeedsJustification(row)
-  const kind = suggestionKind(row.suggested)
+  const kind = suggestionKindOf(row)
+  const gross = isGross(row)
+  const highValue = highValueOf(row, headlineQuantityOf(row))
+  const covered = impact !== null && impact.balance === 0
+  // "Use suggested" reserves the plan, or the need when that is smaller (gross plan).
+  const suggestedLock =
+    row.suggested === null || required === null ? null : gross ? Math.min(row.suggested, required) : row.suggested
+  const openPos = openPoLinesOf(row)
   const facts = row.preview.facts ?? {}
   const crossPlant = Array.isArray(facts.crossPlantStock)
     ? (facts.crossPlantStock as { plant: string; stockOnHand: string }[])
@@ -228,11 +244,12 @@ function OarRow({
                 <span className="font-mono text-lg leading-none font-semibold">{row.suggested}</span>
               </span>
             )}
-            {kind === "covered" && (
+            {(covered || kind === "covered") && (
               <Chip tone="ready" className="py-1 text-xs">
-                <CheckCircle2 className="size-3.5" aria-hidden /> Stock covers it · suggest 0
+                <CheckCircle2 className="size-3.5" aria-hidden /> Covered by stock + open PO
               </Chip>
             )}
+            {highValue && <HighValueChips value={highValue} />}
             {kind === "none" && (
               <Chip tone="muted" className="py-1 text-xs">
                 No suggestion
@@ -257,12 +274,15 @@ function OarRow({
           )}
           {impact && <PurchaseImpactPanel impact={impact} caution={caution} />}
           {kind === "none" ? (
-            <span className="text-[11px] text-muted-foreground">
-              {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
-            </span>
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] text-muted-foreground">
+                {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
+              </span>
+              <SplitNote split={splitOf(row, required)} />
+            </div>
           ) : (
             <div
-              className="flex w-full max-w-44 flex-col gap-1.5"
+              className="flex w-full max-w-60 flex-col gap-1.5"
               role="group"
               aria-label={`Quantity to lock for ${row.materialId}`}
             >
@@ -270,20 +290,28 @@ function OarRow({
                 due={choice === null}
                 chosen={choice === "suggested"}
                 onClick={() => onChange(withChoice(row, "suggested"))}
-                label={kind === "covered" ? "Not needed" : advisory ? `Use ${row.suggested} (guide)` : `Use ${row.suggested}`}
+                label={
+                  kind === "covered"
+                    ? "Not needed"
+                    : `Use suggested (${suggestedLock})${advisory ? " · guide" : ""}`
+                }
                 title={
                   kind === "covered"
                     ? "Stock and open orders already cover it: reserve nothing"
-                    : "Lock the suggested quantity"
+                    : gross && suggestedLock !== row.suggested
+                      ? `Reserve ${suggestedLock}: the plan is ${row.suggested}, but never more than you need`
+                      : "Reserve the suggested quantity"
                 }
               />
+              {kind !== "covered" && suggestedLock !== null && <SplitNote split={splitOf(row, suggestedLock)} />}
               <LockButton
                 due={choice === null}
                 chosen={choice === "own"}
                 onClick={() => onChange(withChoice(row, "own"))}
                 label={`Use mine (${required})`}
-                title="Lock your own quantity"
+                title="Reserve your own quantity"
               />
+              <SplitNote split={splitOf(row, required)} />
             </div>
           )}
           {advisory && (
@@ -415,6 +443,31 @@ function OarRow({
               </>
             )}
           </dl>
+          {openPos.length > 0 && (
+            <div className="mt-1.5 flex flex-col gap-0.5 text-[11px]">
+              <span className="font-medium text-foreground">Open PO lines</span>
+              <ul className="flex flex-col gap-0.5">
+                {openPos.map((po) => {
+                  const timing = deliveryTiming(po.expectedDate, row.windowStart, row.windowEnd, isoToday())
+                  return (
+                    <li key={`${po.poNumber}/${po.poItem}`} className="leading-snug">
+                      <span className="font-mono text-foreground">
+                        {po.poNumber}/{po.poItem.replace(/^0+/, "")}
+                      </span>{" "}
+                      · {qty(po.openQuantity)} open ·{" "}
+                      {po.expectedDate ? `expected ${formatIsoDateDMY(po.expectedDate)}` : "no expected date"}
+                      {timing && (
+                        <span className={cn(timing === "overdue" ? "text-destructive" : "text-muted-foreground")}>
+                          {" "}
+                          ({timing})
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
           {crossPlant.length > 0 && (
             <div className="mt-1 text-[11px]">
               Other plants: {crossPlant.map((c) => `${figure(c.stockOnHand)} at ${c.plant}`).join(", ")}
@@ -558,6 +611,65 @@ function LockButton({
       {chosen && <Lock className="size-3" aria-hidden />}
       {label}
     </button>
+  )
+}
+
+/** Today in the browser's own calendar, `YYYY-MM-DD` (never toISOString: that is UTC). */
+function isoToday(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
+/**
+ * How a quantity would be met, under its button: stock first, then open PO,
+ * and a new PR for the rest with its cost (user review, Dec 2026).
+ */
+function SplitNote({ split }: { split: QuantitySplit }) {
+  const parts = [
+    split.fromStock > 0 ? `${qty(split.fromStock)} from stock` : null,
+    split.fromOpenPo > 0 ? `${qty(split.fromOpenPo)} from open PO` : null,
+    split.newPr > 0 ? `new PR ${qty(split.newPr)}` : "no new PR",
+  ].filter(Boolean)
+  return (
+    <span className="-mt-0.5 pl-1 text-[11px] leading-snug text-muted-foreground">
+      {parts.join(" · ")}
+      {split.newPr > 0 && split.newPrValue !== null && (
+        <span className="text-foreground"> · {formatZAR(split.newPrValue)}</span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * The red headings (user review, Dec 2026): a costly item at any quantity, or a
+ * costly new PR of anything. Both only when a new PR is needed.
+ */
+function HighValueChips({ value }: { value: HighValue }) {
+  return (
+    <>
+      {value.item && value.price !== null && (
+        <Chip
+          tone="bad"
+          className="py-1 text-xs whitespace-normal"
+          title={value.itemLimit !== null ? `One unit costs ${formatZAR(value.itemLimit)} or more` : undefined}
+        >
+          <AlertTriangle className="size-3.5" aria-hidden /> High value item · {rand(value.price)} per unit
+        </Chip>
+      )}
+      {value.procurement && value.newPrValue !== null && (
+        <Chip
+          tone="bad"
+          className="py-1 text-xs whitespace-normal"
+          title={
+            value.procurementLimit !== null
+              ? `The new PR costs ${formatZAR(value.procurementLimit)} or more`
+              : undefined
+          }
+        >
+          <AlertTriangle className="size-3.5" aria-hidden /> High value procurement · new PR {formatZAR(value.newPrValue)}
+        </Chip>
+      )}
+    </>
   )
 }
 
