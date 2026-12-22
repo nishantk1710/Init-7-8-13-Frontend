@@ -8,9 +8,15 @@ import { Button } from "@/components/ui/button"
 import { formatCount, formatMoney } from "@/lib/utils"
 import { ForecastVsActualChart, hasNoForecast } from "@/features/initiative-7/components/forecast-vs-actual-chart"
 import { SimilarMaterialsList } from "@/features/initiative-7/components/similar-materials-list"
-import { SizingReason, SizingSection } from "@/features/initiative-7/components/sizing-section"
+import { SizingCalculationInfo } from "@/features/initiative-7/components/sizing-calculation-info"
 import { ParameterComparison } from "@/features/initiative-7/components/parameter-comparison"
-import type { Criticality, DemandPattern, OarConversionInfo, Recommendation } from "@/features/initiative-7/types/inventory"
+import type {
+  Criticality,
+  DemandPattern,
+  OarConversionInfo,
+  Recommendation,
+  SizingInfo,
+} from "@/features/initiative-7/types/inventory"
 import { hasRecentConsumption, serviceLevelZFactor } from "@/features/initiative-7/utils/inventory-calc"
 import { showSimilarMaterials } from "@/features/initiative-7/utils/sizing-info"
 
@@ -92,7 +98,7 @@ const CONVERSION_ELIGIBILITY_LABEL: Record<string, string> = {
  * only displays the backend's decision. Demand class is shown as supporting
  * confidence context, never as a fourth trigger.
  */
-function OarConversionSection({ oar, reason }: { oar: OarConversionInfo; reason?: ReactNode }) {
+function OarConversionSection({ oar, reason, sizing }: { oar: OarConversionInfo; reason?: ReactNode; sizing?: SizingInfo }) {
   const eligibility = oar.conversionEligibility
   const trigger = oar.conversionTrigger
   // Each fact is shown only when there is something to say. A count of 0 or an unknown one says
@@ -113,6 +119,7 @@ function OarConversionSection({ oar, reason }: { oar: OarConversionInfo; reason?
       <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
         <ArrowRightLeft className="size-3.5" />
         Move from OAR to Min-Max ordering
+        <SizingCalculationInfo sizing={sizing} />
       </h4>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <StatusBadge tone={eligibility ? CONVERSION_ELIGIBILITY_TONE[eligibility] : "default"}>
@@ -255,17 +262,7 @@ export function RecommendationReviewPanel({
       <div className="flex flex-col gap-3">
         {rec.oarConversion ? (
           // An OAR material's reasons sit inside its Min-Max conversion section, under Reason.
-          <OarConversionSection
-            oar={rec.oarConversion}
-            reason={
-              <>
-                <SizingReason sizing={rec.sizing} />
-                <div className={rec.sizing && rec.sizing.methodUsed !== "similarity" && rec.sizing.reason ? "mt-2" : undefined}>
-                  <RationaleList rec={rec} />
-                </div>
-              </>
-            }
-          />
+          <OarConversionSection oar={rec.oarConversion} reason={<RationaleList rec={rec} />} sizing={rec.sizing} />
         ) : (
           <div>
             <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
@@ -277,8 +274,6 @@ export function RecommendationReviewPanel({
             </div>
           </div>
         )}
-
-        <SizingSection rec={rec} />
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-border pt-3 sm:grid-cols-3">
           <Fact label="Category">

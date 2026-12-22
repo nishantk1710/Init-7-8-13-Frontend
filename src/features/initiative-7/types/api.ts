@@ -104,14 +104,6 @@ export interface ApiSizingSummaryFields {
   sizing_review_flags?: string[]
 }
 
-export interface ApiSizingShadow {
-  method: ApiSizingMethod
-  status: string | null
-  rop: ApiDecimal | null
-  max_stock: ApiDecimal | null
-  note: string | null
-}
-
 export interface ApiSizingInfo {
   method_requested: string
   method_used: string
@@ -126,7 +118,6 @@ export interface ApiSizingInfo {
   /** The plain-language reason the backend wrote for this method; shown as it is. */
   reason: string | null
   key_values: { label: string; value: string }[]
-  shadow: ApiSizingShadow[]
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   show_donors: boolean
 }

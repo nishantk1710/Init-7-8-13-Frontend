@@ -6,8 +6,7 @@ import {
   fallbackChainText,
   mapSizingInfo,
   showSimilarMaterials,
-  sizingFlagInfo,
-  sizingFlagsOf,
+  sizingCalculation,
   sizingMethodAdminLine,
   sizingMethodLabel,
   sizingMethodWithModel,
@@ -26,7 +25,6 @@ function apiSizing(overrides: Partial<ApiSizingInfo> = {}): ApiSizingInfo {
     review_flags: [],
     reason: "Based on this material's own usage.",
     key_values: [{ label: "Variability cover", value: "5.03" }],
-    shadow: [{ method: "oar_model", status: "SIZED", rop: "15", max_stock: 43, note: null }],
     show_donors: false,
     ...overrides,
   }
@@ -69,20 +67,14 @@ describe("mapSizingInfo", () => {
       reviewFlags: ["MAX_ABOVE_12M_USAGE"],
       reason: "Based on this material's own usage.",
       keyValues: [{ label: "Variability cover", value: "5.03" }],
-      shadow: [{ method: "oar_model", status: "SIZED", rop: 15, maxStock: 43, note: null }],
       showDonors: true,
     })
-  })
-
-  it("keeps a real 0 and turns a missing figure into null, never 0", () => {
-    const mapped = mapSizingInfo(apiSizing({ shadow: [{ method: "similarity", status: null, rop: null, max_stock: "0", note: null }] }))!
-    expect(mapped.shadow[0]).toMatchObject({ rop: null, maxStock: 0 })
   })
 
   it("survives a payload with its lists missing", () => {
     const partial = { method_requested: "similarity", method_used: "similarity" } as unknown as ApiSizingInfo
     const mapped = mapSizingInfo(partial)!
-    expect(mapped).toMatchObject({ fallbackChain: [], reviewFlags: [], keyValues: [], shadow: [], showDonors: false })
+    expect(mapped).toMatchObject({ fallbackChain: [], reviewFlags: [], keyValues: [], showDonors: false })
   })
 })
 
@@ -104,23 +96,38 @@ describe("sizingMethodLabel", () => {
   })
 })
 
-describe("sizingFlagInfo", () => {
-  it("states what each known flag means: flagged, never silently acted on", () => {
-    expect(sizingFlagInfo("MAX_ABOVE_12M_USAGE").description).toBe(
-      "Max is above 12 months of this material's own usage; flagged, not capped.",
-    )
-    expect(sizingFlagInfo("MODEL_DIVERGES_FROM_STATISTIC").description).toBe(
-      "The model's reorder point is far from the statistical one; flagged, not overridden.",
-    )
+describe("sizingCalculation (the \"i\" button)", () => {
+  const sizing = (over: Partial<SizingInfo> = {}): SizingInfo => ({
+    methodRequested: "oar_statistic", methodUsed: "oar_statistic", modelType: null, modelVersion: null, fallbackChain: [],
+    historyTier: "RICH", demandPattern: "INTERMITTENT", leadTimeSource: "PLIFZ", reviewFlags: [], reason: "x", keyValues: [], showDonors: false,
+    ...over,
   })
 
-  it("shows an unknown flag in words rather than dropping it", () => {
-    expect(sizingFlagInfo("SOMETHING_NEW")).toEqual({ label: "Something new", description: "SOMETHING_NEW", tone: "default" })
+  it("has nothing to say for a row sized from similar materials or with no sizing block", () => {
+    expect(sizingCalculation(undefined)).toBeNull()
+    expect(sizingCalculation(sizing({ methodUsed: "similarity", showDonors: true }))).toBeNull()
   })
 
-  it("lists each flag once, in the order sent", () => {
-    expect(sizingFlagsOf(["B", "A", "B"])).toEqual(["B", "A"])
-    expect(sizingFlagsOf(undefined)).toEqual([])
+  it("names the method and the rule that was used, from the backend's Calculation value", () => {
+    const exact = sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "COMPOUND_POISSON_EXACT_TAIL" }] }))!
+    expect(exact.method).toBe("Own usage (statistic)")
+    expect(exact.formula).toContain("Fewer than one demand is expected")
+    expect(sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "NORMAL_APPROXIMATION" }] }))!.formula).toContain("z ×")
+    expect(sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "COMPOUND_POISSON" }] }))!.formula).toContain("irregular demand")
+    const model = sizingCalculation(sizing({ methodUsed: "oar_model", modelType: "ses", keyValues: [{ label: "Calculation", value: "MODEL_FORECAST" }] }))!
+    expect(model.method).toBe("Own usage (model) · SES")
+    expect(model.formula).toContain("forecast monthly demand")
+    expect(sizingCalculation(sizing({ methodUsed: "oar_model", modelType: "lightgbm", keyValues: [{ label: "Calculation", value: "LIGHTGBM_QUANTILE" }] }))!.formula).toContain("trained across many materials")
+  })
+
+  it("falls back to a general rule for a calculation it does not know, and always states the max rule and that safety stock is 0", () => {
+    const unknown = sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "SOMETHING_NEW" }] }))!
+    const none = sizingCalculation(sizing())!
+    for (const c of [unknown, none]) {
+      expect(c.formula).toContain("Reorder point = the demand expected over the lead time")
+      expect(c.maxRule).toContain("Maximum stock = the reorder point + the larger of")
+      expect(c.safetyNote).toBe("Safety stock is 0: the cover for variability is already inside the reorder point.")
+    }
   })
 })
 

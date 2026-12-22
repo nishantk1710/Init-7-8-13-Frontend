@@ -178,14 +178,6 @@ export interface RationaleInfo {
 /** How an OAR recommendation's reorder point and max stock were sized (read verbatim from the backend). */
 export type SizingMethod = "similarity" | "oar_statistic" | "oar_model"
 
-export interface SizingShadow {
-  method: SizingMethod
-  status: string | null
-  rop: number | null
-  maxStock: number | null
-  note: string | null
-}
-
 export interface SizingInfo {
   methodRequested: string
   methodUsed: string
@@ -200,7 +192,6 @@ export interface SizingInfo {
   /** The plain-language reason the backend wrote for the method; shown as it is. */
   reason: string | null
   keyValues: { label: string; value: string }[]
-  shadow: SizingShadow[]
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   showDonors: boolean
 }
@@ -239,7 +230,7 @@ export interface Recommendation {
   sizingMethodUsed?: string | null
   /** Live API only: MAX_ABOVE_12M_USAGE, MODEL_DIVERGES_FROM_STATISTIC. */
   sizingReviewFlags?: string[]
-  /** Live detail only: how the recommended values were sized, with its reason, key values and shadow comparison. */
+  /** Live detail only: how the recommended values were sized (its reason, key values and fallback chain), read by the "i" button. */
   sizing?: SizingInfo
   current: StockParameters
   recommended: StockParameters

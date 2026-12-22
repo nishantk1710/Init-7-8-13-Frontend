@@ -1404,7 +1404,6 @@ const sizingBlock: ApiSizingInfo = {
   review_flags: ["MAX_ABOVE_12M_USAGE"],
   reason: "Based on this material's own usage: 2 issues over 12 months.",
   key_values: [{ label: "Variability cover", value: "0.83" }],
-  shadow: [],
   show_donors: false,
 }
 
