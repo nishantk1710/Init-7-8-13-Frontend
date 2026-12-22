@@ -10,10 +10,23 @@ export function hasRecommendedSafetyStock(recommended: Pick<StockParameters, "sa
   return recommended.safetyStock != null
 }
 
+/** An OAR to Stock item row. Safety stock is never recommended for one (business decision, Dec 2026, whatever the sizing
+ * method): the data keeps its 0, but nothing about it is shown or adjusted. */
+export function isOarRecommendation(rec: Pick<Recommendation, "isOar">): boolean {
+  return rec.isOar === true
+}
+
 /** True when this recommendation carries a recommended safety stock. Honours `present` (what the backend really
- * sent) as well as the value, so a row mapped before safety stock could be null still reads as "none". */
+ * sent) as well as the value, so a row mapped before safety stock could be null still reads as "none". An OAR row never does. */
 export function recHasRecommendedSafetyStock(rec: Recommendation): boolean {
+  if (isOarRecommendation(rec)) return false
   return stockFigure(rec, "recommended", "safetyStock") !== null
+}
+
+/** The recommended values as the screens show and adjust them: for an OAR row the safety stock is left out (`null`), so no
+ * card, no table cell and no adjust input is offered for it. A stock-item row is returned as it is. */
+export function recommendedForDisplay(rec: Recommendation): StockParameters {
+  return isOarRecommendation(rec) ? { ...rec.recommended, safetyStock: null } : rec.recommended
 }
 
 /** True when at least one of the recommendations carries a safety stock -- the test for showing a safety stock

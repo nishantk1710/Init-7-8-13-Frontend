@@ -18,6 +18,7 @@ import type {
   SizingInfo,
 } from "@/features/initiative-7/types/inventory"
 import { hasRecentConsumption, serviceLevelZFactor } from "@/features/initiative-7/utils/inventory-calc"
+import { recommendedForDisplay } from "@/features/initiative-7/utils/safety-stock-display"
 import { showSimilarMaterials } from "@/features/initiative-7/utils/sizing-info"
 
 /** ABC class from the criticality tier, most severe first. */
@@ -112,7 +113,9 @@ function OarConversionSection({ oar, reason, sizing }: { oar: OarConversionInfo;
   const timesIssuedLabel =
     issuedMonths !== null ? `Times issued, last ${issuedMonths} ${issuedMonths === 1 ? "month" : "months"}` : "Times issued"
   const usagePattern = oar.demandClass && oar.demandClass !== "UNCLASSIFIED" ? oar.demandClass : null
-  const hasFacts = timesIssued !== null || usagePattern !== null
+  // The sizing reads a longer window than the eligibility count above: both are shown so neither is mistaken for the other.
+  const historyMonths = sizing?.historyMonths != null && sizing.historyMonths > 0 ? sizing.historyMonths : null
+  const hasFacts = timesIssued !== null || usagePattern !== null || historyMonths !== null
 
   return (
     <div className="rounded-lg border border-border bg-background p-3">
@@ -144,6 +147,7 @@ function OarConversionSection({ oar, reason, sizing }: { oar: OarConversionInfo;
             </Fact>
           )}
           {usagePattern !== null && <Fact label="Usage pattern">{usagePattern}</Fact>}
+          {historyMonths !== null && <Fact label="History used for sizing">{historyMonths} months</Fact>}
         </dl>
       )}
       {(oar.conversionDetail || reason) && (
@@ -234,7 +238,7 @@ export function RecommendationReviewPanel({
             Recommended inventory
           </h4>
           <div className="mt-1.5">
-            <ParameterComparison current={rec.current} recommended={rec.recommended} />
+            <ParameterComparison current={rec.current} recommended={recommendedForDisplay(rec)} />
           </div>
         </div>
 

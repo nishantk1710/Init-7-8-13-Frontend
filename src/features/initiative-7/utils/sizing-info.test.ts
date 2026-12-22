@@ -6,7 +6,6 @@ import {
   fallbackChainText,
   mapSizingInfo,
   showSimilarMaterials,
-  sizingCalculation,
   sizingMethodAdminLine,
   sizingMethodLabel,
   sizingMethodWithModel,
@@ -67,14 +66,64 @@ describe("mapSizingInfo", () => {
       reviewFlags: ["MAX_ABOVE_12M_USAGE"],
       reason: "Based on this material's own usage.",
       keyValues: [{ label: "Variability cover", value: "5.03" }],
+      calculation: null,
+      historyMonths: null,
       showDonors: true,
     })
+  })
+
+  it("maps the backend's step-by-step calculation and the history window", () => {
+    const mapped = mapSizingInfo(
+      apiSizing({
+        history_months: 24,
+        calculation: {
+          steps: [
+            { title: "Lead time in months", formula: "Lm = days / 30.44", numbers: "= 40 / 30.44 = 1.31", result: "1.31", note: null, table: null },
+            {
+              title: "Chance of 0, 1, 2 demands",
+              formula: null,
+              numbers: null,
+              result: "16 covers 86.6%",
+              note: "Fewer than 1 demand is expected.",
+              table: { headers: ["Demands", "Chance"], rows: [["0", "0.64"], ["1", "0.28"]] },
+            },
+          ],
+          technical: [{ label: "path", value: "COMPOUND_POISSON_EXACT_TAIL" }],
+        },
+      }),
+    )!
+    expect(mapped.historyMonths).toBe(24)
+    expect(mapped.calculation!.steps).toHaveLength(2)
+    expect(mapped.calculation!.steps[0]).toEqual({
+      title: "Lead time in months", formula: "Lm = days / 30.44", numbers: "= 40 / 30.44 = 1.31", result: "1.31", note: null, table: null,
+    })
+    expect(mapped.calculation!.steps[1].table).toEqual({ headers: ["Demands", "Chance"], rows: [["0", "0.64"], ["1", "0.28"]] })
+    expect(mapped.calculation!.technical).toEqual([{ label: "path", value: "COMPOUND_POISSON_EXACT_TAIL" }])
+  })
+
+  it("has no calculation when the backend sent none, an empty one or one with no steps (an older backend: no \"i\" button)", () => {
+    expect(mapSizingInfo(apiSizing())!.calculation).toBeNull()
+    expect(mapSizingInfo(apiSizing({ calculation: null }))!.calculation).toBeNull()
+    expect(mapSizingInfo(apiSizing({ calculation: { steps: [], technical: [] } }))!.calculation).toBeNull()
+  })
+
+  it("fills the optional parts of a step with null and drops an empty table", () => {
+    const mapped = mapSizingInfo(
+      apiSizing({
+        calculation: {
+          steps: [{ title: "Only a title", table: { headers: ["A"], rows: [] } } as never],
+          technical: undefined as never,
+        },
+      }),
+    )!
+    expect(mapped.calculation!.steps[0]).toEqual({ title: "Only a title", formula: null, numbers: null, result: null, note: null, table: null })
+    expect(mapped.calculation!.technical).toEqual([])
   })
 
   it("survives a payload with its lists missing", () => {
     const partial = { method_requested: "similarity", method_used: "similarity" } as unknown as ApiSizingInfo
     const mapped = mapSizingInfo(partial)!
-    expect(mapped).toMatchObject({ fallbackChain: [], reviewFlags: [], keyValues: [], showDonors: false })
+    expect(mapped).toMatchObject({ fallbackChain: [], reviewFlags: [], keyValues: [], calculation: null, historyMonths: null, showDonors: false })
   })
 })
 
@@ -93,41 +142,6 @@ describe("sizingMethodLabel", () => {
   it("adds the model when one answered", () => {
     expect(sizingMethodWithModel("oar_model", "ses")).toBe("Own usage (model) · SES")
     expect(sizingMethodWithModel("oar_statistic", null)).toBe("Own usage (statistic)")
-  })
-})
-
-describe("sizingCalculation (the \"i\" button)", () => {
-  const sizing = (over: Partial<SizingInfo> = {}): SizingInfo => ({
-    methodRequested: "oar_statistic", methodUsed: "oar_statistic", modelType: null, modelVersion: null, fallbackChain: [],
-    historyTier: "RICH", demandPattern: "INTERMITTENT", leadTimeSource: "PLIFZ", reviewFlags: [], reason: "x", keyValues: [], showDonors: false,
-    ...over,
-  })
-
-  it("has nothing to say for a row sized from similar materials or with no sizing block", () => {
-    expect(sizingCalculation(undefined)).toBeNull()
-    expect(sizingCalculation(sizing({ methodUsed: "similarity", showDonors: true }))).toBeNull()
-  })
-
-  it("names the method and the rule that was used, from the backend's Calculation value", () => {
-    const exact = sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "COMPOUND_POISSON_EXACT_TAIL" }] }))!
-    expect(exact.method).toBe("Own usage (statistic)")
-    expect(exact.formula).toContain("Fewer than one demand is expected")
-    expect(sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "NORMAL_APPROXIMATION" }] }))!.formula).toContain("z ×")
-    expect(sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "COMPOUND_POISSON" }] }))!.formula).toContain("irregular demand")
-    const model = sizingCalculation(sizing({ methodUsed: "oar_model", modelType: "ses", keyValues: [{ label: "Calculation", value: "MODEL_FORECAST" }] }))!
-    expect(model.method).toBe("Own usage (model) · SES")
-    expect(model.formula).toContain("forecast monthly demand")
-    expect(sizingCalculation(sizing({ methodUsed: "oar_model", modelType: "lightgbm", keyValues: [{ label: "Calculation", value: "LIGHTGBM_QUANTILE" }] }))!.formula).toContain("trained across many materials")
-  })
-
-  it("falls back to a general rule for a calculation it does not know, and always states the max rule and that safety stock is 0", () => {
-    const unknown = sizingCalculation(sizing({ keyValues: [{ label: "Calculation", value: "SOMETHING_NEW" }] }))!
-    const none = sizingCalculation(sizing())!
-    for (const c of [unknown, none]) {
-      expect(c.formula).toContain("Reorder point = the demand expected over the lead time")
-      expect(c.maxRule).toContain("Maximum stock = the reorder point + the larger of")
-      expect(c.safetyNote).toBe("Safety stock is 0: the cover for variability is already inside the reorder point.")
-    }
   })
 })
 

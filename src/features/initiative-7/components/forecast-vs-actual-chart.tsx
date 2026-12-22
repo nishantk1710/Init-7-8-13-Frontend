@@ -20,7 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { fetchForecastHistory, type ForecastHistory } from "@/features/initiative-7/services/i7-api"
-import type { ConsumptionPoint, Recommendation } from "@/features/initiative-7/types/inventory"
+import type { ConsumptionPoint, Recommendation, SizingInfo } from "@/features/initiative-7/types/inventory"
+import { sizingMethodLabel } from "@/features/initiative-7/utils/sizing-info"
 import { aggregateConsumption } from "@/features/initiative-7/utils/inventory-calc"
 
 const ACTUAL_COLOR = "var(--chart-3)"
@@ -51,14 +52,30 @@ function ForecastTooltip({ active, payload, label }: TooltipContentProps) {
   )
 }
 
-/** A cold-start (OAR) material has no forecast: its reorder point, safety stock and max stock
- * are estimated from similar materials, not from its own usage. Drawing a "Forecast" line at
+/** An OAR material has no forecast. Drawing a "Forecast" line at
  * zero for it would say the model predicts no demand, which it never did -- so the chart hides
  * the line instead. Only decided for a single material; several in view keep the flat line. */
 export function hasNoForecast(recommendations: Recommendation[]): boolean {
   if (recommendations.length !== 1) return false
   const [only] = recommendations
   return only.oarColdStart != null || only.demandPattern === "Unclassified"
+}
+
+/** The subtitle of the chart for an OAR material with no forecast line. It says where the reorder point came from, by method:
+ * similar materials only when the method WAS similarity (a row with no sizing block was made that way). No safety stock: none is
+ * recommended for an OAR row. */
+export function noForecastSubtitle(sizing: SizingInfo | undefined): string {
+  if (!sizing || sizing.methodUsed === "similarity") {
+    return "Actual monthly usage. There is no forecast for this material: its reorder point and max stock are estimated from similar materials, not from its own usage."
+  }
+  return `Actual monthly usage. There is no forecast line: its reorder point and max stock are worked out from its own usage (${sizingMethodLabel(sizing.methodUsed)}), not from similar materials.`
+}
+
+/** The hint under "No usage history to show" for one material: it says materials without history are sized from similar materials
+ * only when that method is the one in use. */
+export function noHistoryHint(sizing: SizingInfo | undefined): string {
+  const base = "No usage has been recorded for this material at this plant, so there is nothing to chart."
+  return !sizing || sizing.methodUsed === "similarity" ? `${base} Materials without history are sized from similar materials instead.` : base
 }
 
 export interface ChartPoint {
@@ -191,7 +208,7 @@ export function ForecastVsActualChart({
         <p>No usage history to show.</p>
         <p className="max-w-xs">
           {recommendations.length === 1
-            ? "No usage has been recorded for this material at this plant, so there is nothing to chart. Materials without history are sized from similar materials instead."
+            ? noHistoryHint(recommendations[0].sizing)
             : "These materials carry no monthly history in this view. Use the portfolio Forecast vs Actual chart for the whole portfolio."}
         </p>
       </div>
@@ -202,7 +219,7 @@ export function ForecastVsActualChart({
     <div className="flex flex-col gap-3">
       <p className="text-[11px] text-muted-foreground">
         {noForecast
-          ? "Actual monthly usage. There is no forecast for this material: its reorder point, safety stock and max stock are estimated from similar materials, not from its own usage."
+          ? noForecastSubtitle(recommendations.length === 1 ? recommendations[0].sizing : undefined)
           : usingRealHistory
           ? `Actual monthly consumption for every month shown. The dashed line is the real model output (${liveHistory?.modelName ?? "champion model"}): its own rolling-origin prediction, drawn only for the months the model was tested, never recomputed or filled in for earlier months.`
           : "Actual consumption against the backend's own forecast demand rate — one monthly figure, shown flat, not a fabricated month-by-month curve. (No persisted backtest history yet for this view.)"}

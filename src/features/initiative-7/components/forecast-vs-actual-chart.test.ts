@@ -13,8 +13,8 @@ import { describe, expect, it } from "vitest"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
-import { actualWithBacktest, flatSeries, ForecastVsActualChart, hasNoForecast } from "./forecast-vs-actual-chart"
-import type { ConsumptionPoint, Recommendation } from "@/features/initiative-7/types/inventory"
+import { actualWithBacktest, flatSeries, ForecastVsActualChart, hasNoForecast, noForecastSubtitle, noHistoryHint } from "./forecast-vs-actual-chart"
+import type { ConsumptionPoint, Recommendation, SizingInfo } from "@/features/initiative-7/types/inventory"
 import { aggregateConsumption } from "@/features/initiative-7/utils/inventory-calc"
 
 // Only the fields the chart reads; the rest of a Recommendation is irrelevant here.
@@ -194,5 +194,45 @@ describe("the chart for a normal material with a forecast", () => {
 
   it("does not claim the forecast is missing", () => {
     expect(markup).not.toContain("There is no forecast for this material")
+  })
+})
+
+describe("the no-forecast subtitle follows the sizing method", () => {
+  const sizing = (methodUsed: string): SizingInfo =>
+    ({ methodRequested: methodUsed, methodUsed, modelType: null, modelVersion: null, fallbackChain: [], historyTier: null, demandPattern: null, leadTimeSource: null, reviewFlags: [], reason: null, keyValues: [], calculation: null, historyMonths: null, showDonors: methodUsed === "similarity" }) as SizingInfo
+  const unforecast = (methodUsed?: string) =>
+    rec({ demandPattern: "Unclassified", oarColdStart: OAR_GUIDANCE, ...(methodUsed ? { sizing: sizing(methodUsed) } : {}) })
+
+  it("says similar materials only for the similarity method (and for a row with no sizing block)", () => {
+    for (const markup of [render([unforecast("similarity")]), render([unforecast()])]) {
+      expect(markup).toContain("There is no forecast for this material")
+      expect(markup).toContain("estimated from similar materials, not from its own usage")
+    }
+    expect(noForecastSubtitle(sizing("similarity"))).toBe(
+      "Actual monthly usage. There is no forecast for this material: its reorder point and max stock are estimated from similar materials, not from its own usage.",
+    )
+  })
+
+  it("names the own-usage method and never mentions similar materials as the source", () => {
+    expect(noForecastSubtitle(sizing("oar_statistic"))).toBe(
+      "Actual monthly usage. There is no forecast line: its reorder point and max stock are worked out from its own usage (Own usage (statistic)), not from similar materials.",
+    )
+    expect(noForecastSubtitle(sizing("oar_model"))).toContain("(Own usage (model))")
+    const markup = render([unforecast("oar_statistic")])
+    expect(markup).toContain("worked out from its own usage (Own usage (statistic))")
+    expect(markup).not.toContain("are estimated from similar materials")
+  })
+
+  it("never mentions safety stock, for any method", () => {
+    for (const method of ["similarity", "oar_statistic", "oar_model"]) {
+      expect(noForecastSubtitle(sizing(method)).toLowerCase()).not.toContain("safety stock")
+    }
+    expect(noForecastSubtitle(undefined).toLowerCase()).not.toContain("safety stock")
+  })
+
+  it("the empty-state hint says 'sized from similar materials' only for similarity", () => {
+    expect(noHistoryHint(sizing("similarity"))).toContain("sized from similar materials")
+    expect(noHistoryHint(undefined)).toContain("sized from similar materials")
+    expect(noHistoryHint(sizing("oar_statistic"))).not.toContain("similar")
   })
 })

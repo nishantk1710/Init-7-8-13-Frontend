@@ -192,8 +192,26 @@ export interface SizingInfo {
   /** The plain-language reason the backend wrote for the method; shown as it is. */
   reason: string | null
   keyValues: { label: string; value: string }[]
+  /** The backend's step-by-step calculation (formula, numbers filled in, result); `null` when there is none. */
+  calculation: SizingCalculation | null
+  /** Months of the material's own usage the sizing read (the 24-month window); `null` when unknown. */
+  historyMonths: number | null
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   showDonors: boolean
+}
+
+export interface SizingStep {
+  title: string
+  formula: string | null
+  numbers: string | null
+  result: string | null
+  note: string | null
+  table: { headers: string[]; rows: string[][] } | null
+}
+
+export interface SizingCalculation {
+  steps: SizingStep[]
+  technical: { label: string; value: string }[]
 }
 
 export interface Recommendation {

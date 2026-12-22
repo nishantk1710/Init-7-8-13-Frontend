@@ -18,6 +18,7 @@ import { OarColdStartPanel } from "@/features/initiative-7/components/oar-cold-s
 import { useLiveRecommendation } from "@/features/initiative-7/hooks/use-live-recommendations"
 import type { Criticality, Recommendation } from "@/features/initiative-7/types/inventory"
 import { serviceLevelZFactor } from "@/features/initiative-7/utils/inventory-calc"
+import { recommendedForDisplay } from "@/features/initiative-7/utils/safety-stock-display"
 
 const STATUS_TONE: Record<Recommendation["status"], "default" | "success" | "warning" | "danger"> = {
   "Pending Review": "default",
@@ -131,7 +132,7 @@ function RecommendationDetailView({
                   convertToMinMax={Boolean(recommendation.oarConversion)}
                   canRequestAgain={recommendation.oarConversion?.conversionEligibility === "NOT_ELIGIBLE"}
                   rejectionReason={recommendation.rejectionReason}
-                  currentValues={recommendation.recommended}
+                  currentValues={recommendedForDisplay(recommendation)}
                 />
               }
             />
