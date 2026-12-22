@@ -53,7 +53,7 @@ export type ApiPreviewLine = {
   highValue?: ApiHighValue | null
   /**
    * OAR / repairable lines (23-Dec-2026): MARC-MMSTA when the material is
-   * blocked at this plant in SAP, e.g. "01". The line is still assessed, but
+   * blocked at this plant in SAP, e.g. `01`. The line is still assessed, but
    * no reservation can be created for it -- submit refuses it. Null or absent:
    * not blocked (or a backend older than this).
    */

@@ -705,7 +705,7 @@ export function lineIssues(line: DraftLine): string[] {
 
 /**
  * MARC-MMSTA when the row's material is blocked at its plant in SAP
- * (23-Dec-2026), e.g. "01"; null when it is not. A blocked row stays on the
+ * (23-Dec-2026), e.g. `01`; null when it is not. A blocked row stays on the
  * screen with its figures, but the request cannot be submitted while it is
  * there: the backend refuses it.
  */

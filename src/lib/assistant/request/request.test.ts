@@ -590,8 +590,8 @@ describe("purchasing impact (user review, Dec 2026)", () => {
 
 describe("a material blocked at its plant in SAP (MARC-MMSTA, 23-Dec-2026)", () => {
   it("reads the status from the preview, trimmed, on OAR and repairable rows", () => {
-    expect(blockedStatusOf(lineFromPreview({ ...oarPreview("4"), plantStatus: " 01 " }))).toBe("01")
-    expect(blockedStatusOf(lineFromPreview({ ...repairPreview(true), plantStatus: "01" }))).toBe("01")
+    expect(blockedStatusOf(lineFromPreview({ ...oarPreview("4"), plantStatus: " 02 " }))).toBe("02")
+    expect(blockedStatusOf(lineFromPreview({ ...repairPreview(true), plantStatus: "02" }))).toBe("02")
   })
 
   it("is not blocked when the status is blank, null or absent (an older backend)", () => {
@@ -601,11 +601,11 @@ describe("a material blocked at its plant in SAP (MARC-MMSTA, 23-Dec-2026)", () 
   })
 
   it("is never blocked on a row the assistant does not take", () => {
-    const row = lineFromPreview({ ...oarPreview(null), kind: "out_of_scope", reason: "A consumable.", plantStatus: "01" })
+    const row = lineFromPreview({ ...oarPreview(null), kind: "out_of_scope", reason: "A consumable.", plantStatus: "02" })
     expect(blockedStatusOf(row)).toBeNull()
   })
 
   it("says it is blocked and to unblock it in SAP first", () => {
-    expect(blockedNote("01")).toBe("Blocked in SAP (material status 01). To continue, unblock it in SAP first.")
+    expect(blockedNote("02")).toBe("Blocked in SAP (material status 02). To continue, unblock it in SAP first.")
   })
 })
