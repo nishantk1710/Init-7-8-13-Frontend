@@ -3,7 +3,12 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { EMPTY_DASHBOARD_FILTERS, type DashboardFilterState } from "@/features/initiative-7/components/dashboard-filters"
+import {
+  EMPTY_DASHBOARD_FILTERS,
+  ELIGIBLE_NO_HISTORY,
+  MIN_MAX_CONVERSION_OPTIONS,
+  type DashboardFilterState,
+} from "@/features/initiative-7/components/dashboard-filters"
 import { fetchRecommendations } from "@/features/initiative-7/services/i7-api"
 import {
   DEMAND_CLASS_FOR_PATTERN,
@@ -351,5 +356,59 @@ describe("rejecting from the Recommendations page", () => {
     expect(calls[0].init?.method).toBe("POST")
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ comment: "not needed at this plant" })
     expect(result.status).toBe("REJECTED")
+  })
+})
+
+describe('the "Eligible, no consumption history" Min-Max conversion filter', () => {
+  const noHistory = filters({ type: "oar", conversion: ELIGIBLE_NO_HISTORY })
+
+  it("is offered in the Min-Max conversion dropdown beside Eligible and Not eligible", () => {
+    expect(ELIGIBLE_NO_HISTORY).toBe("ELIGIBLE_NO_HISTORY")
+    expect(MIN_MAX_CONVERSION_OPTIONS.map((o) => [o.value, o.label])).toEqual([
+      ["ELIGIBLE", "Eligible"],
+      ["ELIGIBLE_NO_HISTORY", "Eligible, no consumption history"],
+      ["NOT_ELIGIBLE", "Not eligible"],
+    ])
+  })
+
+  it("is sent as the conversion decision, for the list and for the Excel export alike", () => {
+    expect(listParamsFromFilters(noHistory, 1).conversionEligibility).toBe("ELIGIBLE_NO_HISTORY")
+    expect(exportParamsFromFilters(noHistory).conversionEligibility).toBe("ELIGIBLE_NO_HISTORY")
+  })
+
+  it("is not narrowed to calculated rows: a part left without a value is exactly what it lists", () => {
+    expect(listParamsFromFilters(filters({ type: "oar", conversion: "ELIGIBLE" }), 1).status).toBe("READY_FOR_REVIEW")
+    expect(listParamsFromFilters(noHistory, 1).status).toBeUndefined()
+    expect(exportParamsFromFilters(noHistory).status).toBeUndefined()
+    // an explicit Status filter still decides
+    expect(listParamsFromFilters({ ...noHistory, status: "Approved" }, 1).statusGroup).toBe("Approved")
+  })
+
+  it("belongs to the OAR group only, and survives the page's filter normalisation there", () => {
+    expect(listParamsFromFilters(filters({ type: "stock_item", conversion: ELIGIBLE_NO_HISTORY }), 1).conversionEligibility).toBeUndefined()
+    expect(normaliseRecommendationFilters(noHistory, RECOMMENDATIONS_PAGE_FILTERS).conversion).toBe(ELIGIBLE_NO_HISTORY)
+    expect(normaliseRecommendationFilters({ ...noHistory, type: "stock_item" }).conversion).toBe("all")
+  })
+
+  it("starts paging from page 1 when it is chosen, and Clear filters returns to Eligible", () => {
+    expect(listFilterKey(noHistory)).not.toBe(listFilterKey(filters({ type: "oar", conversion: "ELIGIBLE" })))
+    expect(isDefaultView(noHistory)).toBe(false)
+    expect(isDefaultView(RECOMMENDATIONS_PAGE_FILTERS)).toBe(true)
+  })
+
+  it("reaches the backend as conversion_eligibility=ELIGIBLE_NO_HISTORY", async () => {
+    const calls: string[] = []
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(String(url))
+      return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 50 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    })
+    await fetchRecommendations(listParamsFromFilters(noHistory, 1))
+    const query = new URL(calls[0], "http://x").searchParams
+    expect(query.get("conversion_eligibility")).toBe("ELIGIBLE_NO_HISTORY")
+    expect(query.get("type")).toBe("oar")
+    expect(query.has("status")).toBe(false)
   })
 })

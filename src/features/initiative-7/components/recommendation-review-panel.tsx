@@ -8,9 +8,17 @@ import { Button } from "@/components/ui/button"
 import { formatCount, formatMoney } from "@/lib/utils"
 import { ForecastVsActualChart, hasNoForecast } from "@/features/initiative-7/components/forecast-vs-actual-chart"
 import { SimilarMaterialsList } from "@/features/initiative-7/components/similar-materials-list"
+import { SizingCalculationInfo } from "@/features/initiative-7/components/sizing-calculation-info"
 import { ParameterComparison } from "@/features/initiative-7/components/parameter-comparison"
-import type { Criticality, DemandPattern, OarConversionInfo, Recommendation } from "@/features/initiative-7/types/inventory"
+import type {
+  Criticality,
+  DemandPattern,
+  OarConversionInfo,
+  Recommendation,
+  SizingInfo,
+} from "@/features/initiative-7/types/inventory"
 import { hasRecentConsumption, serviceLevelZFactor } from "@/features/initiative-7/utils/inventory-calc"
+import { showSimilarMaterials } from "@/features/initiative-7/utils/sizing-info"
 
 /** ABC class from the criticality tier, most severe first. */
 export const CRITICALITY_CODE: Record<Criticality, string> = {
@@ -67,8 +75,8 @@ const CONVERSION_ELIGIBILITY_TONE:Record<string, "success" | "warning" | "defaul
 }
 
 const CONVERSION_TRIGGER_LABEL: Record<string, string> = {
+  // The rule is an OR: usage above the threshold, or a CRITICAL / IMPACT / INSURANCE tier. The trigger says which held.
   CONSUMPTION_AND_CRITICALITY: "its usage and criticality level",
-  // Older recommendations, made under the retired either-or rule.
   CONSUMPTION_FREQUENCY: "how often it is used",
   PRODUCTION_IMPACT: "its criticality level",
   NONE: "none",
@@ -90,15 +98,15 @@ const CONVERSION_ELIGIBILITY_LABEL: Record<string, string> = {
  * only displays the backend's decision. Demand class is shown as supporting
  * confidence context, never as a fourth trigger.
  */
-function OarConversionSection({ oar, reason }: { oar: OarConversionInfo; reason?: ReactNode }) {
+function OarConversionSection({ oar, reason, sizing }: { oar: OarConversionInfo; reason?: ReactNode; sizing?: SizingInfo }) {
   const eligibility = oar.conversionEligibility
   const trigger = oar.conversionTrigger
   // Each fact is shown only when there is something to say. A count of 0 or an unknown one says
   // nothing the Reason below does not already ("It was used 0 times..."), and "Not enough history"
   // is the stand-in for a usage pattern that was never worked out.
   const timesIssued = oar.consumptionCount12m != null && oar.consumptionCount12m > 0 ? oar.consumptionCount12m : null
-  // The window the count covers comes with the recommendation (the policy's, 6 months at present).
-  // One made before it was recorded has none, and then no period is claimed -- never a guessed 12.
+  // The window the count covers comes with the recommendation (the policy's, read from the API as
+  // `consumptionCountMonths`). One made before it was recorded has none, and then no period is claimed -- never a guess.
   const issuedMonths =
     oar.consumptionCountMonths != null && oar.consumptionCountMonths > 0 ? oar.consumptionCountMonths : null
   const timesIssuedLabel =
@@ -111,6 +119,7 @@ function OarConversionSection({ oar, reason }: { oar: OarConversionInfo; reason?
       <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
         <ArrowRightLeft className="size-3.5" />
         Move from OAR to Min-Max ordering
+        <SizingCalculationInfo sizing={sizing} />
       </h4>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <StatusBadge tone={eligibility ? CONVERSION_ELIGIBILITY_TONE[eligibility] : "default"}>
@@ -230,7 +239,7 @@ export function RecommendationReviewPanel({
         </div>
 
         {/* No usage in the last 12 months (no series at all, or a series of zeros): nothing to
-            chart, so no card (such a material is sized from similar materials, listed below). */}
+            chart, so no card. */}
         {hasRecentConsumption(rec) && (
           <div className="rounded-lg border border-border bg-background p-3">
             <h4 className="text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
@@ -240,7 +249,7 @@ export function RecommendationReviewPanel({
           </div>
         )}
 
-        {hasNoForecast([rec]) && (
+        {hasNoForecast([rec]) && showSimilarMaterials(rec) && (
           <SimilarMaterialsList
             key={rec.id}
             recommendationId={rec.id}
@@ -253,7 +262,7 @@ export function RecommendationReviewPanel({
       <div className="flex flex-col gap-3">
         {rec.oarConversion ? (
           // An OAR material's reasons sit inside its Min-Max conversion section, under Reason.
-          <OarConversionSection oar={rec.oarConversion} reason={<RationaleList rec={rec} />} />
+          <OarConversionSection oar={rec.oarConversion} reason={<RationaleList rec={rec} />} sizing={rec.sizing} />
         ) : (
           <div>
             <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">

@@ -135,10 +135,10 @@ export interface OarColdStartGuidance {
  * non-OAR (Min-Max) recommendation has no conversion decision to show.
  * `demandClass` is FR-2's pattern, carried here purely as supporting/
  * confidence context -- it plays no part in eligibility. The backend's rule is
- * now an AND of usage (more than `consumptionCountThreshold` issues in the last
- * `consumptionCountMonths` months) and a CRITICAL/IMPACT tier, so an eligible
- * decision carries `CONSUMPTION_AND_CRITICALITY`; the two older single-condition
- * values can still arrive on recommendations made before it. */
+ * an OR: more than `consumptionCountThreshold` issues in the last
+ * `consumptionCountMonths` months, OR a criticality of CRITICAL, IMPACT or INSURANCE; OBSOLETE is never eligible.
+ * The trigger says which held: `CONSUMPTION_FREQUENCY` (usage only), `PRODUCTION_IMPACT` (criticality only) or
+ * `CONSUMPTION_AND_CRITICALITY` (both). All three are current. */
 export interface OarConversionInfo {
   isOar: boolean | null
   conversionEligibility: "ELIGIBLE" | "NOT_ELIGIBLE" | "UNKNOWN" | null
@@ -175,6 +175,27 @@ export interface RationaleInfo {
   source: "AI_GENERATED" | "DETERMINISTIC_FALLBACK" | null
 }
 
+/** How an OAR recommendation's reorder point and max stock were sized (read verbatim from the backend). */
+export type SizingMethod = "similarity" | "oar_statistic" | "oar_model"
+
+export interface SizingInfo {
+  methodRequested: string
+  methodUsed: string
+  modelType: string | null
+  modelVersion: string | null
+  /** Every step down the fallback chain, in order; empty when the method asked for answered. */
+  fallbackChain: string[]
+  historyTier: string | null
+  demandPattern: string | null
+  leadTimeSource: string | null
+  reviewFlags: string[]
+  /** The plain-language reason the backend wrote for the method; shown as it is. */
+  reason: string | null
+  keyValues: { label: string; value: string }[]
+  /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
+  showDonors: boolean
+}
+
 export interface Recommendation {
   id: string
   material: MaterialReference
@@ -201,6 +222,16 @@ export interface Recommendation {
   confidence?: "Low" | "Medium" | "High" | null
   risk: RiskLevel
   status: RecommendationStatus
+  /** Live API only: the backend's own status word (NOT_EVALUABLE, READY_FOR_REVIEW, PENDING_APPROVAL ...).
+   * `status` above is its display reduction; decide anything that depends on the real state from this one. */
+  rawStatus?: string
+  /** Live API only: which sizing method made the numbers (`similarity` / `oar_statistic` / `oar_model`); null for a
+   * stock item or a row stored before the methods existed (which was made by `similarity`). */
+  sizingMethodUsed?: string | null
+  /** Live API only: MAX_ABOVE_12M_USAGE, MODEL_DIVERGES_FROM_STATISTIC. */
+  sizingReviewFlags?: string[]
+  /** Live detail only: how the recommended values were sized (its reason, key values and fallback chain), read by the "i" button. */
+  sizing?: SizingInfo
   current: StockParameters
   recommended: StockParameters
   /** Which of the stock figures above the backend really sent. `current` and `recommended` turn a missing figure

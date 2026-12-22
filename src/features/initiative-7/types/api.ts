@@ -92,12 +92,42 @@ export interface ApiGovernanceInfo {
   oar_run_id: number | null
 }
 
+/** How an OAR recommendation's reorder point and max stock were sized. `similarity` is the donor-material estimate;
+ * `oar_statistic` and `oar_model` size from the material's own usage. */
+export type ApiSizingMethod = "similarity" | "oar_statistic" | "oar_model"
+
+/** The sizing columns every recommendation list row and detail carries (OAR rows; null or empty otherwise).
+ * All optional on the wire: a backend that predates them sends none. */
+export interface ApiSizingSummaryFields {
+  sizing_method_used?: string | null
+  /** MAX_ABOVE_12M_USAGE, MODEL_DIVERGES_FROM_STATISTIC. */
+  sizing_review_flags?: string[]
+}
+
+export interface ApiSizingInfo {
+  method_requested: string
+  method_used: string
+  model_type: string | null
+  model_version: string | null
+  /** Every step down the fallback chain, in order. */
+  fallback_chain: string[]
+  history_tier: string | null
+  demand_pattern: string | null
+  lead_time_source: string | null
+  review_flags: string[]
+  /** The plain-language reason the backend wrote for this method; shown as it is. */
+  reason: string | null
+  key_values: { label: string; value: string }[]
+  /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
+  show_donors: boolean
+}
+
 /** One row of GET /recommendations -- see RecommendationSummary.
  * `current`/`recommended`/`impact` were added so the list's Value/ROP change
  * columns can render a real delta without a per-row detail fetch -- the list
  * endpoint's own query already loads the full recommendation row, so these
  * add no extra backend cost. */
-export interface ApiRecommendationSummary {
+export interface ApiRecommendationSummary extends ApiSizingSummaryFields {
   recommendation_id: string
   material: string
   /** MAKT material description, joined server-side from i7_staged_material.
@@ -220,7 +250,7 @@ export interface ApiRecommendationSummaryStats {
 }
 
 /** GET /recommendations/{id} -- see RecommendationDetail. */
-export interface ApiRecommendationDetail {
+export interface ApiRecommendationDetail extends ApiSizingSummaryFields {
   recommendation_id: string
   material: string
   /** MAKT material description -- see ApiRecommendationSummary.description. */
@@ -251,6 +281,9 @@ export interface ApiRecommendationDetail {
   governance: ApiGovernanceInfo
   status: string
   blocking_reason: string | null
+  /** How the recommended values were sized; present for an OAR row, null for a stock item, absent from a backend that
+   * predates it. */
+  sizing?: ApiSizingInfo | null
   safety_stock_method: string | null
   max_stock_strategy: string | null
   chain_index: number
@@ -400,6 +433,15 @@ export interface ApiWorkflowStateResponse {
   chain_index: number
   adjustment_count: number
   current_version: number
+}
+
+/** GET /sizing-method (Admin only): the sizing configuration in force. */
+export interface ApiSizingMethodInfo {
+  method: ApiSizingMethod
+  model_type: string
+  shadow: boolean
+  lightgbm_enabled: boolean
+  order_cycle_months: number
 }
 
 export interface ApiApprovalHistoryEntry {

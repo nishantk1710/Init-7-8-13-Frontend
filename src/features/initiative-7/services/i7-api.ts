@@ -17,6 +17,7 @@ import type { ValueChangeFilter } from "@/features/initiative-7/components/dashb
 import type { MaterialReference } from "@/lib/domain/contracts"
 import type { RiskLevel } from "@/components/shared/risk-badge"
 import { blockingReasonText } from "@/features/initiative-7/utils/blocking-reason"
+import { mapSizingInfo } from "@/features/initiative-7/utils/sizing-info"
 import type {
   ApiAdjustedValues,
   ApiAdoptionListItem,
@@ -45,6 +46,7 @@ import type {
   ApiLastRebuilt,
   ApiRecommendationSummaryStats,
   ApiRecommendationTrace,
+  ApiSizingMethodInfo,
   ApiWorkflowStateResponse,
 } from "@/features/initiative-7/types/api"
 import type {
@@ -253,6 +255,17 @@ function materialRefFor(materialNumber: string, description?: string | null): Ma
   }
 }
 
+/** The sizing columns a list row and a detail share, as the app's fields. A payload from a backend that predates them
+ * maps to "nothing": no flags -- never a guessed method. */
+function sizingSummaryFields(
+  row: Pick<ApiRecommendationSummary, "sizing_method_used" | "sizing_review_flags">,
+): Pick<Recommendation, "sizingMethodUsed" | "sizingReviewFlags"> {
+  return {
+    sizingMethodUsed: row.sizing_method_used ?? null,
+    sizingReviewFlags: row.sizing_review_flags ?? [],
+  }
+}
+
 /** Maps one list-endpoint row into the existing Recommendation shape, for
  * the parts the table already renders. `current`/`recommended`/`impact` are
  * real values straight from the list endpoint (see ApiRecommendationSummary)
@@ -301,6 +314,8 @@ export function mapSummaryToRecommendation(row: ApiRecommendationSummary): Recom
             : "Medium",
     risk: deriveRisk(row.criticality, status),
     status,
+    rawStatus: row.status,
+    ...sizingSummaryFields(row),
     current: {
       rop: toNumber(row.current.rop) ?? 0,
       // Safety stock stays null when absent: a missing figure is not a 0 (rop and max keep their 0 fallback).
@@ -386,6 +401,9 @@ export function mapDetailToRecommendation(detail: ApiRecommendationDetail): Reco
     isOar: detail.oar.is_oar ?? null,
     risk: deriveRisk(detail.criticality.value, status),
     status,
+    rawStatus: detail.status,
+    ...sizingSummaryFields(detail),
+    sizing: mapSizingInfo(detail.sizing),
     current: {
       rop: toNumber(detail.current.rop) ?? 0,
       safetyStock: toNumber(detail.current.safety_stock),
@@ -486,10 +504,13 @@ export interface RecommendationListParams {
    * declining and normal together (everything that is not OAR). */
   type?: "oar" | "declining" | "normal" | "stock_item"
   confidence?: string
-  /** ELIGIBLE | NOT_ELIGIBLE -- the OAR -> Min-Max conversion decision, applied in SQL. */
+  /** ELIGIBLE | NOT_ELIGIBLE | UNKNOWN | ELIGIBLE_NO_HISTORY -- the OAR -> Min-Max conversion decision, applied in SQL.
+   * ELIGIBLE_NO_HISTORY is eligible for the conversion but with no consumption history. (The Recommendations page offers
+   * ELIGIBLE, NOT_ELIGIBLE and ELIGIBLE_NO_HISTORY; the API also accepts UNKNOWN.) */
   conversionEligibility?: string
-  /** Only recommendations issued more than the policy threshold in the policy's window (the last
-   * 6 months at present) -- drops zero-consumption materials too. Applied in SQL. */
+  /** Only recommendations issued more than the policy threshold in the policy's window (the window comes from the
+   * policy and is recorded on each recommendation as `consumptionCountMonths`) -- drops zero-consumption materials
+   * too. Applied in SQL. */
   consumptionAboveThreshold?: boolean
   /** Only recommendations with something to adopt in SAP: an OAR one eligible for the Min-Max
    * conversion, or a stock item whose reorder point, safety stock or max stock differs from SAP's
@@ -973,6 +994,12 @@ export async function applyApprovalAction(
     // `adjusted` only travels with an ADJUST; the backend ignores it for every other action.
     body: JSON.stringify({ actor_role: actorRole, action, comment: comment ?? null, ...adjustedValuesBody(adjusted) }),
   })
+}
+
+/** GET /sizing-method -- the sizing configuration in force. Admin only: call it for an Admin, never for anyone else
+ * (the backend answers 403). */
+export async function fetchSizingMethod(): Promise<ApiSizingMethodInfo> {
+  return apiFetch<ApiSizingMethodInfo>(`${I7_BASE}/sizing-method`)
 }
 
 export async function fetchApprovalHistory(id: string): Promise<ApiApprovalHistoryResponse> {

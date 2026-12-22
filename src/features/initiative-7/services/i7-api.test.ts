@@ -27,6 +27,7 @@ import {
   adoptionPageStatus,
   mapAdoptionListItem,
   mapSummaryToRecommendation,
+  fetchSizingMethod,
 } from "./i7-api"
 import type {
   ApiAdoptionListItem,
@@ -35,6 +36,7 @@ import type {
   ApiQuarterlyReportListResponse,
   ApiRecommendationDetail,
   ApiRecommendationSummary,
+  ApiSizingInfo,
 } from "@/features/initiative-7/types/api"
 
 function summaryFixture(overrides: Partial<ApiRecommendationSummary> = {}): ApiRecommendationSummary {
@@ -1384,5 +1386,78 @@ describe("a list row the history gate blocked says why", () => {
   it("keeps the generic line for a NOT_EVALUABLE row that carries no reason", () => {
     const rec = mapSummaryToRecommendation(summaryFixture({ status: "NOT_EVALUABLE" }))
     expect(rec.factors).toEqual([{ label: "Blocked", detail: "Not yet evaluated by the backend." }])
+  })
+})
+
+
+// --- Sizing methods (Phase 6) ----------------------------------------------------------------
+
+const sizingBlock: ApiSizingInfo = {
+  method_requested: "oar_statistic",
+  method_used: "oar_statistic",
+  model_type: null,
+  model_version: null,
+  fallback_chain: [],
+  history_tier: "SPARSE",
+  demand_pattern: "INTERMITTENT",
+  lead_time_source: "PLIFZ",
+  review_flags: ["MAX_ABOVE_12M_USAGE"],
+  reason: "Based on this material's own usage: 2 issues over 12 months.",
+  key_values: [{ label: "Variability cover", value: "0.83" }],
+  show_donors: false,
+}
+
+describe("the sizing fields on a list row", () => {
+  it("maps them when the backend sends them", () => {
+    const rec = mapSummaryToRecommendation(
+      summaryFixture({ status: "NOT_EVALUABLE", sizing_method_used: "oar_statistic", sizing_review_flags: ["MAX_ABOVE_12M_USAGE"] }),
+    )
+    expect(rec).toMatchObject({ rawStatus: "NOT_EVALUABLE", sizingMethodUsed: "oar_statistic", sizingReviewFlags: ["MAX_ABOVE_12M_USAGE"] })
+  })
+
+  it("maps an old payload without them to nothing, never a guessed method", () => {
+    const rec = mapSummaryToRecommendation(summaryFixture())
+    expect(rec).toMatchObject({ rawStatus: "READY_FOR_REVIEW", sizingMethodUsed: null, sizingReviewFlags: [] })
+    expect(rec.sizing).toBeUndefined()
+  })
+})
+
+describe("the sizing block on a detail", () => {
+  it("is mapped, with the sizing fields beside it", () => {
+    const rec = mapDetailToRecommendation(
+      detailFixture({ sizing: sizingBlock, sizing_method_used: "oar_statistic", sizing_review_flags: ["MAX_ABOVE_12M_USAGE"] }),
+    )
+    expect(rec.rawStatus).toBe("READY_FOR_REVIEW")
+    expect(rec.sizingMethodUsed).toBe("oar_statistic")
+    expect(rec.sizingReviewFlags).toEqual(["MAX_ABOVE_12M_USAGE"])
+    expect(rec.sizing).toMatchObject({
+      methodUsed: "oar_statistic",
+      historyTier: "SPARSE",
+      reason: "Based on this material's own usage: 2 issues over 12 months.",
+      keyValues: [{ label: "Variability cover", value: "0.83" }],
+      showDonors: false,
+    })
+  })
+
+  it("is absent for a stock item, and for an old payload", () => {
+    expect(mapDetailToRecommendation(detailFixture({ sizing: null })).sizing).toBeUndefined()
+    const old = mapDetailToRecommendation(detailFixture())
+    expect(old.sizing).toBeUndefined()
+    expect(old).toMatchObject({ sizingMethodUsed: null, sizingReviewFlags: [] })
+  })
+})
+
+describe("fetchSizingMethod", () => {
+  it("reads GET /sizing-method", async () => {
+    const body = {
+      method: "oar_statistic",
+      model_type: "auto",
+      shadow: true,
+      lightgbm_enabled: false,
+      order_cycle_months: 3,
+    }
+    stubFetchJson(body)
+    expect(await fetchSizingMethod()).toEqual(body)
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/\/v1\/i7\/sizing-method$/)
   })
 })
