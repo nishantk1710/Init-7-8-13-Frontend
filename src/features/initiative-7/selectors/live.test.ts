@@ -382,30 +382,3 @@ describe("getInitiative7LiveAuditEvents", () => {
     expect(new Set(events.map((e) => e.id)).size).toBe(2)
   })
 })
-
-describe("a criticality review in the audit trail", () => {
-  it("is labelled as one, not as raw words", async () => {
-    api.fetchApprovalEvents.mockResolvedValue({
-      total: 1,
-      limit: 25,
-      offset: 0,
-      items: [
-        {
-          recommendation_id: "REC-9",
-          recommendation_version: 1,
-          actor_id: "U-009",
-          actor_role: "Criticality review",
-          action: "CRIT_REVIEW",
-          previous_status: "NOT_EVALUABLE",
-          new_status: "DOWNGRADE_RECOMMENDED",
-          comment: "Not a production stopper.",
-          timestamp: "2026-12-22T10:00:00Z",
-        },
-      ],
-    })
-    const { events } = await getInitiative7LiveAuditEvents({ limit: 25 })
-    expect(events[0].eventType).toBe("Criticality review")
-    expect(events[0].description).toContain("Criticality review as Criticality review")
-    expect(events[0].description).toContain("Not a production stopper.")
-  })
-})

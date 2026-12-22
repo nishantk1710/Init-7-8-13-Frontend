@@ -73,9 +73,6 @@ export type RecommendationStatus =
   | "Rejected"
   | "Returned"
   | "Implemented"
-  /** A criticality review ended with "not a production stopper": the material's criticality is to be changed to
-   * Normal in SAP and it stays on OAR. Not a rejection, and in no approval queue. */
-  | "Closed"
 
 export const RECOMMENDATION_STATUSES: RecommendationStatus[] = [
   "Pending Review",
@@ -84,7 +81,6 @@ export const RECOMMENDATION_STATUSES: RecommendationStatus[] = [
   "Rejected",
   "Returned",
   "Implemented",
-  "Closed",
 ]
 
 export interface StockParameters {
@@ -182,16 +178,6 @@ export interface RationaleInfo {
 /** How an OAR recommendation's reorder point and max stock were sized (read verbatim from the backend). */
 export type SizingMethod = "similarity" | "oar_statistic" | "oar_model"
 
-export type CriticalityChoice = "NORMAL" | "INSURANCE_MINIMUM"
-
-export interface CriticalityReviewDecision {
-  choice: CriticalityChoice
-  decidedBy: string
-  /** ISO timestamp. */
-  decidedAt: string
-  comment: string | null
-}
-
 export interface SizingShadow {
   method: SizingMethod
   status: string | null
@@ -211,21 +197,12 @@ export interface SizingInfo {
   demandPattern: string | null
   leadTimeSource: string | null
   reviewFlags: string[]
-  action: string | null
-  valuesSource: "SIZED" | "INSURANCE_MINIMUM" | null
-  insuranceMinRop: number | null
-  insuranceMinMax: number | null
-  criticalityReview: CriticalityReviewDecision | null
   /** The plain-language reason the backend wrote for the method; shown as it is. */
   reason: string | null
   keyValues: { label: string; value: string }[]
   shadow: SizingShadow[]
-  /** Donor values as a labelled reference only -- never recommended values. */
-  donorReference: { rop: number | null; maxStock: number | null; label: string } | null
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   showDonors: boolean
-  /** The approval roles that may answer a criticality review (a backend policy setting). */
-  reviewRoles: string[]
 }
 
 export interface Recommendation {
@@ -254,20 +231,14 @@ export interface Recommendation {
   confidence?: "Low" | "Medium" | "High" | null
   risk: RiskLevel
   status: RecommendationStatus
-  /** Live API only: the backend's own status word (NOT_EVALUABLE, READY_FOR_REVIEW, DOWNGRADE_RECOMMENDED ...).
+  /** Live API only: the backend's own status word (NOT_EVALUABLE, READY_FOR_REVIEW, PENDING_APPROVAL ...).
    * `status` above is its display reduction; decide anything that depends on the real state from this one. */
   rawStatus?: string
   /** Live API only: which sizing method made the numbers (`similarity` / `oar_statistic` / `oar_model`); null for a
    * stock item or a row stored before the methods existed (which was made by `similarity`). */
   sizingMethodUsed?: string | null
-  /** Live API only: MAX_ABOVE_12M_USAGE, MODEL_DIVERGES_FROM_STATISTIC, CRITICALITY_REVIEW. */
+  /** Live API only: MAX_ABOVE_12M_USAGE, MODEL_DIVERGES_FROM_STATISTIC. */
   sizingReviewFlags?: string[]
-  /** Live API only: CRITICALITY_REVIEW when a reviewer has to decide about the material's criticality. */
-  sizingAction?: string | null
-  /** Live API only: the reviewer's choice on a criticality review, once made. */
-  criticalityReviewChoice?: CriticalityChoice | null
-  /** Live API only: INSURANCE_MINIMUM when the recommended values came from a reviewer's choice, not from sizing. */
-  valuesSource?: "SIZED" | "INSURANCE_MINIMUM" | null
   /** Live detail only: how the recommended values were sized, with its reason, key values and shadow comparison. */
   sizing?: SizingInfo
   current: StockParameters

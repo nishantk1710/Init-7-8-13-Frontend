@@ -50,9 +50,3 @@ describe("blockingReasonText: an incomplete history window", () => {
     expect(text).not.toMatch(/no consumption history/)
   })
 })
-
-describe("a criticality review", () => {
-  it("says a reviewer has to decide, not that something failed", () => {
-    expect(blockingReasonText("CRITICALITY_REVIEW")).toMatch(/production stopper/)
-  })
-})

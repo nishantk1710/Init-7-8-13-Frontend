@@ -88,28 +88,3 @@ describe("panelContentFor: sending is on the recommendation page, deciding is on
     for (const mode of modes) expect(panelContentFor(mode, "recommendation")).not.toBe("decision-controls")
   })
 })
-
-describe("a criticality review", () => {
-  it("shows the review, with the submit button off, for a flagged row nobody has answered", () => {
-    expect(decisionPanelMode("NOT_EVALUABLE", null, true)).toBe("review-pending")
-    expect(panelContentFor("review-pending", "recommendation")).toBe("review-pending")
-    expect(panelContentFor("review-pending", "action-center")).toBe("review-pending")
-  })
-
-  it("is the plain not-reviewable state without a pending review", () => {
-    expect(decisionPanelMode("NOT_EVALUABLE", null, false)).toBe("not-reviewable")
-    expect(decisionPanelMode("NOT_EVALUABLE", null)).toBe("not-reviewable")
-  })
-
-  it("never turns a row that is not NOT_EVALUABLE into a pending review", () => {
-    expect(decisionPanelMode("READY_FOR_REVIEW", null, true)).toBe("ready-to-submit")
-    expect(decisionPanelMode("PENDING_APPROVAL", "Plant Head", true)).toBe("awaiting-approval")
-  })
-
-  it("shows a criticality downgrade as closed, not rejected and not chain-complete", () => {
-    expect(decisionPanelMode("DOWNGRADE_RECOMMENDED", null)).toBe("closed")
-    expect(decisionPanelMode("DOWNGRADE_RECOMMENDED", null, true)).toBe("closed")
-    expect(panelContentFor("closed", "recommendation")).toBe("closed")
-    expect(panelContentFor("closed", "action-center")).toBe("closed")
-  })
-})

@@ -96,29 +96,12 @@ export interface ApiGovernanceInfo {
  * `oar_statistic` and `oar_model` size from the material's own usage. */
 export type ApiSizingMethod = "similarity" | "oar_statistic" | "oar_model"
 
-export type ApiCriticalityChoice = "NORMAL" | "INSURANCE_MINIMUM"
-
-/** `INSURANCE_MINIMUM` when the values came from a reviewer's choice rather than from sizing. */
-export type ApiValuesSource = "SIZED" | "INSURANCE_MINIMUM"
-
 /** The sizing columns every recommendation list row and detail carries (OAR rows; null or empty otherwise).
  * All optional on the wire: a backend that predates them sends none. */
 export interface ApiSizingSummaryFields {
   sizing_method_used?: string | null
-  /** MAX_ABOVE_12M_USAGE, MODEL_DIVERGES_FROM_STATISTIC, CRITICALITY_REVIEW. */
+  /** MAX_ABOVE_12M_USAGE, MODEL_DIVERGES_FROM_STATISTIC. */
   sizing_review_flags?: string[]
-  /** CRITICALITY_REVIEW when a reviewer has to decide about the material's criticality. */
-  sizing_action?: string | null
-  criticality_review_choice?: ApiCriticalityChoice | null
-  values_source?: ApiValuesSource | null
-}
-
-export interface ApiCriticalityReviewDecision {
-  choice: ApiCriticalityChoice
-  decided_by: string
-  /** ISO timestamp. */
-  decided_at: string
-  comment: string | null
 }
 
 export interface ApiSizingShadow {
@@ -140,21 +123,12 @@ export interface ApiSizingInfo {
   demand_pattern: string | null
   lead_time_source: string | null
   review_flags: string[]
-  action: string | null
-  values_source: ApiValuesSource | null
-  insurance_min_rop: number | null
-  insurance_min_max: number | null
-  criticality_review: ApiCriticalityReviewDecision | null
   /** The plain-language reason the backend wrote for this method; shown as it is. */
   reason: string | null
   key_values: { label: string; value: string }[]
   shadow: ApiSizingShadow[]
-  /** Donor values shown only as a labelled reference, never as recommended values. */
-  donor_reference: { rop: ApiDecimal | null; max_stock: ApiDecimal | null; label: string } | null
   /** True only for a `similarity` row: the similar-materials list belongs to it alone. */
   show_donors: boolean
-  /** The approval roles that may answer a criticality review (a backend policy setting). Optional: older payloads omit it. */
-  review_roles?: string[]
 }
 
 /** One row of GET /recommendations -- see RecommendationSummary.
@@ -470,57 +444,13 @@ export interface ApiWorkflowStateResponse {
   current_version: number
 }
 
-/** POST /recommendations/{id}/criticality-review. The comment is required. */
-export interface ApiCriticalityReviewRequest {
-  actor_role: ApiApprovalRole
-  choice: ApiCriticalityChoice
-  comment: string
-}
-
-export interface ApiCriticalityReviewResponse {
-  recommendation_id: string
-  status: string
-  choice: ApiCriticalityChoice
-  decided_by: string
-  decided_at: string
-}
-
 /** GET /sizing-method (Admin only): the sizing configuration in force. */
 export interface ApiSizingMethodInfo {
   method: ApiSizingMethod
   model_type: string
   shadow: boolean
   lightgbm_enabled: boolean
-  donor_fallback_enabled: boolean
   order_cycle_months: number
-  insurance_min_rop: number
-  insurance_min_max: number
-}
-
-/** One material-plant whose reviewer said "not a production stopper": its criticality is to be changed to Normal in
- * SAP by the inventory team. */
-export interface ApiCriticalityDowngradeItem {
-  recommendation_id: string
-  material: string
-  plant: string
-  description: string | null
-  current_criticality: string | null
-  recommended_criticality: "NORMAL"
-  decided_by: string
-  decided_at: string
-  comment: string | null
-  history_tier: string | null
-  window_months: number | null
-  issue_events: number | null
-}
-
-export interface ApiCriticalityDowngradeList {
-  /** When the last pipeline run rebuilt the results behind this list (ISO). The list is what that run saw, not live SAP. */
-  as_of?: string | null
-  items: ApiCriticalityDowngradeItem[]
-  total: number
-  page: number
-  page_size: number
 }
 
 export interface ApiApprovalHistoryEntry {

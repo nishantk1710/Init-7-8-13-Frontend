@@ -84,8 +84,6 @@ const STATUS_TONE: Record<RecommendationStatus, "default" | "success" | "warning
   Rejected: "danger",
   Returned: "warning",
   Implemented: "success",
-  // Never fetched here (a criticality downgrade is in no pipeline), but the record covers every display status.
-  Closed: "default",
 }
 
 /** The tab bucket a display status belongs to -- mirrors the scenario

@@ -20,7 +20,6 @@ const STATUS_COLOR: Record<RecommendationStatus, string> = {
   Implemented: "var(--chart-5)",
   Returned: "var(--warning)",
   Rejected: "var(--destructive)",
-  Closed: "var(--muted-foreground)",
 }
 
 /** Every status the legend always shows, in this fixed order, even at a
@@ -35,7 +34,6 @@ const STATUS_ORDER: RecommendationStatus[] = [
   "Implemented",
   "Returned",
   "Rejected",
-  "Closed",
 ]
 
 function StatusTooltip({ active, payload }: TooltipContentProps) {

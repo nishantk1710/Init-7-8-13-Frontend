@@ -18,7 +18,6 @@ import { OarColdStartPanel } from "@/features/initiative-7/components/oar-cold-s
 import { useLiveRecommendation } from "@/features/initiative-7/hooks/use-live-recommendations"
 import type { Criticality, Recommendation } from "@/features/initiative-7/types/inventory"
 import { serviceLevelZFactor } from "@/features/initiative-7/utils/inventory-calc"
-import { downgradeSummary, reviewPanelProps } from "@/features/initiative-7/utils/sizing-info"
 
 const STATUS_TONE: Record<Recommendation["status"], "default" | "success" | "warning" | "danger"> = {
   "Pending Review": "default",
@@ -27,7 +26,6 @@ const STATUS_TONE: Record<Recommendation["status"], "default" | "success" | "war
   Rejected: "danger",
   Returned: "warning",
   Implemented: "success",
-  Closed: "default",
 }
 
 /** Compact ABC-style code for the criticality tier, most severe first. */
@@ -134,8 +132,6 @@ function RecommendationDetailView({
                   canRequestAgain={recommendation.oarConversion?.conversionEligibility === "NOT_ELIGIBLE"}
                   rejectionReason={recommendation.rejectionReason}
                   currentValues={recommendation.recommended}
-                  review={reviewPanelProps(recommendation)}
-                  closed={downgradeSummary(recommendation)}
                 />
               }
             />

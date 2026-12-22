@@ -21,11 +21,10 @@
 
 import { formatApiDateTime } from "@/lib/api/format"
 import { useId, useState } from "react"
-import { CircleCheck, CircleX, Pause, Play, RotateCcw, Send, ShieldQuestion, SlidersHorizontal } from "lucide-react"
+import { CircleCheck, CircleX, Pause, Play, RotateCcw, Send, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { CriticalityReviewDialog } from "@/features/initiative-7/components/criticality-review-dialog"
 import { SentForApprovalNotice } from "@/features/initiative-7/components/sent-for-approval-notice"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { cn } from "@/lib/utils"
@@ -42,13 +41,7 @@ import {
 import { testLoginApprovalRole } from "@/lib/api/actor"
 import { ApiError } from "@/lib/api/client"
 import { useRoles } from "@/hooks/use-roles"
-import { resolveActingRole, resolveReviewRole } from "@/features/initiative-7/utils/acting-role"
-import {
-  ledgerActionLabel,
-  submitBlockedByReview,
-  type DowngradeSummary,
-  DEFAULT_REVIEW_ROLES,
-} from "@/features/initiative-7/utils/sizing-info"
+import { resolveActingRole } from "@/features/initiative-7/utils/acting-role"
 import {
   decisionPanelMode,
   panelContentFor,
@@ -93,8 +86,6 @@ export function LiveDecisionActions({
   canRequestAgain = false,
   rejectionReason = null,
   currentValues,
-  review,
-  closed = null,
 }: {
   recommendationId: string
   onChanged: () => void
@@ -111,14 +102,8 @@ export function LiveDecisionActions({
   /** The recommended reorder point, safety stock and maximum as they are now: what the Adjust form starts from.
    * Without them Adjust is not offered. */
   currentValues?: StockParameters
-  /** A critical material with no usable history waits for a reviewer to say whether it is a production stopper. Until
-   * then nothing can be submitted. `pending` is isCriticalityReviewPending(rec); the insurance minimum is the one offered. */
-  review?: { pending: boolean; insuranceMinRop: number | null; insuranceMinMax: number | null; roles?: readonly string[] }
-  /** The summary of a criticality review answered "Normal" (the Closed status), shown instead of any action. */
-  closed?: DowngradeSummary | null
 }) {
   const { submitting, error, act, submit, reject, lastState } = useLiveApproval(recommendationId, onChanged)
-  const [reviewOpen, setReviewOpen] = useState(false)
   const { state: loadedWorkflow, loading: workflowLoading } = useLiveWorkflowState(recommendationId)
   // The state the backend returned for the last action is the newest there is; the loaded one is from before it.
   const workflow = lastState ?? loadedWorkflow
@@ -208,81 +193,12 @@ export function LiveDecisionActions({
   // ("Pending Review"): see utils/decision-panel-mode.ts.
   const rawStatus = workflow?.status ?? ""
   const pendingRole = workflow?.pending_role ?? null
-  const reviewPending = review?.pending ?? false
-  const mode = decisionPanelMode(rawStatus, pendingRole, reviewPending)
+  const mode = decisionPanelMode(rawStatus, pendingRole)
   const content = panelContentFor(mode, surface)
   const canAct = !submitting && pendingRole === actorRole
   // The last approver cannot adjust: nobody after them would see the changed values.
   const isLastStep = workflow ? workflow.chain_index >= workflow.route.length - 1 : false
   const adjustCheck = currentValues && adjustFields ? checkAdjustedValues(adjustFields, currentValues) : null
-
-  if (content === "closed") {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone="default">Closed</StatusBadge>
-          <span className="text-[13px] font-medium text-foreground">
-            {closed?.title ?? "Criticality downgrade recommended"}
-          </span>
-        </div>
-        <p className="text-[12px] leading-relaxed text-muted-foreground">
-          Not a production stopper: its criticality is to be changed to Normal in SAP, and it stays on OAR. This is not a
-          rejection.
-        </p>
-        {closed && (closed.by || closed.at) && (
-          <p className="text-[12px] text-muted-foreground">
-            {closed.by && <>By {closed.by}</>}
-            {closed.by && closed.at && " · "}
-            {closed.at && formatApiDateTime(closed.at)}
-          </p>
-        )}
-        {closed?.comment && <p className="text-[12px] leading-relaxed text-muted-foreground">“{closed.comment}”</p>}
-      </div>
-    )
-  }
-
-  if (content === "review-pending") {
-    const blocked = submitBlockedByReview({
-      sizingAction: "CRITICALITY_REVIEW",
-      criticalityReviewChoice: null,
-      rawStatus: "NOT_EVALUABLE",
-    })
-    const reviewRole = resolveReviewRole({
-      roles,
-      authEnabled,
-      allowedRoles: review?.roles ?? DEFAULT_REVIEW_ROLES,
-      testLoginRole: testLoginApprovalRole() as ApiApprovalRole | null,
-    })
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-[13px] text-muted-foreground">
-          This material is critical but has no usable usage history, so no reorder point or max stock was worked out.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled aria-describedby={`${commentId}-blocked`}>
-            <Send className="size-3.5" />
-            {convertToMinMax ? "Convert OAR into Min-Max" : "Send for approval"}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setReviewOpen(true)}>
-            <ShieldQuestion className="size-3.5" />
-            Review criticality
-          </Button>
-        </div>
-        <p id={`${commentId}-blocked`} className="text-[11px] text-muted-foreground">
-          {blocked}
-        </p>
-        <CriticalityReviewDialog
-          recommendationId={recommendationId}
-          actorRole={reviewRole}
-          insuranceMinRop={review?.insuranceMinRop ?? null}
-          insuranceMinMax={review?.insuranceMinMax ?? null}
-          open={reviewOpen}
-          onOpenChange={setReviewOpen}
-          onDone={onChanged}
-        />
-      </div>
-    )
-  }
 
   if (content === "not-reviewable") {
     return (
@@ -589,7 +505,7 @@ export function LiveDecisionHistory({ recommendationId, reloadKey }: { recommend
         <li key={`${entry.timestamp}-${index}`} className="py-2 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
             <span className={cn("text-[13px]", entry.action === "REJECT" ? "text-destructive" : "text-primary")}>
-              {actorLabel(entry)} ({entry.actor_role}) —{ledgerActionLabel(entry.action)}
+              {actorLabel(entry)} ({entry.actor_role}) —{entry.action.replace(/_/g, " ").toLowerCase()}
             </span>
             <span className="text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
               {formatApiDateTime(entry.timestamp)}

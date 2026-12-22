@@ -31,9 +31,6 @@ import type {
   ApiApprovalEventsResponse,
   ApiApprovalHistoryResponse,
   ApiApprovalRole,
-  ApiCriticalityChoice,
-  ApiCriticalityDowngradeList,
-  ApiCriticalityReviewResponse,
   ApiDecimal,
   ApiForecastHistoryResponse,
   ApiSimilarMaterialsChangeResponse,
@@ -111,8 +108,6 @@ const STATUS_MAP: Record<string, RecommendationStatus> = {
   ADJUSTED: "In Approval",
   APPROVED: "Approved",
   REJECTED: "Rejected",
-  // A criticality review answered "Normal": not a rejection, and in no approval queue.
-  DOWNGRADE_RECOMMENDED: "Closed",
   SAP_EXECUTION_PENDING: "Approved",
   SAP_EXECUTED: "Implemented",
   ADOPTED: "Implemented",
@@ -261,22 +256,13 @@ function materialRefFor(materialNumber: string, description?: string | null): Ma
 }
 
 /** The sizing columns a list row and a detail share, as the app's fields. A payload from a backend that predates them
- * maps to "nothing": no flags, no action, no choice -- never a guessed method. */
+ * maps to "nothing": no flags -- never a guessed method. */
 function sizingSummaryFields(
-  row: Pick<
-    ApiRecommendationSummary,
-    "sizing_method_used" | "sizing_review_flags" | "sizing_action" | "criticality_review_choice" | "values_source"
-  >,
-): Pick<
-  Recommendation,
-  "sizingMethodUsed" | "sizingReviewFlags" | "sizingAction" | "criticalityReviewChoice" | "valuesSource"
-> {
+  row: Pick<ApiRecommendationSummary, "sizing_method_used" | "sizing_review_flags">,
+): Pick<Recommendation, "sizingMethodUsed" | "sizingReviewFlags"> {
   return {
     sizingMethodUsed: row.sizing_method_used ?? null,
     sizingReviewFlags: row.sizing_review_flags ?? [],
-    sizingAction: row.sizing_action ?? null,
-    criticalityReviewChoice: row.criticality_review_choice ?? null,
-    valuesSource: row.values_source ?? null,
   }
 }
 
@@ -518,8 +504,9 @@ export interface RecommendationListParams {
    * declining and normal together (everything that is not OAR). */
   type?: "oar" | "declining" | "normal" | "stock_item"
   confidence?: string
-  /** ELIGIBLE | NOT_ELIGIBLE | UNKNOWN -- the OAR -> Min-Max conversion decision, applied in SQL. (The Recommendations
-   * page offers the first two; the API also accepts UNKNOWN.) */
+  /** ELIGIBLE | NOT_ELIGIBLE | UNKNOWN | ELIGIBLE_NO_HISTORY -- the OAR -> Min-Max conversion decision, applied in SQL.
+   * ELIGIBLE_NO_HISTORY is eligible for the conversion but with no consumption history. (The Recommendations page offers
+   * ELIGIBLE, NOT_ELIGIBLE and ELIGIBLE_NO_HISTORY; the API also accepts UNKNOWN.) */
   conversionEligibility?: string
   /** Only recommendations issued more than the policy threshold in the policy's window (the window comes from the
    * policy and is recorded on each recommendation as `consumptionCountMonths`) -- drops zero-consumption materials
@@ -1009,65 +996,10 @@ export async function applyApprovalAction(
   })
 }
 
-/** POST .../criticality-review -- a reviewer's answer on a critical material that has no usable usage history:
- * "NORMAL" (not a production stopper: its criticality is to be changed to Normal and it stays on OAR) or
- * "INSURANCE_MINIMUM" (keep the insurance minimum). The comment is required. The backend checks that the claimed role is one the
- * caller holds and is in this recommendation's route (403 ROLE_NOT_HELD / ROLE_NOT_IN_ROUTE), and refuses a
- * recommendation that is not waiting for a review (409 INVALID_CRITICALITY_REVIEW). */
-export async function submitCriticalityReview(
-  id: string,
-  actorRole: ApiApprovalRole,
-  choice: ApiCriticalityChoice,
-  comment: string,
-): Promise<ApiCriticalityReviewResponse> {
-  return apiFetch<ApiCriticalityReviewResponse>(
-    `${I7_BASE}/recommendations/${encodeURIComponent(id)}/criticality-review`,
-    {
-      method: "POST",
-      body: JSON.stringify({ actor_role: actorRole, choice, comment }),
-    },
-  )
-}
-
 /** GET /sizing-method -- the sizing configuration in force. Admin only: call it for an Admin, never for anyone else
  * (the backend answers 403). */
 export async function fetchSizingMethod(): Promise<ApiSizingMethodInfo> {
   return apiFetch<ApiSizingMethodInfo>(`${I7_BASE}/sizing-method`)
-}
-
-export interface CriticalityDowngradeParams {
-  plant?: string
-  page?: number
-  pageSize?: number
-}
-
-function downgradeQuery(params: CriticalityDowngradeParams): string {
-  const search = new URLSearchParams()
-  if (params.plant) search.set("plant", params.plant)
-  if (params.page) search.set("page", String(params.page))
-  if (params.pageSize) search.set("page_size", String(params.pageSize))
-  const text = search.toString()
-  return text ? `?${text}` : ""
-}
-
-/** GET /recommendations/criticality-downgrades -- the material-plants a reviewer said are not production stoppers, whose
- * criticality the inventory team is to change to Normal in SAP. */
-export async function fetchCriticalityDowngrades(
-  params: CriticalityDowngradeParams = {},
-): Promise<ApiCriticalityDowngradeList> {
-  return apiFetch<ApiCriticalityDowngradeList>(`${I7_BASE}/recommendations/criticality-downgrades${downgradeQuery(params)}`)
-}
-
-/** GET /recommendations/criticality-downgrades/export -- the same list as an Excel (.xlsx) workbook, for the inventory
- * team to act on in SAP. Returns a blob URL and the suggested filename for the caller to trigger the download. */
-export async function fetchCriticalityDowngradesExcelBlob(
-  params: Pick<CriticalityDowngradeParams, "plant"> = {},
-): Promise<{ blobUrl: string; filename: string }> {
-  const { blob, filename } = await apiFetchBlob(
-    `${I7_BASE}/recommendations/criticality-downgrades/export${downgradeQuery(params)}`,
-    `i7-criticality-changes-${new Date().toISOString().slice(0, 10)}.xlsx`,
-  )
-  return { blobUrl: URL.createObjectURL(blob), filename }
 }
 
 export async function fetchApprovalHistory(id: string): Promise<ApiApprovalHistoryResponse> {

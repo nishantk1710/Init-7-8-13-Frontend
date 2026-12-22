@@ -46,25 +46,3 @@ export function resolveActingRole({ roles, authEnabled, pendingRole, testLoginRo
   if (pendingRole && (held as string[]).includes(pendingRole)) return pendingRole as ApiApprovalRole
   return held[0] ?? DEFAULT_ACTOR_ROLE
 }
-
-export interface ReviewActingRoleInput extends Omit<ActingRoleInput, "pendingRole"> {
-  /** The roles that may answer a criticality review (the backend's `criticality_review_roles` policy, sent as
-   * `sizing.review_roles`), first role first. It is a business setting, not the approval route. */
-  allowedRoles: readonly string[]
-}
-
-/**
- * The role to claim when answering a criticality review. The backend refuses a role that is not one of the allowed review
- * roles, so the first allowed role the person holds is preferred; with none, the usual choice (resolveActingRole) -- and the
- * backend says no.
- */
-export function resolveReviewRole({ allowedRoles, ...rest }: ReviewActingRoleInput): ApiApprovalRole {
-  if (rest.testLoginRole) return rest.testLoginRole
-  if (rest.authEnabled) {
-    const held = allowedRoles.find(
-      (role) => role in ENTRA_ROLE_FOR_APPROVAL_ROLE && rest.roles.includes(ENTRA_ROLE_FOR_APPROVAL_ROLE[role as ApiApprovalRole]),
-    )
-    if (held) return held as ApiApprovalRole
-  }
-  return resolveActingRole({ ...rest, pendingRole: allowedRoles[0] ?? null })
-}

@@ -250,7 +250,6 @@ const APPROVAL_LABEL: Record<string, string> = {
   ADJUST: "Adjusted",
   HOLD: "Placed on hold",
   RELEASE_HOLD: "Hold released",
-  CRIT_REVIEW: "Criticality review",
 }
 
 function statusWords(raw: string): string {

@@ -74,8 +74,8 @@ export interface DashboardFilterState {
    * OAR recommendation: "HIGH", "MEDIUM" or "LOW". Only OAR rows carry one. */
   confidence: string
   /** Live mode (Recommendations page, OAR only). The OAR -> Min-Max conversion decision:
-   * "ELIGIBLE" or "NOT_ELIGIBLE", as the backend stores it (the API also accepts "UNKNOWN"; this page does not offer it).
-   * Applied in SQL. */
+   * "ELIGIBLE", "NOT_ELIGIBLE" or "ELIGIBLE_NO_HISTORY" (eligible, but with no consumption history). The API accepts
+   * those three and "UNKNOWN" (this page does not offer it). Applied in SQL. */
   conversion: string
   /** Live mode only. Reconciliation result against SAP change-document
    * evidence (see use-live-adoption.ts) -- "Adopted" / "Partially adopted" /
@@ -105,9 +105,14 @@ export const CONFIDENCE_OPTIONS = [
   { value: "LOW", label: "Low" },
 ] as const
 
-/** The OAR Min-Max conversion filter's options, as the backend stores them. */
+/** Eligible for the Min-Max conversion, but with no consumption history: sized by similar materials, or left without a
+ * value by the own-usage methods ("insufficient history"). The backend applies it in SQL. */
+export const ELIGIBLE_NO_HISTORY = "ELIGIBLE_NO_HISTORY"
+
+/** The OAR Min-Max conversion filter's options, as the backend takes them. */
 export const MIN_MAX_CONVERSION_OPTIONS = [
   { value: "ELIGIBLE", label: "Eligible" },
+  { value: ELIGIBLE_NO_HISTORY, label: "Eligible, no consumption history" },
   { value: "NOT_ELIGIBLE", label: "Not eligible" },
 ] as const
 
