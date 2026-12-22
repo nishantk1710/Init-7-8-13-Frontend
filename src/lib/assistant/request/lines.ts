@@ -703,6 +703,26 @@ export function lineIssues(line: DraftLine): string[] {
   }
 }
 
+/**
+ * MARC-MMSTA when the row's material is blocked at its plant in SAP
+ * (23-Dec-2026), e.g. "01"; null when it is not. A blocked row stays on the
+ * screen with its figures, but the request cannot be submitted while it is
+ * there: the backend refuses it.
+ */
+export function blockedStatusOf(line: DraftLine): string | null {
+  if (line.kind !== "i13" && line.kind !== "i08") return null
+  return line.preview.plantStatus?.trim() || null
+}
+
+/** What the red note on a blocked row says. */
+export function blockedNote(line: DraftLine, status: string): string {
+  return (
+    `${line.materialId} is blocked at plant ${line.plant} in SAP (material status ${status}). ` +
+    "A reservation cannot be created through the assistant until it is unblocked in SAP. " +
+    "Once unblocked, it shows here after the next data refresh. Remove this line to submit the rest."
+  )
+}
+
 /** The row's status for a window that ends before it starts: short, the message is at the dates. */
 export const WINDOW_FIX_ISSUE = "window fixed"
 

@@ -17,7 +17,7 @@ import {
   Undo2,
 } from "lucide-react"
 
-import { Chip, JustificationFields } from "@/components/assistant/request/request-parts"
+import { BlockedNote, Chip, JustificationFields } from "@/components/assistant/request/request-parts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { ApiReasonCategory } from "@/lib/api/assistant-requests"
@@ -31,6 +31,8 @@ import {
   isAdvisory,
   isGross,
   lineIssues,
+  blockedNote,
+  blockedStatusOf,
   needsStockCaution,
   oarNeedsJustification,
   openPoLinesOf,
@@ -180,6 +182,7 @@ function OarRow({
 }) {
   const declined = row.decision === "not_needed"
   const issues = lineIssues(row)
+  const blockedStatus = blockedStatusOf(row)
   const quantity = parseQuantity(row.quantity)
   const required = requiredOf(row)
   const choice = choiceOf(row)
@@ -384,7 +387,8 @@ function OarRow({
         className={cn(
           "border-t border-border align-top",
           declined && "bg-muted/30",
-          refused && "outline-2 -outline-offset-2 outline-destructive"
+          blockedStatus && "bg-destructive/5",
+          (refused || blockedStatus) && "outline-2 -outline-offset-2 outline-destructive"
         )}
       >
         <td className="px-3 py-3 font-mono text-xs text-muted-foreground">/{lineNo}</td>
@@ -397,6 +401,11 @@ function OarRow({
             <span className="text-[11px] text-muted-foreground">
               Plant <span className="font-mono">{row.plant}</span>
             </span>
+            {blockedStatus && (
+              <Chip tone="bad" title="MARC-MMSTA: material status at this plant in SAP">
+                Blocked in SAP · status {blockedStatus}
+              </Chip>
+            )}
             {pattern && (
               <div className="mt-1 flex flex-col items-start gap-1">
                 <PatternChip pattern={pattern.classification.pattern} />
@@ -547,6 +556,14 @@ function OarRow({
           </div>
         </td>
       </tr>
+      {blockedStatus && (
+        <tr className="align-top">
+          <td />
+          <td colSpan={7} className="px-3 pb-3">
+            <BlockedNote note={blockedNote(row, blockedStatus)} />
+          </td>
+        </tr>
+      )}
       {pattern && showWorking && (
         <tr className="align-top">
           <td />

@@ -5,6 +5,8 @@ import { conflictDetail, isNotEnabled, refusedDetail } from "@/lib/api/assistant
 import { ApiError } from "@/lib/api/client"
 import {
   answersOf,
+  blockedNote,
+  blockedStatusOf,
   isDuplicate,
   isReady,
   lineFromPreview,
@@ -583,5 +585,31 @@ describe("purchasing impact (user review, Dec 2026)", () => {
   it("leaves the rand out without a price", () => {
     const impact = purchaseImpactOf(withRequired(line(null, { stockOnHand: "1", openPoQuantity: "0" }, null), "3"))
     expect(impact).toMatchObject({ balance: 2, balanceValue: null, requiredValue: null })
+  })
+})
+
+describe("a material blocked at its plant in SAP (MARC-MMSTA, 23-Dec-2026)", () => {
+  it("reads the status from the preview, trimmed, on OAR and repairable rows", () => {
+    expect(blockedStatusOf(lineFromPreview({ ...oarPreview("4"), plantStatus: " 01 " }))).toBe("01")
+    expect(blockedStatusOf(lineFromPreview({ ...repairPreview(true), plantStatus: "01" }))).toBe("01")
+  })
+
+  it("is not blocked when the status is blank, null or absent (an older backend)", () => {
+    expect(blockedStatusOf(lineFromPreview({ ...oarPreview("4"), plantStatus: "  " }))).toBeNull()
+    expect(blockedStatusOf(lineFromPreview({ ...oarPreview("4"), plantStatus: null }))).toBeNull()
+    expect(blockedStatusOf(oar())).toBeNull()
+  })
+
+  it("is never blocked on a row the assistant does not take", () => {
+    const row = lineFromPreview({ ...oarPreview(null), kind: "out_of_scope", reason: "A consumable.", plantStatus: "01" })
+    expect(blockedStatusOf(row)).toBeNull()
+  })
+
+  it("says it is blocked, that it must be unblocked in SAP, and when it comes back", () => {
+    const row = lineFromPreview({ ...oarPreview("4"), plantStatus: "01" })
+    const note = blockedNote(row, "01")
+    expect(note).toContain(`blocked at plant ${row.plant} in SAP (material status 01)`)
+    expect(note).toContain("until it is unblocked in SAP")
+    expect(note).toContain("after the next data refresh")
   })
 })
