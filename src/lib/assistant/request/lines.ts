@@ -450,20 +450,21 @@ export function splitOf(line: OarLine, quantity: number): QuantitySplit {
 }
 
 export type HighValue = {
-  /** One unit costs at least the item threshold and a new PR is needed. */
+  /** One unit costs at least the item threshold. */
   item: boolean
-  /** The new PR costs at least the procurement threshold. */
+  /** Quantity × unit price is at least the procurement threshold. */
   procurement: boolean
   price: number | null
-  newPrValue: number | null
+  /** Quantity × unit price, whatever stock and open PO cover. */
+  value: number | null
   itemLimit: number | null
   procurementLimit: number | null
 }
 
 /**
  * The high-value headings for `quantity` (user review, Dec 2026): a costly item
- * at any quantity, or a costly purchase of anything. Both look at the new PR:
- * a reservation stock and open PO cover buys nothing, so it is not flagged.
+ * at any quantity, or a costly reservation of anything. Both look at price
+ * alone: they show even when stock on hand and open PO cover the quantity.
  * Null without a rule from the backend or a quantity.
  */
 export function highValueOf(line: OarLine, quantity: number | null): HighValue | null {
@@ -472,12 +473,12 @@ export function highValueOf(line: OarLine, quantity: number | null): HighValue |
   const price = toNumber(line.preview.unitPrice?.price)
   const itemLimit = toNumber(rule.item)
   const procurementLimit = toNumber(rule.procurement)
-  const split = splitOf(line, quantity)
+  const value = price === null ? null : cents(quantity * price)
   return {
-    item: price !== null && itemLimit !== null && price >= itemLimit && split.newPr > 0,
-    procurement: split.newPrValue !== null && procurementLimit !== null && split.newPrValue >= procurementLimit,
+    item: price !== null && itemLimit !== null && price >= itemLimit,
+    procurement: value !== null && procurementLimit !== null && value >= procurementLimit,
     price,
-    newPrValue: split.newPrValue,
+    value,
     itemLimit,
     procurementLimit,
   }

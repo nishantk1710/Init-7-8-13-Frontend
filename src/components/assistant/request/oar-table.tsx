@@ -642,7 +642,8 @@ function SplitNote({ split }: { split: QuantitySplit }) {
 
 /**
  * The red headings (user review, Dec 2026): a costly item at any quantity, or a
- * costly new PR of anything. Both only when a new PR is needed.
+ * costly reservation of anything (quantity × unit price). Both on price alone,
+ * even when stock on hand and open PO cover the quantity.
  */
 function HighValueChips({ value }: { value: HighValue }) {
   return (
@@ -656,17 +657,17 @@ function HighValueChips({ value }: { value: HighValue }) {
           <AlertTriangle className="size-3.5" aria-hidden /> High value item · {rand(value.price)} per unit
         </Chip>
       )}
-      {value.procurement && value.newPrValue !== null && (
+      {value.procurement && value.value !== null && (
         <Chip
           tone="bad"
           className="py-1 text-xs whitespace-normal"
           title={
             value.procurementLimit !== null
-              ? `The new PR costs ${formatZAR(value.procurementLimit)} or more`
+              ? `Quantity × unit price is ${formatZAR(value.procurementLimit)} or more`
               : undefined
           }
         >
-          <AlertTriangle className="size-3.5" aria-hidden /> High value procurement · new PR {formatZAR(value.newPrValue)}
+          <AlertTriangle className="size-3.5" aria-hidden /> High value procurement · {formatZAR(value.value)}
         </Chip>
       )}
     </>

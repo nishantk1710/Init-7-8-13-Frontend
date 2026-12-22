@@ -367,16 +367,19 @@ describe("the plan before stock and open PO (user review, Dec 2026)", () => {
     expect(needsStockCaution(planNeedsPr, purchaseImpactOf(planNeedsPr))).toBe(false)
   })
 
-  it("flags a high value item at any quantity, but only when a PR is needed", () => {
+  it("flags a high value item at any quantity, even when stock covers it", () => {
     expect(highValueOf(row("1", "0", "0", "60000"), 1)).toMatchObject({ item: true, procurement: false })
-    expect(highValueOf(row("1", "2", "0", "60000"), 1)).toMatchObject({ item: false })
+    expect(highValueOf(row("1", "2", "0", "60000"), 1)).toMatchObject({ item: true })
+    expect(highValueOf(row("1", "0", "0", "49999.99"), 1)?.item).toBe(false)
   })
 
-  it("flags high value procurement on the new PR's cost, not the reservation's", () => {
-    // 600 bags at R 1,302: new PR R 781,200.
-    expect(highValueOf(row("600", "0", "0", "1302"), 600)).toMatchObject({ item: false, procurement: true, newPrValue: 781200 })
-    // The same 600 with 500 in stock: new PR 100 x R 1,302 = R 130,200, under R 200,000.
-    expect(highValueOf(row("600", "500", "0", "1302"), 600)?.procurement).toBe(false)
+  it("flags high value procurement on quantity x price, whatever stock and open PO cover", () => {
+    // 600 bags at R 1,302: R 781,200.
+    expect(highValueOf(row("600", "0", "0", "1302"), 600)).toMatchObject({ item: false, procurement: true, value: 781200 })
+    // The same 600 with 500 in stock and 100 on open PO: still R 781,200.
+    expect(highValueOf(row("600", "500", "100", "1302"), 600)).toMatchObject({ procurement: true, value: 781200 })
+    // 150 x R 1,302 = R 195,300, under R 200,000.
+    expect(highValueOf(row("150", "0", "0", "1302"), 150)?.procurement).toBe(false)
     expect(highValueOf(row("600", "0", "0", "1302", false), 600)).toBeNull()
   })
 
