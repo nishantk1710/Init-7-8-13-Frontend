@@ -218,14 +218,14 @@ type Tone = "action" | "healthy" | "caution" | "muted"
 const EDGE: Record<Tone, string> = {
   action: "before:bg-action",
   healthy: "before:bg-success",
-  caution: "before:bg-warning",
+  caution: "before:bg-notice",
   muted: "before:bg-muted-foreground/40",
 }
 
 const PILL: Record<Tone, string> = {
   action: "bg-action/10 text-action",
   healthy: "bg-success/10 text-success",
-  caution: "bg-warning/15 text-warning",
+  caution: "bg-notice-tint text-notice-ink",
   muted: "bg-muted text-muted-foreground",
 }
 
@@ -337,7 +337,7 @@ function LineCard({ line }: { line: ApiRequestLine }) {
         </span>
         <span className="text-xs text-muted-foreground">Plant {line.plant}</span>
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Chip tone={line.flow === "i13" ? "muted" : "warn"}>{line.flow === "i13" ? "OAR" : "Repairable"}</Chip>
+          <Chip tone="warn">{line.flow === "i13" ? "OAR" : "Repairable"}</Chip>
           {line.linkedReservations.length === 0 ? (
             <Chip tone="muted">Not linked yet</Chip>
           ) : (

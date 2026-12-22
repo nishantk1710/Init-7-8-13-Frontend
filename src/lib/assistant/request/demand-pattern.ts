@@ -223,7 +223,7 @@ export type PatternResult = {
   series: MonthIssue[]
   /** Average monthly use over all 24 months: the basis of the one-year ceiling. */
   monthlyUse: number
-  /** Stock on hand plus open PO. */
+  /** Stock on hand plus open PO. Not taken off the suggestion (Dec 2026): the reason says what it covers. */
   held: number
   method: PatternMethod
   /** Any pattern but "not enough history" without valid window dates: nothing to size yet. */
@@ -246,6 +246,10 @@ export type PatternResult = {
   buffer: number | null
   capped: boolean
   target: number | null
+  /**
+   * The plan for the window, before stock and open PO (user review, Dec 2026).
+   * "Use N" reserves the smaller of it and the quantity needed.
+   */
   suggested: number | null
   advisory: boolean
   reason: string
@@ -276,6 +280,20 @@ function historyLabel(series: readonly MonthIssue[]): string {
   return `Last ${series.length} months (${monthLabel(series[0].month)} – ${monthLabel(series[series.length - 1].month)})`
 }
 
+/**
+ * The suggestion's last sentences, word for word the backend's
+ * (`demand_pattern._cover`): the plan is before stock and open PO, and how
+ * much of it they cover -- the rest would be a new PR.
+ */
+function cover(plan: number, stock: number, openPo: number, guide = false): string {
+  const head = `${guide ? "Guide" : "Suggested"} ${plan}: the plan for your window, before stock and open PO.`
+  const held = stock + openPo
+  if (held <= 1e-9) return `${head} No stock or open PO, so all ${plan} would be a new PR.`
+  const pr = plan - held
+  const tail = pr <= 1e-9 ? "all of it, so no new PR." : `${fmt(Math.min(held, plan))} of it, so a new PR for ${fmt(pr)}.`
+  return `${head} Stock ${fmt(stock)} and open PO ${fmt(openPo)} cover ${tail}`
+}
+
 export function patternSuggestion(input: {
   series: readonly MonthIssue[]
   stockOnHand: number
@@ -289,7 +307,9 @@ export function patternSuggestion(input: {
   const classification = classify(values)
   const monthlyUse = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0
   const ceiling = Math.floor(monthlyUse * COVER_CEILING_MONTHS + 1e-9)
-  const held = Math.max(0, input.stockOnHand) + Math.max(0, input.openPoQuantity)
+  const stock = Math.max(0, input.stockOnHand)
+  const openPo = Math.max(0, input.openPoQuantity)
+  const held = stock + openPo
   const w = windowMonths(input.windowStart, input.windowEnd)
   const base = {
     classification,
@@ -352,7 +372,7 @@ export function patternSuggestion(input: {
     const plan = Math.ceil(raw - 1e-9)
     const capped = plan > ceiling
     const target = capped ? ceiling : plan
-    const suggested = Math.max(0, Math.floor(target - held + 1e-9))
+    const suggested = target
     return sign({
       ...base,
       raw,
@@ -372,7 +392,7 @@ export function patternSuggestion(input: {
         (buffer > 1e-9 ? `, plus ${fmt(buffer, 1)} in case use runs higher` : "") +
         ` ≈ ${plan} (about a ${pct(level)} chance of being enough)` +
         (capped ? `, held to one year's use (${ceiling})` : "") +
-        `. Minus ${fmt(held)} in stock or on order = ${suggested}.`,
+        `. ${cover(target, stock, openPo)}`,
     })
   }
 
@@ -386,7 +406,7 @@ export function patternSuggestion(input: {
     const plan = Math.ceil(raw - 1e-9)
     const capped = plan > ceiling
     const target = capped ? ceiling : plan
-    const suggested = Math.max(0, Math.floor(target - held + 1e-9))
+    const suggested = target
     return sign({
       ...base,
       chance,
@@ -407,7 +427,7 @@ export function patternSuggestion(input: {
         `of use has a ${pctDown(table[k].cumulative)} chance of being enough (${pct(level)} needed): ` +
         `${k} × ${fmt(typicalSize, 1)} ≈ ${plan}` +
         (capped ? `, held to one year's use (${ceiling})` : "") +
-        `. Minus ${fmt(held)} in stock or on order = ${suggested}.`,
+        `. ${cover(target, stock, openPo)}`,
     })
   }
 
@@ -415,7 +435,7 @@ export function patternSuggestion(input: {
   const largestMonth = Math.max(...classification.sizes)
   const raw = k * typicalSize
   const target = Math.ceil(raw - 1e-9)
-  const suggested = Math.max(0, Math.floor(target - held + 1e-9))
+  const suggested = target
   return sign({
     ...base,
     chance,
@@ -434,6 +454,6 @@ export function patternSuggestion(input: {
       `${fmt(typicalSize)} at a time but up to ${fmt(largestMonth)} in a month, so amounts are hard to predict. ` +
       `Rough guide for your ${w}-month window: ${k} ${monthsWord(k)} of use ` +
       `(${pctDown(table[k].cumulative)} chance of being enough) × ${fmt(typicalSize)} = ${target}. ` +
-      `Minus ${fmt(held)} in stock or on order = ${suggested}.`,
+      cover(target, stock, openPo, true),
   })
 }

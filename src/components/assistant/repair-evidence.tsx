@@ -96,7 +96,7 @@ function RepairItem({ repair }: { repair: I08OpenRepair }) {
     <li
       className={cn(
         "flex flex-col gap-0.5 rounded-lg border bg-background/60 px-3 py-2",
-        overdue ? "border-destructive/30" : "border-border",
+        overdue ? "border-notice/60" : "border-border",
       )}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -105,7 +105,7 @@ function RepairItem({ repair }: { repair: I08OpenRepair }) {
           <span className="text-muted-foreground"> · {unitsText(repair.quantity)}</span>
         </span>
         {overdue ? (
-          <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium whitespace-nowrap text-destructive">
+          <span className="rounded-full bg-notice-tint px-2 py-0.5 font-medium whitespace-nowrap text-notice-ink">
             {repair.daysOverdue} days overdue
           </span>
         ) : repair.dueDate ? (
