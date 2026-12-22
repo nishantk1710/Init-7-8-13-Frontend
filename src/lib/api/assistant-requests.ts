@@ -62,7 +62,7 @@ export type ApiOpenPoLine = {
   expectedDate: string | null
 }
 
-/** "High value item": one unit at least `item`. "High value procurement": quantity × unit price at least `procurement`, whatever stock covers. */
+/** "High value procurement" when one unit is at least `item` or quantity × unit price at least `procurement`, whatever stock covers. */
 export type ApiHighValue = {
   item: string | null
   procurement: string | null

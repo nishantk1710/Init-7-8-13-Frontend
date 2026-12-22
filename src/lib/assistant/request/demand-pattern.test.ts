@@ -367,7 +367,7 @@ describe("the plan before stock and open PO (user review, Dec 2026)", () => {
     expect(needsStockCaution(planNeedsPr, purchaseImpactOf(planNeedsPr))).toBe(false)
   })
 
-  it("flags a high value item at any quantity, even when stock covers it", () => {
+  it("flags a costly item at any quantity, even when stock covers it", () => {
     expect(highValueOf(row("1", "0", "0", "60000"), 1)).toMatchObject({ item: true, procurement: false })
     expect(highValueOf(row("1", "2", "0", "60000"), 1)).toMatchObject({ item: true })
     expect(highValueOf(row("1", "0", "0", "49999.99"), 1)?.item).toBe(false)

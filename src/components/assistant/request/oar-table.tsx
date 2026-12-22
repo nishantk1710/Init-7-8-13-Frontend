@@ -641,36 +641,27 @@ function SplitNote({ split }: { split: QuantitySplit }) {
 }
 
 /**
- * The red headings (user review, Dec 2026): a costly item at any quantity, or a
- * costly reservation of anything (quantity × unit price). Both on price alone,
- * even when stock on hand and open PO cover the quantity.
+ * The one red heading (user review, Dec 2026), "High value procurement": a
+ * costly item at any quantity, or a costly reservation of anything (quantity ×
+ * unit price). On price alone, even when stock on hand and open PO cover it.
  */
 function HighValueChips({ value }: { value: HighValue }) {
+  if ((!value.item && !value.procurement) || value.price === null || value.value === null) return null
+  const reasons = [
+    value.item && value.itemLimit !== null ? `one unit costs ${formatZAR(value.itemLimit)} or more` : null,
+    value.procurement && value.procurementLimit !== null
+      ? `quantity × unit price is ${formatZAR(value.procurementLimit)} or more`
+      : null,
+  ].filter(Boolean)
   return (
-    <>
-      {value.item && value.price !== null && (
-        <Chip
-          tone="bad"
-          className="py-1 text-xs whitespace-normal"
-          title={value.itemLimit !== null ? `One unit costs ${formatZAR(value.itemLimit)} or more` : undefined}
-        >
-          <AlertTriangle className="size-3.5" aria-hidden /> High value item · {rand(value.price)} per unit
-        </Chip>
-      )}
-      {value.procurement && value.value !== null && (
-        <Chip
-          tone="bad"
-          className="py-1 text-xs whitespace-normal"
-          title={
-            value.procurementLimit !== null
-              ? `Quantity × unit price is ${formatZAR(value.procurementLimit)} or more`
-              : undefined
-          }
-        >
-          <AlertTriangle className="size-3.5" aria-hidden /> High value procurement · {formatZAR(value.value)}
-        </Chip>
-      )}
-    </>
+    <Chip
+      tone="bad"
+      className="py-1 text-xs whitespace-normal"
+      title={reasons.length ? `High value procurement: ${reasons.join("; ")}` : undefined}
+    >
+      <AlertTriangle className="size-3.5 shrink-0" aria-hidden /> High value procurement · {formatZAR(value.value)}
+      {value.item && ` (${rand(value.price)} per unit)`}
+    </Chip>
   )
 }
 
