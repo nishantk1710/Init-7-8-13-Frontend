@@ -9,6 +9,7 @@ import {
   sizingMethodAdminLine,
   sizingMethodLabel,
   sizingMethodWithModel,
+  showsSimilarityConfidence,
 } from "./sizing-info"
 
 function apiSizing(overrides: Partial<ApiSizingInfo> = {}): ApiSizingInfo {
@@ -168,5 +169,22 @@ describe("sizingMethodAdminLine", () => {
     [{ method: "oar_model", model_type: "sba", shadow: true }, "Sizing method: oar_model / sba (shadow on)"],
   ] as const)("%j", (info, line) => {
     expect(sizingMethodAdminLine(info)).toBe(line)
+  })
+})
+
+describe("showsSimilarityConfidence", () => {
+  const row = (sizingMethodUsed?: string | null) => ({ sizingMethodUsed })
+
+  it("hides Confidence when every row was sized from the part's own usage", () => {
+    expect(showsSimilarityConfidence([row("oar_statistic"), row("oar_model")])).toBe(false)
+  })
+
+  it("keeps it when any row is similarity or has no method recorded", () => {
+    expect(showsSimilarityConfidence([row("oar_statistic"), row("similarity")])).toBe(true)
+    expect(showsSimilarityConfidence([row(null), row(undefined)])).toBe(true)
+  })
+
+  it("keeps it for an empty list", () => {
+    expect(showsSimilarityConfidence([])).toBe(true)
   })
 })

@@ -86,3 +86,14 @@ export function sizingMethodAdminLine(info: Pick<ApiSizingMethodInfo, "method" |
   const method = info.method === "oar_model" ? `${info.method} / ${info.model_type}` : info.method
   return `Sizing method: ${method} (shadow ${info.shadow ? "on" : "off"})`
 }
+
+// --- Confidence -----------------------------------------------------------------------------------------------------
+
+/** Whether the Confidence column and filter belong on a list of OAR rows. Confidence is how sure the similarity engine is,
+ * so it means nothing for a row sized from the part's own usage (`oar_statistic`, `oar_model`). Hidden only when there are
+ * rows and every one of them was sized that way; an empty list keeps it, so choosing a Confidence value never removes the
+ * dropdown it was chosen in (such a list is empty precisely because own-usage rows carry no confidence). */
+export function showsSimilarityConfidence(rows: ReadonlyArray<Pick<Recommendation, "sizingMethodUsed">>): boolean {
+  if (rows.length === 0) return true
+  return rows.some((row) => !row.sizingMethodUsed || row.sizingMethodUsed === "similarity")
+}
