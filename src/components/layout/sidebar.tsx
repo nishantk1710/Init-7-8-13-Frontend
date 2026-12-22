@@ -251,7 +251,7 @@ export function Sidebar() {
         <nav
           id="sidebar-nav"
           aria-label="Main"
-          className="min-h-0 flex-1 overflow-y-auto pb-3 [scrollbar-color:transparent_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] group-hover/sidebar:[scrollbar-color:var(--nav-muted)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent group-hover/sidebar:[&::-webkit-scrollbar-thumb]:bg-nav-muted/50 [&::-webkit-scrollbar-track]:bg-transparent"
+          className="min-h-0 flex-1 overflow-y-auto pb-3 [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-color:transparent_transparent] [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-width:thin] [@supports(not_selector(::-webkit-scrollbar))]:group-hover/sidebar:[scrollbar-color:var(--nav-muted)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent group-hover/sidebar:[&::-webkit-scrollbar-thumb]:bg-nav-muted/50 [&::-webkit-scrollbar-track]:bg-transparent"
         >
           <div className={cn("pb-1", isCollapsed ? "px-2" : "px-3")}>
             <Link
