@@ -154,7 +154,7 @@ function RepairableCard({
           </Button>
         </span>
       </header>
-      {blockedStatus && <BlockedNote note={blockedNote(row, blockedStatus)} className="mx-4 mt-4" />}
+      {blockedStatus && <BlockedNote note={blockedNote(blockedStatus)} className="mx-4 mt-4" />}
       <div className="grid gap-5 p-4 md:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-2">
           <span className="text-xs font-semibold text-muted-foreground">What already exists</span>

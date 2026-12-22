@@ -605,11 +605,7 @@ describe("a material blocked at its plant in SAP (MARC-MMSTA, 23-Dec-2026)", () 
     expect(blockedStatusOf(row)).toBeNull()
   })
 
-  it("says it is blocked, that it must be unblocked in SAP, and when it comes back", () => {
-    const row = lineFromPreview({ ...oarPreview("4"), plantStatus: "01" })
-    const note = blockedNote(row, "01")
-    expect(note).toContain(`blocked at plant ${row.plant} in SAP (material status 01)`)
-    expect(note).toContain("until it is unblocked in SAP")
-    expect(note).toContain("after the next data refresh")
+  it("says it is blocked and to unblock it in SAP first", () => {
+    expect(blockedNote("01")).toBe("Blocked in SAP (material status 01). To continue, unblock it in SAP first.")
   })
 })

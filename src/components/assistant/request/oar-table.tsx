@@ -560,7 +560,7 @@ function OarRow({
         <tr className="align-top">
           <td />
           <td colSpan={7} className="px-3 pb-3">
-            <BlockedNote note={blockedNote(row, blockedStatus)} />
+            <BlockedNote note={blockedNote(blockedStatus)} />
           </td>
         </tr>
       )}

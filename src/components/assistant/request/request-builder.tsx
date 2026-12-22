@@ -760,8 +760,8 @@ export function RequestBuilder({
           )}
           {blockedCount > 0 && pendingCount === 0 && (
             <span role="alert" className="text-xs font-semibold text-destructive">
-              {blockedCount === 1 ? "1 line is" : `${blockedCount} lines are`} blocked in SAP. The request cannot be
-              submitted until {blockedCount === 1 ? "it is" : "they are"} unblocked in SAP or removed from it.
+              {blockedCount === 1 ? "1 line is" : `${blockedCount} lines are`} blocked in SAP. To continue, unblock{" "}
+              {blockedCount === 1 ? "it" : "them"} in SAP first.
             </span>
           )}
           <span className="text-xs font-medium text-foreground">
@@ -772,7 +772,7 @@ export function RequestBuilder({
                 : sessionRows.length > 0 && readyCount < sessionRows.length
                   ? "Each line's status says what is missing."
                   : blockedCount > 0
-                    ? "Remove the blocked lines to submit the rest."
+                    ? "Or remove the blocked lines to submit the rest."
                     : rows.length > 0
                       ? "Ready to submit."
                       : "Add a material to start."}
@@ -821,7 +821,7 @@ export function RequestBuilder({
             canSubmit
               ? undefined
               : blockedCount > 0
-                ? "A blocked material is in this request: unblock it in SAP or remove the line first"
+                ? "Blocked in SAP. To continue, unblock it in SAP first"
                 : "Fill in every required field first"
           }
           className="min-h-11 gap-1.5 border-action bg-action/10 px-5 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action"

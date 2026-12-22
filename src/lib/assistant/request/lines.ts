@@ -714,13 +714,9 @@ export function blockedStatusOf(line: DraftLine): string | null {
   return line.preview.plantStatus?.trim() || null
 }
 
-/** What the red note on a blocked row says. */
-export function blockedNote(line: DraftLine, status: string): string {
-  return (
-    `${line.materialId} is blocked at plant ${line.plant} in SAP (material status ${status}). ` +
-    "A reservation cannot be created through the assistant until it is unblocked in SAP. " +
-    "Once unblocked, it shows here after the next data refresh. Remove this line to submit the rest."
-  )
+/** What the red note on a blocked row says (wording agreed 23-Dec-2026), with its material status. */
+export function blockedNote(status: string): string {
+  return `Blocked in SAP (material status ${status}). To continue, unblock it in SAP first.`
 }
 
 /** The row's status for a window that ends before it starts: short, the message is at the dates. */
