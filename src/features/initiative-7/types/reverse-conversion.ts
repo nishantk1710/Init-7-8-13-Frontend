@@ -4,6 +4,8 @@
 // Decimals arrive as JSON strings (Pydantic), as everywhere else in I07; use parseDecimal() before arithmetic.
 // Read-only: nothing here is stored, approved or written back to SAP.
 
+import type { ApiConsumptionWindow } from "@/features/initiative-7/types/api"
+
 /** The Recommendation dropdown's value for this view. The existing values are "oar" and "stock_item". */
 export const MIN_MAX_TO_OAR_TYPE = "min_max_to_oar"
 
@@ -211,6 +213,8 @@ export interface ApiReverseRecommendation {
   /** Medium and Low confidence only: the Stock item recommendation if it stays on Min-Max, for comparison. Convert to
    * OAR is still the recommended action. Null for High confidence, for Not eligible, and when there is none. */
   min_max_alternative?: ApiReverseMinMaxAlternative | null
+  /** The Consumption (12 Month) column, over the rule's own latest window. Absent from an older backend. */
+  consumption_12m?: ApiConsumptionWindow | null
 }
 
 export interface ApiReverseRequest {

@@ -1,17 +1,16 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type TooltipContentProps,
-} from "recharts"
 
+import { fetchForecastHistory, type ForecastHistory } from "@/features/initiative-7/services/i7-api"
+import type { ConsumptionPoint, Recommendation, SizingInfo } from "@/features/initiative-7/types/inventory"
+import { sizingMethodLabel } from "@/features/initiative-7/utils/sizing-info"
+import { aggregateConsumption } from "@/features/initiative-7/utils/inventory-calc"
+import {
+  MonthlyConsumptionBars,
+  MonthlyConsumptionLegend,
+  type MonthBar,
+} from "@/features/initiative-7/components/monthly-consumption-bars"
 import {
   Select,
   SelectContent,
@@ -19,38 +18,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { fetchForecastHistory, type ForecastHistory } from "@/features/initiative-7/services/i7-api"
-import type { ConsumptionPoint, Recommendation, SizingInfo } from "@/features/initiative-7/types/inventory"
-import { sizingMethodLabel } from "@/features/initiative-7/utils/sizing-info"
-import { aggregateConsumption } from "@/features/initiative-7/utils/inventory-calc"
+import { ConsumptionWindowTiles, type WindowTotals } from "@/features/initiative-7/components/consumption-window-tiles"
+import { monthYearLabel } from "@/features/initiative-7/utils/consumption-window"
 
-const ACTUAL_COLOR = "var(--chart-3)"
-const FORECAST_COLOR = "var(--chart-1)"
-
+// A Stock item chart has a "Show" filter: the last 3, 6 or 12 months. An OAR to Stock item chart has none: it is always the
+// latest 12 months (the ones the rule counts) beside the 12 before them -- 24 months, the same as the Stock item to OAR chart.
 const WINDOW_OPTIONS = [
   { value: "3", label: "Last 3 Months" },
   { value: "6", label: "Last 6 Months" },
   { value: "12", label: "Last 12 Months" },
 ] as const
 type WindowValue = (typeof WINDOW_OPTIONS)[number]["value"]
-
-function ForecastTooltip({ active, payload, label }: TooltipContentProps) {
-  if (!active || !payload?.length) return null
-  return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
-      <div className="font-medium text-foreground">{label}</div>
-      {payload.map((entry) => (
-        <div key={entry.name} className="mt-1 flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-3 shrink-0" style={{ backgroundColor: String(entry.color) }} />
-          <span className="text-muted-foreground">{entry.name}:</span>
-          <span className="font-medium text-foreground">
-            {typeof entry.value === "number" ? entry.value.toFixed(1) : entry.value}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
+const MAX_MONTHS = 24
+/** Months the rule (and the Annual consumption figure) count; earlier months in view are shaded as context. */
+const RULE_MONTHS = 12
 
 /** An OAR material has no forecast. Drawing a "Forecast" line at
  * zero for it would say the model predicts no demand, which it never did -- so the chart hides
@@ -82,6 +63,9 @@ export interface ChartPoint {
   period: string
   actual: number | null
   forecast: number | null
+  /** The calendar month (YYYY-MM) and the month's issue transactions, when the source carries them. */
+  month?: string
+  issues?: number
 }
 
 /** Every month of real consumption, with the champion model's own prediction on the months it was
@@ -109,6 +93,8 @@ export function actualWithBacktest(
     period: point.period,
     actual: point.qty,
     forecast: noForecast ? null : (predictedByMonth.get(point.month as string) ?? null),
+    month: point.month as string,
+    ...(point.issues !== undefined ? { issues: point.issues } : {}),
   }))
 }
 
@@ -116,7 +102,7 @@ export function actualWithBacktest(
  * rate drawn flat across it -- or no forecast value at all when `noForecast`, so the point is
  * missing rather than zero. */
 export function flatSeries(
-  actuals: { period: string; qty: number }[],
+  actuals: { period: string; qty: number; month?: string; issues?: number }[],
   forecastRate: number,
   noForecast: boolean,
 ): ChartPoint[] {
@@ -124,7 +110,55 @@ export function flatSeries(
     period: p.period,
     actual: p.qty,
     forecast: noForecast ? null : Math.round(forecastRate * 10) / 10,
+    ...(p.month ? { month: p.month } : {}),
+    ...(p.issues !== undefined ? { issues: p.issues } : {}),
   }))
+}
+
+/** The bars of the chart. The latest {@link RULE_MONTHS} months are the ones the rule and the Annual consumption figure
+ * count (blue); any earlier month in view is context (grey). A month's prediction is a tick on its bar, never a line. */
+export function chartBars(data: ChartPoint[]): MonthBar[] {
+  const firstLatest = Math.max(data.length - RULE_MONTHS, 0)
+  const range = (from: number, to: number) => {
+    const months = data.slice(from, to).map((p) => p.month)
+    return months.length > 0 && months.every(Boolean)
+      ? ` · ${monthYearLabel(months[0] as string)} – ${monthYearLabel(months[months.length - 1] as string)}`
+      : ""
+  }
+  const latestName = `Latest ${data.length - firstLatest}M${range(firstLatest, data.length)} · counted by the rule`
+  const earlierName = `Before${range(0, firstLatest)}`
+  return data.map((p, i) => ({
+    month: p.month,
+    label: p.period,
+    quantity: p.actual ?? 0,
+    issues: p.issues ?? null,
+    band: i >= firstLatest ? latestName : earlierName,
+    tone: i >= firstLatest ? ("latest" as const) : ("prior" as const),
+    forecast: p.forecast,
+  }))
+}
+
+/** What a stretch of the series adds up to: units, issue transactions (null when the data carries none, never a made-up
+ * zero) and the months with usage. Pure, so it is tested. */
+export function windowTotalsOf(points: ChartPoint[]): WindowTotals {
+  return {
+    quantity: points.reduce((sum, p) => sum + (p.actual ?? 0), 0),
+    issues: points.length > 0 && points.every((p) => p.issues !== undefined) ? points.reduce((sum, p) => sum + (p.issues ?? 0), 0) : null,
+    monthsWithUse: points.filter((p) => (p.actual ?? 0) > 0).length,
+    months: points.length,
+  }
+}
+
+/** "Mar 2025": the latest month of the points with usage; null when none, or when the points carry no calendar month. */
+export function lastUsedOf(points: ChartPoint[]): string | null {
+  const used = points.filter((p) => (p.actual ?? 0) > 0 && p.month)
+  return used.length ? monthYearLabel(used[used.length - 1].month as string) : null
+}
+
+/** The two windows of the series, the same split the bars use: the latest {@link RULE_MONTHS} months and any before. */
+export function splitWindows(data: ChartPoint[]): { before: ChartPoint[]; latest: ChartPoint[] } {
+  const firstLatest = Math.max(data.length - RULE_MONTHS, 0)
+  return { before: data.slice(0, firstLatest), latest: data.slice(firstLatest) }
 }
 
 /** Aggregate consumption for whichever recommendations are in view.
@@ -145,7 +179,10 @@ export function ForecastVsActualChart({
 }: {
   recommendations: Recommendation[]
 }) {
-  const [windowSize, setWindowSize] = useState<WindowValue>("6")
+  // One OAR material gets the fixed 24-month view; a stock item (or several materials) gets the 3 / 6 / 12 month filter.
+  const oarView = recommendations.length === 1 && recommendations[0].isOar === true
+  const [windowSize, setWindowSize] = useState<WindowValue>("12")
+  const shownMonths = oarView ? MAX_MONTHS : Number(windowSize)
 
   // Real per-period champion-model history only exists per material-plant
   // (GET .../forecast-history), not portfolio-wide -- so it's only fetched
@@ -178,7 +215,7 @@ export function ForecastVsActualChart({
   const noForecast = hasNoForecast(recommendations)
 
   const data = useMemo(() => {
-    const series = aggregateConsumption(recommendations).slice(-Number(windowSize))
+    const series = aggregateConsumption(recommendations).slice(-shownMonths)
 
     if (soleRecommendationId && liveHistory && liveHistory.points.length > 0) {
       // Every month of real consumption for the window, with the model's own backtest prediction on the
@@ -187,7 +224,7 @@ export function ForecastVsActualChart({
       const merged = actualWithBacktest(series, liveHistory.points, noForecast)
       if (merged) return merged
       // A history without calendar months cannot be matched to the backtest: plot the backtest as it is.
-      return liveHistory.points.slice(-Number(windowSize)).map((p) => ({
+      return liveHistory.points.slice(-shownMonths).map((p) => ({
         period: p.period,
         actual: p.actual,
         forecast: noForecast ? null : p.predicted,
@@ -200,7 +237,10 @@ export function ForecastVsActualChart({
     // drove the recommendation, never a fabricated month-by-month curve.
     const forecastRate = recommendations.reduce((sum, r) => sum + r.avgDailyConsumption, 0)
     return flatSeries(series, forecastRate, noForecast)
-  }, [recommendations, windowSize, soleRecommendationId, liveHistory, noForecast])
+  }, [recommendations, shownMonths, soleRecommendationId, liveHistory, noForecast])
+
+  const bars = useMemo(() => chartBars(data), [data])
+  const windows = useMemo(() => splitWindows(data), [data])
 
   if (data.length === 0) {
     return (
@@ -215,89 +255,62 @@ export function ForecastVsActualChart({
     )
   }
 
+  const latestCount = windows.latest.length
+  const beforeCount = windows.before.length
+
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[11px] text-muted-foreground">
+        {beforeCount > 0 && `The rule counts the latest ${latestCount} months (blue); the ${beforeCount} months before (grey) are for comparison. `}
         {noForecast
           ? noForecastSubtitle(recommendations.length === 1 ? recommendations[0].sizing : undefined)
           : usingRealHistory
-          ? `Actual monthly consumption for every month shown. The dashed line is the real model output (${liveHistory?.modelName ?? "champion model"}): its own rolling-origin prediction, drawn only for the months the model was tested, never recomputed or filled in for earlier months.`
-          : "Actual consumption against the backend's own forecast demand rate — one monthly figure, shown flat, not a fabricated month-by-month curve. (No persisted backtest history yet for this view.)"}
+          ? `Orange: the model's prediction (${liveHistory?.modelName ?? "champion model"}), shown only for the months it was tested.`
+          : "Orange: the model's average monthly forecast."}
       </p>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>Show:</span>
-        <Select value={windowSize} onValueChange={(v) => setWindowSize((v ?? "6") as WindowValue)}>
-          <SelectTrigger className="h-7 w-36 text-xs">
-            <SelectValue placeholder="Last 6 Months">
-              {(v: string) => WINDOW_OPTIONS.find((o) => o.value === v)?.label ?? v}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {WINDOW_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
 
-      <div className="h-[220px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="period" stroke="var(--muted-foreground)" tickLine={false} axisLine={false} fontSize={11} />
-            <YAxis
-              stroke="var(--muted-foreground)"
-              tickLine={false}
-              axisLine={false}
-              fontSize={11}
-              width={32}
-              allowDecimals={false}
-            />
-            <Tooltip content={ForecastTooltip} cursor={{ stroke: "var(--border)" }} />
-            <Line
-              type="monotone"
-              dataKey="actual"
-              name="Actual"
-              stroke={ACTUAL_COLOR}
-              strokeWidth={2}
-              dot={{ r: 3, strokeWidth: 2, stroke: "var(--card)", fill: ACTUAL_COLOR }}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
-              isAnimationActive={false}
-            />
-            {!noForecast && (
-              <Line
-                type="monotone"
-                dataKey="forecast"
-                name="Forecast"
-                stroke={FORECAST_COLOR}
-                strokeWidth={2}
-                strokeDasharray="4 3"
-                dot={false}
-                activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
-                isAnimationActive={false}
-              />
-            )}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
-        <div className="flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-3 shrink-0" style={{ backgroundColor: ACTUAL_COLOR }} />
-          Actual
+      {!oarView && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>Show:</span>
+          <Select value={windowSize} onValueChange={(v) => setWindowSize((v ?? "12") as WindowValue)}>
+            <SelectTrigger className="h-7 w-36 text-xs">
+              <SelectValue placeholder="Last 12 Months">
+                {(v: string) => WINDOW_OPTIONS.find((o) => o.value === v)?.label ?? v}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {WINDOW_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        {!noForecast && (
-          <div className="flex items-center gap-1.5">
-            <span
-              className="inline-block w-3 shrink-0 border-t-2 border-dashed"
-              style={{ borderColor: FORECAST_COLOR }}
-            />
-            Forecast
-          </div>
-        )}
-      </div>
+      )}
+
+      <ConsumptionWindowTiles
+        before={
+          beforeCount > 0
+            ? { title: `${beforeCount} months before`, totals: windowTotalsOf(windows.before), lastUsed: lastUsedOf(windows.before) }
+            : null
+        }
+        latest={{
+          title: `Latest ${latestCount} months (counted by the rule)`,
+          totals: windowTotalsOf(windows.latest),
+          lastUsed: lastUsedOf(data),
+        }}
+      />
+
+      <MonthlyConsumptionBars bars={bars} ariaLabel={`Monthly consumption for the last ${data.length} months`} />
+
+      <MonthlyConsumptionLegend
+        items={[
+          { label: `Latest ${latestCount} months (what the rule counts)`, tone: "latest" },
+          ...(beforeCount > 0 ? [{ label: `The ${beforeCount} months before`, tone: "prior" as const }] : []),
+        ]}
+        forecast={!noForecast}
+      />
     </div>
   )
 }

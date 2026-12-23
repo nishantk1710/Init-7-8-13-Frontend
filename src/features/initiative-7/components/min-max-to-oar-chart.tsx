@@ -1,15 +1,14 @@
 "use client"
 
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts"
-
+import {
+  MonthlyConsumptionBars,
+  MonthlyConsumptionLegend,
+  type MonthBar,
+} from "@/features/initiative-7/components/monthly-consumption-bars"
 import { parseDecimal } from "@/features/initiative-7/services/reverse-conversion-api"
 import type { ApiReverseConsumption } from "@/features/initiative-7/types/reverse-conversion"
-import { formatFigure, formatYearMonth } from "@/features/initiative-7/utils/reverse-conversion-query"
-
-// Colours are CSS variables, never hard-coded: the latest 12 months (the window the rule counts) in the chart's
-// first colour, the 12 months before it muted.
-const LATEST_COLOR = "var(--chart-1)"
-const PRIOR_COLOR = "var(--muted-foreground)"
+import { ConsumptionWindowTiles, type WindowTotals } from "@/features/initiative-7/components/consumption-window-tiles"
+import { monthYearLabel } from "@/features/initiative-7/utils/consumption-window"
 
 export interface ChartPoint {
   month: string
@@ -24,7 +23,7 @@ export interface ChartPoint {
 export function chartPoints(consumption: ApiReverseConsumption): ChartPoint[] {
   return consumption.months.map((m) => ({
     month: m.month,
-    label: formatYearMonth(m.month).replace(/ (\d{2})(\d{2})$/, " '$2"),
+    label: monthYearLabel(m.month).replace(/ (\d{2})(\d{2})$/, " '$2"),
     quantity: Math.max(parseDecimal(m.net_issued_quantity) ?? 0, 0),
     issues: m.issue_count,
     reversals: m.reversal_count,
@@ -32,56 +31,67 @@ export function chartPoints(consumption: ApiReverseConsumption): ChartPoint[] {
   }))
 }
 
-function ConsumptionTooltip({ active, payload }: TooltipContentProps) {
-  if (!active || !payload?.length) return null
-  const point = payload[0].payload as ChartPoint
-  return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
-      <div className="font-medium text-foreground">{formatYearMonth(point.month)}</div>
-      <div className="text-muted-foreground">
-        {point.quantity > 0 ? `${formatFigure(point.quantity, 3)} issued (net of reversals)` : "No consumption"}
-      </div>
-      <div className="text-muted-foreground">
-        {point.issues} issue{point.issues === 1 ? "" : "s"}
-        {point.reversals > 0 ? `, ${point.reversals} reversal${point.reversals === 1 ? "" : "s"}` : ""}
-      </div>
-    </div>
-  )
+/** The totals of one window of the chart, worked out the way the rule counts them (see
+ * app/initiatives/i7/reverse_conversion/metrics.py): a month is used only when its net quantity is above zero, and the
+ * issues are the window's issue transactions net of its reversals. Pure, so it is tested. */
+export function windowTotals(points: ChartPoint[]): WindowTotals {
+  return {
+    quantity: points.reduce((sum, p) => sum + p.quantity, 0),
+    issues: Math.max(points.reduce((sum, p) => sum + p.issues - p.reversals, 0), 0),
+    monthsWithUse: points.filter((p) => p.quantity > 0).length,
+    months: points.length,
+  }
 }
 
-/** Net quantity issued each month for the last 24 months. Months with no bar had no consumption. */
+function lastUsedLabel(points: ChartPoint[]): string | null {
+  const used = points.filter((p) => p.quantity > 0)
+  return used.length ? monthYearLabel(used[used.length - 1].month) : null
+}
+
+/** Net quantity issued each month for the last 24 months, the 12 months the rule counts shaded and named against the 12
+ * before, with each month's issue count underneath. Scrolls sideways when the panel is narrower than the months need. */
 export function ConsumptionChart({ consumption }: { consumption: ApiReverseConsumption }) {
   const points = chartPoints(consumption)
-  const boundary = points.find((p) => p.latest)?.label
+  const latest = points.filter((p) => p.latest)
+  const prior = points.filter((p) => !p.latest)
+  const first = (list: ChartPoint[]) => (list.length ? monthYearLabel(list[0].month) : "")
+  const last = (list: ChartPoint[]) => (list.length ? monthYearLabel(list[list.length - 1].month) : "")
+  const priorName = prior.length ? `Before · ${first(prior)} – ${last(prior)}` : ""
+  const latestName = `Latest ${latest.length}M · ${first(latest)} – ${last(latest)} · counted by the rule`
+
+  const bars: MonthBar[] = points.map((p) => ({
+    month: p.month,
+    label: p.label,
+    quantity: p.quantity,
+    issues: Math.max(p.issues - p.reversals, 0),
+    band: p.latest ? latestName : priorName,
+    tone: p.latest ? "latest" : "prior",
+  }))
+
   return (
-    <div className="flex flex-col gap-2">
-      <div className="h-52 w-full" role="img" aria-label="Monthly consumption for the last 24 months">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="label" stroke="var(--muted-foreground)" tickLine={false} axisLine={false} fontSize={10} interval={1} />
-            <YAxis stroke="var(--muted-foreground)" tickLine={false} axisLine={false} fontSize={11} width={40} allowDecimals={false} />
-            <Tooltip content={ConsumptionTooltip} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
-            {boundary && <ReferenceLine x={boundary} stroke="var(--border)" strokeDasharray="4 3" />}
-            <Bar dataKey="quantity" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-              {points.map((p) => (
-                <Cell key={p.month} fill={p.latest ? LATEST_COLOR : PRIOR_COLOR} fillOpacity={p.latest ? 1 : 0.45} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm" style={{ background: LATEST_COLOR }} aria-hidden="true" />
-          Latest 12 months (what the rule counts)
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm opacity-50" style={{ background: PRIOR_COLOR }} aria-hidden="true" />
-          The 12 months before
-        </span>
-        <span>Units issued per month, net of reversals</span>
-      </div>
+    <div className="flex flex-col gap-3">
+      <p className="text-[11px] text-muted-foreground">
+        The rule compares the latest {latest.length} months (blue) with the {prior.length} months before (grey).
+      </p>
+      <ConsumptionWindowTiles
+        before={
+          prior.length > 0
+            ? { title: `${prior.length} months before`, totals: windowTotals(prior), lastUsed: lastUsedLabel(prior) }
+            : null
+        }
+        latest={{
+          title: `Latest ${latest.length} months (counted by the rule)`,
+          totals: windowTotals(latest),
+          lastUsed: lastUsedLabel(points),
+        }}
+      />
+      <MonthlyConsumptionBars bars={bars} ariaLabel={`Monthly consumption for the last ${points.length} months`} />
+      <MonthlyConsumptionLegend
+        items={[
+          { label: `Latest ${latest.length} months (what the rule counts)`, tone: "latest" },
+          ...(prior.length ? [{ label: `The ${prior.length} months before`, tone: "prior" as const }] : []),
+        ]}
+      />
     </div>
   )
 }

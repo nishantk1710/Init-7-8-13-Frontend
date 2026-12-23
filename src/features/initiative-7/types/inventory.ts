@@ -117,6 +117,22 @@ export interface ConsumptionPoint {
    * consumption be matched to the same month of a forecast backtest; absent, the point can only be
    * shown, not matched. */
   month?: string
+  /** Issue transactions that month (net of reversals), when the backend sent them. */
+  issues?: number
+}
+
+/** A row's Consumption (12 Month) column: how much and how often the material-plant was used in the latest 12 months. */
+export interface ConsumptionWindow {
+  /** YYYY-MM. */
+  windowStart: string
+  windowEnd: string
+  months: number
+  quantity: number
+  issueCount: number
+  monthsWithUse: number
+  /** YYYY-MM of the latest month with use, from all history up to the window's end; null when never used. */
+  lastUsed: string | null
+  unit: string | null
 }
 
 export interface OarColdStartGuidance {
@@ -292,6 +308,9 @@ export interface Recommendation {
   /** Why it was rejected: the comment of the newest REJECT in the approval ledger. Live rows with status Rejected. */
   rejectionReason?: string | null
   consumptionHistory: ConsumptionPoint[]
+  /** The list's Consumption (12 Month) column. `null`: the backend has no usable consumption window; `undefined`: an older
+   * backend, or a record that did not come from the list. */
+  consumption12m?: ConsumptionWindow | null
   factors: RecommendationFactor[]
   championChallenger: ChampionChallenger
   workflow: WorkflowStep[]

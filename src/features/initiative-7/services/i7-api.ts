@@ -18,6 +18,7 @@ import type { MaterialReference } from "@/lib/domain/contracts"
 import type { RiskLevel } from "@/components/shared/risk-badge"
 import { blockingReasonText } from "@/features/initiative-7/utils/blocking-reason"
 import { mapSizingInfo } from "@/features/initiative-7/utils/sizing-info"
+import { mapConsumptionWindow } from "@/features/initiative-7/utils/consumption-window"
 import type {
   ApiAdjustedValues,
   ApiAdoptionListItem,
@@ -357,6 +358,7 @@ export function mapSummaryToRecommendation(row: ApiRecommendationSummary): Recom
     requestedAt: row.requested_at ?? null,
     rejectionReason: row.rejection_reason ?? null,
     consumptionHistory: [],
+    consumption12m: row.consumption_12m === undefined ? undefined : mapConsumptionWindow(row.consumption_12m),
     factors,
     championChallenger: {
       champion: { name: row.demand_class ?? "—", description: "", accuracyPct: 0 },
@@ -437,6 +439,7 @@ export function mapDetailToRecommendation(detail: ApiRecommendationDetail): Reco
       period: formatConsumptionPeriod(point.period),
       qty: toNumber(point.quantity) ?? 0,
       month: point.period.slice(0, 7),
+      ...(point.issue_count !== undefined ? { issues: point.issue_count } : {}),
     })),
     factors,
     championChallenger: {

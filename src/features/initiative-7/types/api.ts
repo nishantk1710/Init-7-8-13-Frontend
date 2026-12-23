@@ -25,6 +25,25 @@ export interface ApiStockParameters {
 export interface ApiConsumptionHistoryEntry {
   period: string
   quantity: ApiDecimal
+  /** Issue transactions minus reversals that month, floored at zero. Absent from an older backend. */
+  issue_count?: number
+}
+
+/** A list row's Consumption (12 Month) figures (app/schemas/i7/consumption.py). Shared by the Stock item / OAR list and the
+ * Stock item to OAR list. */
+export interface ApiConsumptionWindow {
+  /** YYYY-MM, first and last month of the window. */
+  window_start: string
+  window_end: string
+  months: number
+  /** Net issued quantity over the window, base unit; each month floored at zero. */
+  quantity: ApiDecimal
+  /** Issue transactions minus reversals over the window, floored at zero. */
+  issue_count: number
+  months_with_use: number
+  /** YYYY-MM of the latest month with use up to the window's end; null when never used. */
+  last_used: string | null
+  unit_of_measure: string | null
 }
 
 export interface ApiDemandInfo {
@@ -189,6 +208,8 @@ export interface ApiRecommendationSummary extends ApiSizingSummaryFields {
   requested_at?: string | null
   /** The comment of the newest REJECT in the approval ledger, on a REJECTED row. */
   rejection_reason?: string | null
+  /** The Consumption (12 Month) column. null: no usable consumption window; absent: an older backend. */
+  consumption_12m?: ApiConsumptionWindow | null
 }
 
 export interface ApiRecommendationListResponse {

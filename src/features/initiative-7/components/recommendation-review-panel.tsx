@@ -231,113 +231,110 @@ export function RecommendationReviewPanel({
   const capital = rec.workingCapitalImpact
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div className="flex flex-col gap-4">
+    // One column, top to bottom: the recommended figures, the reason, then the whole consumption chart at the full width
+    // of the panel (every month fits without sideways scrolling), then similar materials, the facts and the action.
+    <div className="flex flex-col gap-4">
+      <div>
+        <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
+          <ShieldCheck className="size-3.5" />
+          Recommended inventory
+        </h4>
+        <div className="mt-1.5">
+          <ParameterComparison current={rec.current} recommended={recommendedForDisplay(rec)} />
+        </div>
+      </div>
+
+      {rec.oarConversion ? (
+        // An OAR material's reasons sit inside its Min-Max conversion section, under Reason.
+        <OarConversionSection oar={rec.oarConversion} reason={<RationaleList rec={rec} />} sizing={rec.sizing} />
+      ) : (
         <div>
           <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
-            <ShieldCheck className="size-3.5" />
-            Recommended inventory
+            <MessageSquare className="size-3.5" />
+            Why this recommendation?
           </h4>
           <div className="mt-1.5">
-            <ParameterComparison current={rec.current} recommended={recommendedForDisplay(rec)} />
+            <RationaleList rec={rec} />
           </div>
         </div>
+      )}
 
-        {/* No usage in the last 12 months (no series at all, or a series of zeros): nothing to
-            chart, so no card. */}
-        {hasRecentConsumption(rec) && (
-          <div className="rounded-lg border border-border bg-background p-3">
-            <h4 className="text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
-              Consumption history &amp; forecast
-            </h4>
-            <ForecastVsActualChart recommendations={[rec]} />
-          </div>
-        )}
+      {/* No usage in the last 12 months (no series at all, or a series of zeros): nothing to
+          chart, so no card. */}
+      {hasRecentConsumption(rec) && (
+        <div className="rounded-lg border border-border bg-background p-3">
+          <h4 className="text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
+            {hasNoForecast([rec]) ? "Consumption history" : "Consumption history & forecast"}
+          </h4>
+          <ForecastVsActualChart recommendations={[rec]} />
+        </div>
+      )}
 
-        {hasNoForecast([rec]) && showSimilarMaterials(rec) && (
-          <SimilarMaterialsList
-            key={rec.id}
-            recommendationId={rec.id}
-            blended={rec.safetyStockMethod === "credibility_blend"}
-            onChanged={onSimilarMaterialsChanged}
-          />
-        )}
-      </div>
+      {hasNoForecast([rec]) && showSimilarMaterials(rec) && (
+        <SimilarMaterialsList
+          key={rec.id}
+          recommendationId={rec.id}
+          blended={rec.safetyStockMethod === "credibility_blend"}
+          onChanged={onSimilarMaterialsChanged}
+        />
+      )}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-border pt-3 sm:grid-cols-3">
+        <Fact label="Category">
+          {rec.criticalityTier === undefined ? (
+            <>
+              {CRITICALITY_CODE[rec.criticality]} – {rec.criticality}
+            </>
+          ) : (
+            (rec.criticalityTier ?? "Not recorded")
+          )}
+        </Fact>
+        <Fact label="Demand pattern">{rec.demandPattern}</Fact>
+        <Fact label="Lead time">
+          {rec.unavailable?.includes("leadTime") ? (
+            <NotAvailable />
+          ) : (
+            <>
+              {rec.leadTimeDays}d <span className="text-muted-foreground">(±{rec.leadTimeVarianceDays}d)</span>
+            </>
+          )}
+        </Fact>
+        <Fact label="Service level">
+          {rec.unavailable?.includes("serviceLevel") ? (
+            <NotAvailable />
+          ) : (
+            <>{Math.round(rec.serviceLevelTarget * 100)}% target</>
+          )}
+        </Fact>
+        <Fact label="Z-factor">
+          {rec.unavailable?.includes("serviceLevel") ? (
+            <NotAvailable />
+          ) : rec.zFactor != null ? (
+            rec.zFactor.toFixed(2)
+          ) : (
+            <>
+              {serviceLevelZFactor(rec.serviceLevelTarget).toFixed(2)}{" "}
+              <span className="text-muted-foreground">(illustrative)</span>
+            </>
+          )}
+        </Fact>
+        <Fact label="Unit price">{formatMoney(rec.unitPrice, rec.currency)}</Fact>
+        <Fact label="Annual consumption (last 12 months)">
+          {rec.unavailable?.includes("consumption") ? <NotAvailable /> : <>{formatCount(rec.annualConsumption)} units</>}
+        </Fact>
+        <Fact label="Working capital">
+          {capital === null ? (
+            <NotAvailable />
+          ) : (
+            <span className={capital > 0 ? "font-medium text-success" : "font-medium text-warning"}>
+              {capital > 0 ? "−" : "+"}
+              {formatMoney(Math.abs(capital), rec.workingCapitalCurrency ?? rec.currency)}
+              {capital > 0 ? " released" : " tied up"}
+            </span>
+          )}
+        </Fact>
+      </dl>
 
-      <div className="flex flex-col gap-3">
-        {rec.oarConversion ? (
-          // An OAR material's reasons sit inside its Min-Max conversion section, under Reason.
-          <OarConversionSection oar={rec.oarConversion} reason={<RationaleList rec={rec} />} sizing={rec.sizing} />
-        ) : (
-          <div>
-            <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
-              <MessageSquare className="size-3.5" />
-              Why this recommendation?
-            </h4>
-            <div className="mt-1.5">
-              <RationaleList rec={rec} />
-            </div>
-          </div>
-        )}
-
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-border pt-3 sm:grid-cols-3">
-          <Fact label="Category">
-            {rec.criticalityTier === undefined ? (
-              <>
-                {CRITICALITY_CODE[rec.criticality]} – {rec.criticality}
-              </>
-            ) : (
-              (rec.criticalityTier ?? "Not recorded")
-            )}
-          </Fact>
-          <Fact label="Demand pattern">{rec.demandPattern}</Fact>
-          <Fact label="Lead time">
-            {rec.unavailable?.includes("leadTime") ? (
-              <NotAvailable />
-            ) : (
-              <>
-                {rec.leadTimeDays}d <span className="text-muted-foreground">(±{rec.leadTimeVarianceDays}d)</span>
-              </>
-            )}
-          </Fact>
-          <Fact label="Service level">
-            {rec.unavailable?.includes("serviceLevel") ? (
-              <NotAvailable />
-            ) : (
-              <>{Math.round(rec.serviceLevelTarget * 100)}% target</>
-            )}
-          </Fact>
-          <Fact label="Z-factor">
-            {rec.unavailable?.includes("serviceLevel") ? (
-              <NotAvailable />
-            ) : rec.zFactor != null ? (
-              rec.zFactor.toFixed(2)
-            ) : (
-              <>
-                {serviceLevelZFactor(rec.serviceLevelTarget).toFixed(2)}{" "}
-                <span className="text-muted-foreground">(illustrative)</span>
-              </>
-            )}
-          </Fact>
-          <Fact label="Unit price">{formatMoney(rec.unitPrice, rec.currency)}</Fact>
-          <Fact label="Annual consumption (last 12 months)">
-            {rec.unavailable?.includes("consumption") ? <NotAvailable /> : <>{formatCount(rec.annualConsumption)} units</>}
-          </Fact>
-          <Fact label="Working capital">
-            {capital === null ? (
-              <NotAvailable />
-            ) : (
-              <span className={capital > 0 ? "font-medium text-success" : "font-medium text-warning"}>
-                {capital > 0 ? "−" : "+"}
-                {formatMoney(Math.abs(capital), rec.workingCapitalCurrency ?? rec.currency)}
-                {capital > 0 ? " released" : " tied up"}
-              </span>
-            )}
-          </Fact>
-        </dl>
-
-        {action && <div className="rounded-lg border border-border bg-background p-3">{action}</div>}
-      </div>
+      {action && <div className="rounded-lg border border-border bg-background p-3">{action}</div>}
     </div>
   )
 }

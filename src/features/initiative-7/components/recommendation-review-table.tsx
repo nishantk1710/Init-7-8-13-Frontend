@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react"
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Minus, TriangleAlert } from "lucide-react"
 
+import { ConsumptionCell } from "@/features/initiative-7/components/consumption-cell"
 import { MaterialIdentity } from "@/components/shared/material-identity"
 import { RiskBadge } from "@/components/shared/risk-badge"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -27,7 +28,7 @@ import { hasRealCircuit } from "@/features/initiative-7/utils/circuit"
 import { recommendedForDisplay } from "@/features/initiative-7/utils/safety-stock-display"
 import { sortByValueChangeDirection, valueChangeView, type ValueChangeSort } from "@/features/initiative-7/utils/value-change"
 
-const COLUMN_COUNT = 11 // every column, with the optional Circuit, Confidence and Min-Max conversion ones counted
+const COLUMN_COUNT = 12 // every column, with the optional Circuit, Confidence and Min-Max conversion ones counted
 
 const CONFIDENCE_TONE = {
   Low: "warning",
@@ -260,16 +261,17 @@ export function RecommendationReviewTable({
         <StickyScrollTable
           widths={[
             3,
-            18,
-            10,
-            17,
-            ...(showCircuit ? [8] : []),
-            9,
             16,
-            12,
-            12,
+            9,
+            15,
+            15,
+            ...(showCircuit ? [7] : []),
+            8,
+            14,
+            10,
+            10,
             ...(showConfidence ? [8] : []),
-            ...(showMinMaxConversion ? [11] : []),
+            ...(showMinMaxConversion ? [10] : []),
           ]}
           minWidth={columnCount * 125}
           wrapCells
@@ -280,6 +282,9 @@ export function RecommendationReviewTable({
               <TableHead>Material</TableHead>
               <TableHead>Plant</TableHead>
               <TableHead>Criticality - Demand pattern</TableHead>
+              <TableHead title="Net units issued in the latest 12 months, how many issues that was, and in how many of the 12 months it was used">
+                Consumption (12 Month)
+              </TableHead>
               {showCircuit && <TableHead>Circuit</TableHead>}
               <TableHead>Stockout risk</TableHead>
               <TableHead
@@ -376,6 +381,9 @@ export function RecommendationReviewTable({
                         </StatusBadge>
                         {rec.demandType === "Declining" && <StatusBadge tone="warning">Declining</StatusBadge>}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <ConsumptionCell window={rec.consumption12m} />
                     </TableCell>
                     {showCircuit && <TableCell className="text-muted-foreground">{rec.circuit}</TableCell>}
                     <TableCell>
