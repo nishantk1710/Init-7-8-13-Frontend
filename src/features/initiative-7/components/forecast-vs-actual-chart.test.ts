@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
-import { actualWithBacktest, flatSeries, ForecastVsActualChart, hasNoForecast, noForecastSubtitle, noHistoryHint } from "./forecast-vs-actual-chart"
+import { actualWithBacktest, chartBars, splitWindows, windowTotalsOf, flatSeries, ForecastVsActualChart, hasNoForecast, lastUsedOf, noForecastSubtitle, noHistoryHint } from "./forecast-vs-actual-chart"
 import type { ConsumptionPoint, Recommendation, SizingInfo } from "@/features/initiative-7/types/inventory"
 import { aggregateConsumption } from "@/features/initiative-7/utils/inventory-calc"
 
@@ -234,5 +234,59 @@ describe("the no-forecast subtitle follows the sizing method", () => {
     expect(noHistoryHint(sizing("similarity"))).toContain("sized from similar materials")
     expect(noHistoryHint(undefined)).toContain("sized from similar materials")
     expect(noHistoryHint(sizing("oar_statistic"))).not.toContain("similar")
+  })
+})
+
+describe("chartBars", () => {
+  const points = actualWithBacktest(TWELVE_MONTHS, BACKTEST, false)!
+
+  it("makes one bar per month, with the month's usage and its prediction", () => {
+    const bars = chartBars(points)
+    expect(bars).toHaveLength(12)
+    expect(bars.find((b) => b.month === "2026-03")!.quantity).toBe(2)
+    expect(bars.find((b) => b.month === "2026-03")!.forecast).toBeNull()
+    expect(bars.find((b) => b.month === "2026-06")!.forecast).toBe(0.56)
+  })
+
+  it("marks the latest 12 months as the ones the rule counts and anything earlier as context", () => {
+    const longer = [{ period: "Oct", actual: 0, forecast: null, month: "2025-10" }, ...points]
+    const bars = chartBars(longer)
+    expect(bars[0].tone).toBe("prior")
+    expect(bars.slice(1).every((b) => b.tone === "latest")).toBe(true)
+    expect(bars[1].band).toContain("counted by the rule")
+  })
+
+  it("carries each month's issue count when the data has it", () => {
+    const withIssues = points.map((p) => ({ ...p, issues: p.actual ? 1 : 0 }))
+    expect(chartBars(withIssues).map((b) => b.issues)).toEqual(withIssues.map((p) => p.issues))
+    expect(chartBars(points).every((b) => b.issues === null)).toBe(true)
+  })
+})
+
+describe("windowTotalsOf", () => {
+  it("adds up a stretch of months: units, issues and months with usage", () => {
+    const points = actualWithBacktest(TWELVE_MONTHS, BACKTEST, false)!.map((p) => ({ ...p, issues: p.actual ? 1 : 0 }))
+    expect(windowTotalsOf(points)).toEqual({ quantity: 6, issues: 5, monthsWithUse: 5, months: 12 })
+  })
+
+  it("has no issue count when the data carries none, rather than a made-up zero", () => {
+    expect(windowTotalsOf(actualWithBacktest(TWELVE_MONTHS, BACKTEST, false)!).issues).toBeNull()
+  })
+})
+
+describe("splitWindows and lastUsedOf", () => {
+  const points = actualWithBacktest(TWELVE_MONTHS, BACKTEST, false)!
+
+  it("puts the latest 12 months in one window and anything earlier in the other", () => {
+    const longer = [{ period: "Oct", actual: 4, forecast: null, month: "2025-10" }, ...points]
+    const { before, latest } = splitWindows(longer)
+    expect(before).toHaveLength(1)
+    expect(latest).toHaveLength(12)
+    expect(splitWindows(points).before).toHaveLength(0)
+  })
+
+  it("names the latest month with usage", () => {
+    expect(lastUsedOf(points)).toBe("Oct 2026")
+    expect(lastUsedOf(points.slice(0, 3))).toBeNull()
   })
 })

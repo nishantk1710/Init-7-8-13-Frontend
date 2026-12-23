@@ -97,11 +97,12 @@ describe("the table", () => {
 describe("the panel", () => {
   const detail = read(`${I7}/components/min-max-to-oar-detail.tsx`)
 
-  it("is laid out like the OAR and Stock item rows: two columns, the consumption history on the left", () => {
-    expect(detail).toContain('className="grid grid-cols-1 gap-4 lg:grid-cols-2"')
+  it("is one column: the Move to OAR box and its reason first, then the full-width consumption history", () => {
+    expect(detail).toContain('<div className="flex flex-col gap-4">')
+    expect(detail).not.toContain("lg:grid-cols-2")
     expect(detail).toContain("Consumption history (last 24 months)")
     expect(detail).toContain("<ConsumptionChart consumption={data} />")
-    expect(detail.indexOf("Consumption history")).toBeLessThan(detail.indexOf("Move from Min-Max to OAR ordering"))
+    expect(detail.indexOf("Move from Min-Max to OAR ordering")).toBeLessThan(detail.indexOf("Consumption history"))
   })
 
   it("has a Reason section with the reason and its explanation, and how sure the rule is, as the OAR row does", () => {
@@ -136,14 +137,28 @@ describe("the panel", () => {
 describe("the chart", () => {
   const chart = read(`${I7}/components/min-max-to-oar-chart.tsx`)
 
-  it("uses CSS-variable colours only", () => {
-    expect(chart).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
-    expect(chart).toContain('"var(--chart-1)"')
+  const bars = read(`${I7}/components/monthly-consumption-bars.tsx`)
+
+  it("uses theme colour tokens only, never a hard-coded colour", () => {
+    for (const source of [chart, bars]) expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(bars).toContain("bg-chart-1")
   })
 
-  it("explains what the two colours are", () => {
-    expect(chart).toContain("Latest 12 months (what the rule counts)")
-    expect(chart).toContain("The 12 months before")
+  it("explains what the two colours are, and names the windows on the chart itself", () => {
+    expect(chart).toContain("(what the rule counts)")
+    expect(chart).toContain("months before")
+    expect(chart).toContain("counted by the rule")
+  })
+
+  it("draws the shared monthly bars, which scroll sideways instead of squeezing the month labels", () => {
+    expect(chart).toContain("<MonthlyConsumptionBars")
+    expect(bars).toContain("MIN_MONTH_WIDTH_PX")
+    expect(bars).toContain("overflow-x-scroll")
+  })
+
+  it("shows each month's issue count under the months", () => {
+    expect(chart).toContain("issues: Math.max(p.issues - p.reversals, 0)")
+    expect(bars).toContain(">Issues<")
   })
 })
 
@@ -182,7 +197,16 @@ describe("the table keeps only the columns that identify and sort a row", () => 
     for (const heading of ["Material", "Plant", "Criticality", "OAR conversion", "Stock value"])
       expect(table, heading).toMatch(new RegExp(`${heading}\\s*</TableHead>`))
     expect(table).toContain("Confidence")
-    expect(table).toContain("const WIDTHS = [3, 24, 14, 14, 17, 16, 12]")
+    expect(table).toContain("const WIDTHS = [3, 21, 12, 11, 19, 12, 13, 9]")
+  })
+
+  it("adds one Consumption (12 Month) column, between Criticality and Stock value", () => {
+    const criticality = table.indexOf("<TableHead>Criticality</TableHead>")
+    const consumption = table.search(/Consumption \(12 Month\)\s*<\/TableHead>/)
+    const value = table.search(/Stock value\s*<\/TableHead>/)
+    expect(consumption).toBeGreaterThan(criticality)
+    expect(value).toBeGreaterThan(consumption)
+    expect(table).toContain("<ConsumptionCell")
   })
 
   it.each([
@@ -236,10 +260,10 @@ describe("lead time wording", () => {
   })
 })
 
-describe("Stock value sits right after Criticality, in ZAR", () => {
+describe("Stock value sits before OAR conversion, in ZAR", () => {
   const table = read(`${I7}/components/min-max-to-oar-table.tsx`)
 
-  it("comes straight after the Criticality column and before OAR conversion", () => {
+  it("comes after the Criticality column and before OAR conversion", () => {
     const criticality = table.indexOf("<TableHead>Criticality</TableHead>")
     const value = table.search(/Stock value\s*<\/TableHead>/)
     const conversion = table.indexOf(">OAR conversion</TableHead>")

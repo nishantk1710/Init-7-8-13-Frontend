@@ -182,6 +182,10 @@ export function aggregateConsumption(recs: Recommendation[]): ConsumptionPoint[]
     qty: recs.reduce((sum, r) => sum + (r.consumptionHistory[i]?.qty ?? 0), 0),
     // The calendar month travels with the point so a chart can line it up with a backtest.
     ...(point.month ? { month: point.month } : {}),
+    // Issue transactions, only when every material in view carries them: a partial sum would understate.
+    ...(recs.every((r) => r.consumptionHistory[i]?.issues !== undefined)
+      ? { issues: recs.reduce((sum, r) => sum + (r.consumptionHistory[i]?.issues ?? 0), 0) }
+      : {}),
   }))
 }
 

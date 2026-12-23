@@ -64,25 +64,9 @@ export function MinMaxToOarDetail({
   const points = row.explanation_points ?? []
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div className="flex flex-col gap-4">
-        <div className="rounded-lg border border-border bg-background p-3">
-          <h4 className="text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">Consumption history (last 24 months)</h4>
-          <div className="mt-2">
-            {loading ? (
-              <ConsumptionChartSkeleton />
-            ) : error || !data ? (
-              <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
-                <AlertTriangle className="size-4" aria-hidden="true" />
-                {error ? reverseErrorMessage(error as Error & { code?: string }) : "Consumption is not available."}
-              </p>
-            ) : (
-              <ConsumptionChart consumption={data} />
-            )}
-          </div>
-        </div>
-      </div>
-
+    // One column, top to bottom: the recommendation and its reason first, then the whole 24-month chart at the full width
+    // of the panel (so every month fits without sideways scrolling), then the material's facts and the request.
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
         <div className="rounded-lg border border-border bg-background p-3">
           <h4 className="flex items-center gap-1.5 text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">
@@ -151,6 +135,22 @@ export function MinMaxToOarDetail({
             </dl>
           </div>
         )}
+
+        <div className="rounded-lg border border-border bg-background p-3">
+          <h4 className="text-xs font-medium tracking-[0.5px] text-muted-foreground uppercase">Consumption history (last 24 months)</h4>
+          <div className="mt-2">
+            {loading ? (
+              <ConsumptionChartSkeleton />
+            ) : error || !data ? (
+              <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
+                <AlertTriangle className="size-4" aria-hidden="true" />
+                {error ? reverseErrorMessage(error as Error & { code?: string }) : "Consumption is not available."}
+              </p>
+            ) : (
+              <ConsumptionChart consumption={data} />
+            )}
+          </div>
+        </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-border pt-3 sm:grid-cols-3">
           <Fact label="Criticality">{row.criticality ?? <span className="text-muted-foreground">Not recorded</span>}</Fact>

@@ -3,12 +3,14 @@
 import { Fragment, useState } from "react"
 import { ArrowRightLeft, ChevronDown, ChevronRight } from "lucide-react"
 
+import { ConsumptionCell } from "@/features/initiative-7/components/consumption-cell"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { sapPlantName } from "@/lib/shared-data/sap-plants"
 import { cn } from "@/lib/utils"
 import { parseDecimal } from "@/features/initiative-7/services/reverse-conversion-api"
+import { mapConsumptionWindow } from "@/features/initiative-7/utils/consumption-window"
 import { MinMaxToOarDetail } from "@/features/initiative-7/components/min-max-to-oar-detail"
 import type { ApiReverseRecommendation, ReverseConfidenceCode } from "@/features/initiative-7/types/reverse-conversion"
 import { formatFigure, reverseConfidenceLabel } from "@/features/initiative-7/utils/reverse-conversion-query"
@@ -20,10 +22,10 @@ const CONFIDENCE_TONE: Record<ReverseConfidenceCode, "success" | "warning" | "da
   low: "danger",
 }
 
-// Relative column weights: chevron, Material, Plant, Criticality, Stock value, OAR conversion, Confidence. Everything
-// else about a material (issues, months active, movements, history, lead time, stock, ROP / max stock, unit price)
-// is in the row that opens when it is clicked.
-const WIDTHS = [3, 24, 14, 14, 17, 16, 12]
+// Relative column weights: chevron, Material, Plant, Criticality, Consumption (12 Month), Stock value, OAR conversion,
+// Confidence. Everything else about a material (movements, history, lead time, stock, ROP / max stock, unit price) is in
+// the row that opens when it is clicked.
+const WIDTHS = [3, 21, 12, 11, 19, 12, 13, 9]
 const COLUMN_COUNT = WIDTHS.length
 
 const MUTED = <span className="text-muted-foreground">—</span>
@@ -75,6 +77,9 @@ export function MinMaxToOarTable({
             <TableHead>Material</TableHead>
             <TableHead>Plant</TableHead>
             <TableHead>Criticality</TableHead>
+            <TableHead title="Net units issued in the latest 12 months the rule counts, how many issues that was, and in how many of the 12 months it was used">
+              Consumption (12 Month)
+            </TableHead>
             <TableHead className="text-right" title="Stock on hand x unit price, in ZAR. A NAD price counts at 1:1; any other currency is not counted.">
               Stock value
             </TableHead>
@@ -124,6 +129,11 @@ export function MinMaxToOarTable({
                     Unknown
                   </span>
                 )}
+              </TableCell>
+              <TableCell>
+                <ConsumptionCell
+                  window={row.consumption_12m === undefined ? undefined : mapConsumptionWindow(row.consumption_12m)}
+                />
               </TableCell>
               <TableCell className="text-right">
                 <StockValueCell row={row} />
