@@ -61,10 +61,7 @@ import { sapPlantName } from "@/lib/shared-data/sap-plants"
 import { cn, formatZAR } from "@/lib/utils"
 import { formatInstant } from "@/lib/assistant/trace-format"
 
-/** The sites a request can be for: the two plants VZI's delivery names. */
-const REQUEST_PLANTS = ["1300", "1500"] as const
-
-/** A material as picked: from search, or a number typed with a plant. */
+/** A material as picked: from search (with its plant), an upload or a link. */
 type Picked = { materialId: string; plant: string; description: string | null }
 
 type RecheckedDraft = {
@@ -942,10 +939,7 @@ function AddMaterials({
   upload: React.ReactNode
 }) {
   const [query, setQuery] = useState("")
-  const [typedPlant, setTypedPlant] = useState<string>(REQUEST_PLANTS[0])
   const [results, setResults] = useState<{ query: string; items: ApiMaterialMatch[]; error: string | null } | null>(null)
-  const plant = requestPlant ?? typedPlant
-  const typedNumber = /^\d{3,18}$/.test(query.replace(/[\s-]/g, "")) ? query.replace(/[\s-]/g, "") : null
   const searching = query.trim().length >= 2 && results?.query !== query
 
   useEffect(() => {
@@ -1020,35 +1014,7 @@ function AddMaterials({
                 </button>
               </li>
             ))}
-            {typedNumber && (
-              <li className="flex flex-wrap items-center gap-2 px-3 py-2">
-                <span className="text-xs text-muted-foreground">Use</span>
-                <span className="font-mono text-xs font-semibold">{typedNumber}</span>
-                <span className="text-xs text-muted-foreground">as typed, at plant</span>
-                <select
-                  aria-label="Plant"
-                  className={cn(SELECT_CLASS, "h-7 w-auto")}
-                  value={plant}
-                  disabled={!!requestPlant}
-                  onChange={(e) => setTypedPlant(e.target.value)}
-                >
-                  {REQUEST_PLANTS.map((code) => (
-                    <option key={code} value={code}>
-                      {code} {sapPlantName(code)}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() => pick({ materialId: typedNumber, plant, description: null })}
-                >
-                  <Plus /> Add
-                </Button>
-              </li>
-            )}
-            {matches.length === 0 && !typedNumber && (
+            {matches.length === 0 && (
               <li className="px-3 py-2 text-xs text-muted-foreground">
                 {results?.error ?? `No material ${requestPlant ? `at plant ${requestPlant} ` : ""}matches.`}
               </li>
