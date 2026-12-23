@@ -21,15 +21,20 @@ import {
 import { ConsumptionWindowTiles, type WindowTotals } from "@/features/initiative-7/components/consumption-window-tiles"
 import { monthYearLabel } from "@/features/initiative-7/utils/consumption-window"
 
-// A Stock item chart has a "Show" filter: the last 3, 6 or 12 months. An OAR to Stock item chart has none: it is always the
-// latest 12 months (the ones the rule counts) beside the 12 before them -- 24 months, the same as the Stock item to OAR chart.
-const WINDOW_OPTIONS = [
+// Both charts have a "Show" filter. A Stock item chart offers the last 3, 6 or 12 months and opens on 12. An OAR to Stock
+// item chart offers 6, 12 or 24 and opens on 24: the latest 12 months (the ones the rule counts) beside the 12 before
+// them, the same view as the Stock item to OAR chart.
+const STOCK_ITEM_WINDOWS = [
   { value: "3", label: "Last 3 Months" },
   { value: "6", label: "Last 6 Months" },
   { value: "12", label: "Last 12 Months" },
 ] as const
-type WindowValue = (typeof WINDOW_OPTIONS)[number]["value"]
-const MAX_MONTHS = 24
+const OAR_WINDOWS = [
+  { value: "6", label: "Last 6 Months" },
+  { value: "12", label: "Last 12 Months" },
+  { value: "24", label: "Last 24 Months" },
+] as const
+type WindowValue = "3" | "6" | "12" | "24"
 /** Months the rule (and the Annual consumption figure) count; earlier months in view are shaded as context. */
 const RULE_MONTHS = 12
 
@@ -179,10 +184,12 @@ export function ForecastVsActualChart({
 }: {
   recommendations: Recommendation[]
 }) {
-  // One OAR material gets the fixed 24-month view; a stock item (or several materials) gets the 3 / 6 / 12 month filter.
+  // One OAR material gets the 6 / 12 / 24 month filter; a stock item (or several materials) gets 3 / 6 / 12.
   const oarView = recommendations.length === 1 && recommendations[0].isOar === true
-  const [windowSize, setWindowSize] = useState<WindowValue>("12")
-  const shownMonths = oarView ? MAX_MONTHS : Number(windowSize)
+  const windowOptions = oarView ? OAR_WINDOWS : STOCK_ITEM_WINDOWS
+  const defaultWindow: WindowValue = oarView ? "24" : "12"
+  const [windowSize, setWindowSize] = useState<WindowValue>(defaultWindow)
+  const shownMonths = Number(windowSize)
 
   // Real per-period champion-model history only exists per material-plant
   // (GET .../forecast-history), not portfolio-wide -- so it's only fetched
@@ -269,25 +276,23 @@ export function ForecastVsActualChart({
           : "Orange: the model's average monthly forecast."}
       </p>
 
-      {!oarView && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span>Show:</span>
-          <Select value={windowSize} onValueChange={(v) => setWindowSize((v ?? "12") as WindowValue)}>
-            <SelectTrigger className="h-7 w-36 text-xs">
-              <SelectValue placeholder="Last 12 Months">
-                {(v: string) => WINDOW_OPTIONS.find((o) => o.value === v)?.label ?? v}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {WINDOW_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span>Show:</span>
+        <Select value={windowSize} onValueChange={(v) => setWindowSize((v ?? defaultWindow) as WindowValue)}>
+          <SelectTrigger className="h-7 w-36 text-xs">
+            <SelectValue placeholder="Last 12 Months">
+              {(v: string) => windowOptions.find((o) => o.value === v)?.label ?? v}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {windowOptions.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <ConsumptionWindowTiles
         before={
