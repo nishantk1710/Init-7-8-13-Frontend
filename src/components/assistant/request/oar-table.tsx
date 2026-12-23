@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useState } from "react"
+import { useState } from "react"
 import {
   AlertTriangle,
   Ban,
@@ -53,20 +53,21 @@ import {
   type PurchaseImpact,
   type QuantitySplit,
 } from "@/lib/assistant/request/lines"
+import { sentences } from "@/lib/assistant/request/sentences"
 import { justificationPrompt } from "@/lib/assistant/request/suggest"
 import { cn, formatIsoDateDMY, formatZAR } from "@/lib/utils"
 
 /**
- * The OAR (I13) rows of a request.
+ * The OAR (I13) lines of a request, one card per material (user review, Dec
+ * 2026: layout "A", chosen 23 Dec).
  *
- * Reads left to right in the order the assistant asks: what is on hand, the
- * quantity the requester needs (typed first, 3 Nov), and only then what the
- * assistant suggests -- with a choice to lock the suggestion or their own
- * number, and what the suggestion saves. A reason is asked when their own
- * number is above or below the suggestion; then the consumption window
- * (prefilled from the locked quantity and the usage rate) and the purpose.
- * Every figure is the backend's assessment, exactly as a conversation would
- * show it.
+ * Top to bottom: what SAP holds as tiles (stock, open PO, unit price, use a
+ * month, the cost of the need); the high-value heading; the quantity needed and
+ * the consumption window; then the suggestion with its working as bullets
+ * beside two separate choices, "Use suggested" in green (with what it saves)
+ * and "Use mine" in red, each saying what stock, open PO and a new PR give;
+ * then the purchasing note, open PO lines and the purpose. Every figure is the
+ * backend's assessment, exactly as before: only the layout changed.
  */
 export function OarTable({
   rows,
@@ -90,66 +91,26 @@ export function OarTable({
   onRemove: (key: string) => void
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-[1080px] text-sm">
-        <thead className="bg-muted/40 text-left text-[11px] tracking-wide text-muted-foreground uppercase">
-          <tr>
-            <th className="w-10 px-3 py-2 font-medium">#</th>
-            <th className="min-w-36 px-3 py-2 font-medium">Material</th>
-            <th className="px-3 py-2 font-medium">On hand</th>
-            <th className="w-44 px-3 py-2 font-medium">
-              <Step n={1}>You need</Step>
-            </th>
-            {patternMode ? (
-              <>
-                <th className="w-40 px-3 py-2 font-medium">
-                  <Step n={2}>Consumption window</Step>
-                </th>
-                <th className="w-56 px-3 py-2 font-medium">
-                  <Step n={3}>
-                    Suggested <Sparkles className="size-3 text-action" aria-hidden />
-                  </Step>
-                </th>
-              </>
-            ) : (
-              <>
-                <th className="w-48 px-3 py-2 font-medium">
-                  <Step n={2}>
-                    Suggested <Sparkles className="size-3 text-action" aria-hidden />
-                  </Step>
-                </th>
-                <th className="w-40 px-3 py-2 font-medium">
-                  <Step n={3}>Consumption window</Step>
-                </th>
-              </>
-            )}
-            <th className="px-3 py-2 font-medium">
-              <Step n={4}>Purpose</Step>
-            </th>
-            <th className="w-36 px-3 py-2 font-medium">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <OarRow
-              key={row.key}
-              row={row}
-              patternMode={patternMode}
-              lineNo={lineNumbers.get(row.key) ?? 0}
-              showErrors={showErrors}
-              reasons={reasons}
-              refused={row.key === refusedKey}
-              onChange={onChange}
-              onRemove={onRemove}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="flex flex-col gap-3">
+      {rows.map((row) => (
+        <li key={row.key}>
+          <OarRow
+            row={row}
+            patternMode={patternMode}
+            lineNo={lineNumbers.get(row.key) ?? 0}
+            showErrors={showErrors}
+            reasons={reasons}
+            refused={row.key === refusedKey}
+            onChange={onChange}
+            onRemove={onRemove}
+          />
+        </li>
+      ))}
+    </ul>
   )
 }
 
-/** A numbered step in the column header: the order a row is filled in. */
+/** A numbered step on a field's label: the order a line is filled in. */
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -160,6 +121,8 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
     </span>
   )
 }
+
+const FIELD_LABEL = "flex flex-col gap-1 text-xs font-medium text-muted-foreground"
 
 function OarRow({
   row,
@@ -202,6 +165,8 @@ function OarRow({
   const crossPlant = Array.isArray(facts.crossPlantStock)
     ? (facts.crossPlantStock as { plant: string; stockOnHand: string }[])
     : []
+  const price = toNumber(row.preview.unitPrice?.price)
+  const needValue = impact?.requiredValue ?? (price !== null && required !== null ? price * required : null)
   const err = (name: string) => showErrors && issues.includes(name)
   // Said at the dates as soon as both are entered, not only after "Show what's missing".
   const windowProblem = declined ? null : windowError(row.windowStart, row.windowEnd)
@@ -213,306 +178,331 @@ function OarRow({
   const waiting = awaitsWindow(row)
   const reasonText = pattern?.reason ?? row.preview.suggestion?.reason
   const [showWorking, setShowWorking] = useState(false)
+  const ready = patternState?.status !== "loading" && required !== null && !(waiting && pattern)
 
-  const suggestedCell = (
-    <td className="px-3 py-3">
-      {patternState?.status === "loading" ? (
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
-          <Loader2 className="size-3.5 shrink-0 animate-spin text-action" aria-hidden />
-          Checking how this part is used…
-        </span>
-      ) : required === null ? (
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
-          <Sparkles className="size-3.5 shrink-0 text-action" aria-hidden />
-          {patternMode
-            ? "Enter the quantity you need and the consumption window to see the suggestion."
-            : "Enter the quantity you need to see the suggestion."}
-        </span>
-      ) : waiting && pattern ? (
-        <span className="inline-flex items-start gap-1.5 rounded-lg border border-dashed border-action/50 px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
-          <CalendarRange className="mt-px size-3.5 shrink-0 text-action" aria-hidden />
-          Enter the consumption window: the suggestion depends on how many months it covers.
-        </span>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {kind === "suggested" && (
-              <span
-                className={cn(
-                  "inline-flex items-baseline gap-1.5 rounded-lg px-2.5 py-1",
-                  advisory ? "bg-notice-tint text-notice-ink" : "bg-accent text-accent-foreground"
-                )}
-              >
-                <span className="text-[11px] font-medium">{advisory ? "Guide" : "Suggested"}</span>
-                <span className="font-mono text-lg leading-none font-semibold">{row.suggested}</span>
-              </span>
-            )}
-            {(covered || kind === "covered") && (
-              <Chip tone="ready" className="py-1 text-xs">
-                <CheckCircle2 className="size-3.5" aria-hidden /> Covered by stock + open PO
-              </Chip>
-            )}
-            {highValue && <HighValueChips value={highValue} />}
-            {kind === "none" && (
-              <Chip tone="warn" className="py-1 text-xs">
-                No suggestion
-              </Chip>
-            )}
-            {advisory && <Chip tone="warn">Engineering review suggested</Chip>}
-            {row.changed && (
-              <Chip tone="warn" title="The stock figures moved since this row was added; choose again.">
-                <RefreshCw className="size-3" /> Updated
-              </Chip>
-            )}
-            {patternState?.status === "error" && (
-              <Chip tone="warn" title={patternState.message}>
-                Pattern unavailable · today&apos;s rule
-              </Chip>
-            )}
-          </div>
-          {reasonText && (
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              {reasonText}
-            </p>
-          )}
-          {impact && <PurchaseImpactPanel impact={impact} caution={caution} />}
-          {kind === "none" ? (
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">
-                {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
-              </span>
-              <SplitNote split={splitOf(row, required)} />
-            </div>
-          ) : (
-            <div
-              className="flex w-full max-w-60 flex-col gap-1.5"
-              role="group"
-              aria-label={`Quantity to lock for ${row.materialId}`}
-            >
-              <LockButton
-                due={choice === null}
-                chosen={choice === "suggested"}
-                onClick={() => onChange(withChoice(row, "suggested"))}
-                label={
-                  kind === "covered"
-                    ? "Not needed"
-                    : `Use suggested (${suggestedLock})${advisory ? " · guide" : ""}`
-                }
-                title={
-                  kind === "covered"
-                    ? "Stock and open orders already cover it: reserve nothing"
-                    : gross && suggestedLock !== row.suggested
-                      ? `Reserve ${suggestedLock}: the plan is ${row.suggested}, but never more than you need`
-                      : "Reserve the suggested quantity"
-                }
-              />
-              {kind !== "covered" && suggestedLock !== null && <SplitNote split={splitOf(row, suggestedLock)} />}
-              <LockButton
-                due={choice === null}
-                chosen={choice === "own"}
-                onClick={() => onChange(withChoice(row, "own"))}
-                label={`Use mine (${required})`}
-                title="Reserve your own quantity"
-              />
-              <SplitNote split={splitOf(row, required)} />
-            </div>
-          )}
-          {advisory && (
-            <span className="text-[11px] leading-snug text-muted-foreground">
-              Advisory: either choice needs no reason, and no saving is counted.
-            </span>
-          )}
-          <SavingStrip
-            saving={saving}
-            price={toNumber(row.preview.unitPrice?.price)}
-            ownChosen={choice === "own"}
-            covered={impact !== null && impact.balance === 0}
-          />
-        </div>
-      )}
-    </td>
-  )
-  const windowCell = (
-    <td className="px-3 py-3">
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-col items-start gap-1">
-          <Input
-            type="date"
-            aria-label="Window start"
-            value={row.windowStart}
-            max={row.windowEnd || undefined}
-            disabled={declined}
-            aria-invalid={err("window start") || windowProblem !== null}
-            aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
-            onChange={(e) =>
-              onChange({
-                ...row,
-                windowStart: e.target.value,
-                windowEdited: true,
-              })
-            }
-            className="h-8 w-[8.5rem] text-xs"
-          />
-          <span className="pl-1 text-[11px] text-muted-foreground">to</span>
-          <Input
-            type="date"
-            aria-label="Window end"
-            value={row.windowEnd}
-            min={row.windowStart || undefined}
-            disabled={declined}
-            aria-invalid={err("window end") || windowProblem !== null}
-            aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
-            onChange={(e) =>
-              onChange({
-                ...row,
-                windowEnd: e.target.value,
-                windowEdited: true,
-              })
-            }
-            className="h-8 w-[8.5rem] text-xs"
-          />
-        </div>
-        {windowProblem && (
-          <span id={`window-error-${row.key}`} role="alert" className="text-[11px] font-medium text-destructive">
-            {windowProblem}
-          </span>
-        )}
+  const windowField = (n: number) => (
+    <div className="flex flex-col gap-1">
+      <span className={FIELD_LABEL}>
+        <Step n={n}>Consumption window</Step>
+      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="date"
+          aria-label="Window start"
+          value={row.windowStart}
+          max={row.windowEnd || undefined}
+          disabled={declined}
+          aria-invalid={err("window start") || windowProblem !== null}
+          aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
+          onChange={(e) => onChange({ ...row, windowStart: e.target.value, windowEdited: true })}
+          className="h-10 w-40 font-mono"
+        />
+        <span className="text-xs text-muted-foreground">to</span>
+        <Input
+          type="date"
+          aria-label="Window end"
+          value={row.windowEnd}
+          min={row.windowStart || undefined}
+          disabled={declined}
+          aria-invalid={err("window end") || windowProblem !== null}
+          aria-describedby={windowProblem ? `window-error-${row.key}` : undefined}
+          onChange={(e) => onChange({ ...row, windowEnd: e.target.value, windowEdited: true })}
+          className="h-10 w-40 font-mono"
+        />
       </div>
-    </td>
+      {windowProblem && (
+        <span id={`window-error-${row.key}`} role="alert" className="text-xs font-medium text-destructive">
+          {windowProblem}
+        </span>
+      )}
+    </div>
   )
 
   return (
-    <Fragment>
-      <tr
-        className={cn(
-          "border-t border-border align-top",
-          declined && "bg-muted/30",
-          blockedStatus && "bg-destructive/5",
-          (refused || blockedStatus) && "outline-2 -outline-offset-2 outline-destructive"
+    <article
+      aria-label={`Line ${lineNo}: ${row.materialId}`}
+      className={cn(
+        "overflow-hidden rounded-xl border border-border bg-card",
+        declined && "bg-muted/30",
+        (refused || blockedStatus) && "outline-2 -outline-offset-2 outline-destructive"
+      )}
+    >
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
+        <span className="font-mono text-xs text-muted-foreground">/{lineNo}</span>
+        <span className="font-mono text-sm font-semibold text-foreground">{row.materialId}</span>
+        <span className={cn("min-w-0 text-sm text-foreground", declined && "line-through opacity-60")}>
+          {row.description ?? <span className="text-muted-foreground italic">No description</span>}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          Plant <span className="font-mono">{row.plant}</span>
+        </span>
+        {pattern && <PatternChip pattern={pattern.classification.pattern} />}
+        {blockedStatus && (
+          <Chip tone="bad" title="MARC-MMSTA: material status at this plant in SAP">
+            Blocked in SAP · status {blockedStatus}
+          </Chip>
         )}
-      >
-        <td className="px-3 py-3 font-mono text-xs text-muted-foreground">/{lineNo}</td>
-        <td className="px-3 py-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="font-mono text-xs font-semibold text-foreground">{row.materialId}</span>
-            <span className={cn("text-sm text-foreground", declined && "line-through opacity-60")}>
-              {row.description ?? <span className="text-muted-foreground italic">No description</span>}
+        {row.changed && (
+          <Chip tone="warn" title="The stock figures moved since this row was added; choose again.">
+            <RefreshCw className="size-3" /> Updated
+          </Chip>
+        )}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <RowStatus declined={declined} issues={issues} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            title={declined ? "Needed after all" : "After the assessment, this part is not needed"}
+            onClick={() =>
+              onChange(
+                declined
+                  ? // Back to proceed: a locked "nothing needed" no longer holds.
+                    withRequired({ ...row, decision: "proceed" }, row.required ?? "", choice === "own" ? "own" : null)
+                  : { ...row, decision: "not_needed" }
+              )
+            }
+          >
+            {declined ? <Undo2 /> : <Ban />}
+            {declined ? "Undo" : "Not needed"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            className="size-11"
+            title="Remove from request"
+            aria-label={`Remove ${row.materialId}`}
+            onClick={() => onRemove(row.key)}
+          >
+            <Trash2 className="text-destructive/80" aria-hidden />
+          </Button>
+        </span>
+      </header>
+
+      <div className="flex flex-col gap-4 p-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <Tile label="Stock on hand" value={figure(facts.stockOnHand)} />
+          <Tile label="Open PO" value={figure(facts.openPoQuantity)} />
+          <Tile
+            label="Unit price"
+            value={price === null ? "—" : rand(price)}
+            note={price === null ? (row.preview.unitPrice?.note ?? "No price") : "MBEW · per unit"}
+            highlight
+          />
+          <Tile
+            label="Use / month"
+            value={pattern ? figure(pattern.monthlyUse) : figure(facts.averageMonthlyConsumption)}
+            note={
+              pattern
+                ? `Issued in ${pattern.classification.issueMonths} of ${pattern.classification.months} months`
+                : `Issues in 12 months: ${figure(facts.consumptionCount12m)}`
+            }
+          />
+          <Tile
+            label="Cost of your need"
+            value={needValue === null ? "—" : formatZAR(needValue)}
+            note={required === null ? "Enter the quantity you need" : `${qty(required)} × unit price`}
+          />
+        </div>
+
+        {highValue && <HighValueBar value={highValue} />}
+
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+          <label className={FIELD_LABEL}>
+            <Step n={1}>You need</Step>
+            <Input
+              inputMode="numeric"
+              aria-label={`Quantity you need for ${row.materialId}`}
+              value={row.required ?? ""}
+              disabled={declined}
+              aria-invalid={err("required quantity")}
+              placeholder="Enter"
+              onChange={(e) =>
+                onChange(withRequired({ ...row, changed: false }, e.target.value, choice === "own" ? "own" : null))
+              }
+              className={cn(
+                // Wide enough for 100,000 and more (user review, Dec 2026).
+                "h-10 w-44 font-mono text-base",
+                !declined && required === null && "border-action ring-2 ring-action/20"
+              )}
+            />
+          </label>
+          {windowField(patternMode ? 2 : 3)}
+        </div>
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              <Step n={patternMode ? 3 : 2}>
+                Suggested <Sparkles className="size-3 text-action" aria-hidden />
+              </Step>
             </span>
-            <span className="text-[11px] text-muted-foreground">
-              Plant <span className="font-mono">{row.plant}</span>
-            </span>
-            {blockedStatus && (
-              <Chip tone="bad" title="MARC-MMSTA: material status at this plant in SAP">
-                Blocked in SAP · status {blockedStatus}
-              </Chip>
+            {patternState?.status === "loading" ? (
+              <Placeholder icon={<Loader2 className="size-3.5 shrink-0 animate-spin text-action" aria-hidden />}>
+                Checking how this part is used…
+              </Placeholder>
+            ) : required === null ? (
+              <Placeholder icon={<Sparkles className="size-3.5 shrink-0 text-action" aria-hidden />}>
+                {patternMode
+                  ? "Enter the quantity you need and the consumption window to see the suggestion."
+                  : "Enter the quantity you need to see the suggestion."}
+              </Placeholder>
+            ) : waiting && pattern ? (
+              <Placeholder icon={<CalendarRange className="size-3.5 shrink-0 text-action" aria-hidden />}>
+                Enter the consumption window: the suggestion depends on how many months it covers.
+              </Placeholder>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {kind === "suggested" && (
+                    <span
+                      className={cn(
+                        "inline-flex items-baseline gap-1.5 rounded-lg px-2.5 py-1",
+                        advisory ? "bg-notice-tint text-notice-ink" : "bg-accent text-accent-foreground"
+                      )}
+                    >
+                      <span className="text-xs font-medium">{advisory ? "Guide" : "Suggested"}</span>
+                      <span className="font-mono text-2xl leading-none font-semibold">{row.suggested}</span>
+                    </span>
+                  )}
+                  {(covered || kind === "covered") && (
+                    <Chip tone="ready" className="py-1 text-xs">
+                      <CheckCircle2 className="size-3.5" aria-hidden /> Covered by stock + open PO
+                    </Chip>
+                  )}
+                  {kind === "none" && (
+                    <Chip tone="warn" className="py-1 text-xs">
+                      No suggestion
+                    </Chip>
+                  )}
+                  {advisory && <Chip tone="warn">Engineering review suggested</Chip>}
+                  {patternState?.status === "error" && (
+                    <Chip tone="warn" title={patternState.message}>
+                      Pattern unavailable · today&apos;s rule
+                    </Chip>
+                  )}
+                </div>
+                {reasonText && <Bullets items={sentences(reasonText)} className="text-muted-foreground" />}
+                {advisory && (
+                  <span className="text-xs leading-snug text-muted-foreground">
+                    Advisory: either choice needs no reason, and no saving is counted.
+                  </span>
+                )}
+              </>
             )}
             {pattern && (
-              <div className="mt-1 flex flex-col items-start gap-1">
-                <PatternChip pattern={pattern.classification.pattern} />
-                <span className="text-[11px] text-muted-foreground">
-                  Issued in {pattern.classification.issueMonths} of {pattern.classification.months} months
-                </span>
-                <button
-                  type="button"
-                  aria-expanded={showWorking}
-                  onClick={() => setShowWorking((v) => !v)}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-action underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  <ChevronDown className={cn("size-3 transition-transform", showWorking && "rotate-180")} aria-hidden />
-                  {showWorking ? "Hide usage graph" : "Show usage graph"}
-                </button>
+              <button
+                type="button"
+                aria-expanded={showWorking}
+                onClick={() => setShowWorking((v) => !v)}
+                className="inline-flex w-fit items-center gap-0.5 text-xs font-medium text-action underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <ChevronDown className={cn("size-3 transition-transform", showWorking && "rotate-180")} aria-hidden />
+                {showWorking ? "Hide usage graph" : "Show usage graph"}
+              </button>
+            )}
+          </div>
+
+          {ready && required !== null && kind === "none" && (
+            <div className="flex items-start gap-2 rounded-xl border border-notice/60 bg-notice-tint p-3 text-sm text-notice-ink">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-notice" aria-hidden />
+              <span>No suggestion for this material: only your quantity can be used.</span>
+            </div>
+          )}
+          {ready && required !== null && kind !== "none" && (
+            <ChoicePanel
+              tone="suggested"
+              chosen={choice === "suggested"}
+              due={choice === null}
+              materialId={row.materialId}
+              onClick={() => onChange(withChoice(row, "suggested"))}
+              label={kind === "covered" ? "Not needed" : `Use suggested (${suggestedLock})${advisory ? " · guide" : ""}`}
+              title={
+                kind === "covered"
+                  ? "Stock and open orders already cover it: reserve nothing"
+                  : gross && suggestedLock !== row.suggested
+                    ? `Reserve ${suggestedLock}: the plan is ${row.suggested}, but never more than you need`
+                    : "Reserve the suggested quantity"
+              }
+              split={kind !== "covered" && suggestedLock !== null ? splitOf(row, suggestedLock) : null}
+              footer={
+                <SavingNote saving={saving} price={price} ownChosen={choice === "own"} covered={covered} />
+              }
+            />
+          )}
+          {ready && required !== null && (
+            <ChoicePanel
+              tone="own"
+              chosen={choice === "own" || kind === "none"}
+              due={choice === null && kind !== "none"}
+              materialId={row.materialId}
+              onClick={kind === "none" ? null : () => onChange(withChoice(row, "own"))}
+              label={kind === "none" ? `Your quantity (${required})` : `Use mine (${required})`}
+              title="Reserve your own quantity"
+              split={splitOf(row, required)}
+              footer={
+                kind === "none" ? (
+                  <span className="text-xs text-destructive/90">
+                    {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
+                  </span>
+                ) : null
+              }
+            />
+          )}
+        </div>
+
+        {(impact || openPos.length > 0 || crossPlant.length > 0) && (
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            {impact ? <PurchaseImpactPanel impact={impact} caution={caution} /> : <span />}
+            {(openPos.length > 0 || crossPlant.length > 0) && (
+              <div className="flex flex-col gap-1.5">
+                {openPos.length > 0 && (
+                  <>
+                    <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      Open PO lines
+                    </span>
+                    <ul className="flex flex-col gap-1.5">
+                      {openPos.map((po) => {
+                        const timing = deliveryTiming(po.expectedDate, row.windowStart, row.windowEnd, isoToday())
+                        return (
+                          <li
+                            key={`${po.poNumber}/${po.poItem}`}
+                            className={cn(
+                              "flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 rounded-lg border px-3 py-2 text-sm",
+                              timing === "overdue" ? "border-notice/60 bg-notice-tint" : "border-border bg-muted/30"
+                            )}
+                          >
+                            <span className="font-mono font-semibold text-foreground">
+                              {po.poNumber}/{po.poItem.replace(/^0+/, "")}
+                            </span>
+                            <span>{qty(po.openQuantity)} open</span>
+                            <span className="text-muted-foreground">
+                              {po.expectedDate ? `expected ${formatIsoDateDMY(po.expectedDate)}` : "no expected date"}
+                            </span>
+                            {timing && (
+                              <span className={timing === "overdue" ? "font-medium text-notice-ink" : "text-action"}>
+                                ({timing})
+                              </span>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </>
+                )}
+                {crossPlant.length > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    Other plants: {crossPlant.map((c) => `${figure(c.stockOnHand)} at ${c.plant}`).join(", ")}
+                  </span>
+                )}
               </div>
             )}
           </div>
-        </td>
-        <td className="px-3 py-3 text-xs text-muted-foreground">
-          <dl className="grid grid-cols-[auto_auto] gap-x-2 gap-y-0.5">
-            <dt>Stock</dt>
-            <dd className="font-mono text-foreground">{figure(facts.stockOnHand)}</dd>
-            <dt>Open PO</dt>
-            <dd className="font-mono text-foreground">{figure(facts.openPoQuantity)}</dd>
-            <dt>Use/month</dt>
-            <dd
-              className="font-mono text-foreground"
-              title={pattern ? "Average of the 24 months of history" : undefined}
-            >
-              {pattern ? figure(pattern.monthlyUse) : figure(facts.averageMonthlyConsumption)}
-            </dd>
-            {pattern ? (
-              <>
-                <dt>Issue months</dt>
-                <dd className="font-mono whitespace-nowrap text-foreground">
-                  {pattern.classification.issueMonths}/{pattern.classification.months}
-                </dd>
-              </>
-            ) : (
-              <>
-                <dt>Issues 12m</dt>
-                <dd className="font-mono text-foreground">{figure(facts.consumptionCount12m)}</dd>
-              </>
-            )}
-          </dl>
-          {openPos.length > 0 && (
-            <div className="mt-1.5 flex flex-col gap-0.5 text-[11px]">
-              <span className="font-medium text-foreground">Open PO lines</span>
-              <ul className="flex flex-col gap-0.5">
-                {openPos.map((po) => {
-                  const timing = deliveryTiming(po.expectedDate, row.windowStart, row.windowEnd, isoToday())
-                  return (
-                    <li key={`${po.poNumber}/${po.poItem}`} className="leading-snug">
-                      <span className="font-mono text-foreground">
-                        {po.poNumber}/{po.poItem.replace(/^0+/, "")}
-                      </span>{" "}
-                      · {qty(po.openQuantity)} open ·{" "}
-                      {po.expectedDate ? `expected ${formatIsoDateDMY(po.expectedDate)}` : "no expected date"}
-                      {timing && (
-                        <span className={cn(timing === "overdue" ? "font-medium text-notice-ink" : "text-muted-foreground")}>
-                          {" "}
-                          ({timing})
-                        </span>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )}
-          {crossPlant.length > 0 && (
-            <div className="mt-1 text-[11px]">
-              Other plants: {crossPlant.map((c) => `${figure(c.stockOnHand)} at ${c.plant}`).join(", ")}
-            </div>
-          )}
-        </td>
-        <td className="px-3 py-3">
-          <Input
-            inputMode="numeric"
-            aria-label={`Quantity you need for ${row.materialId}`}
-            value={row.required ?? ""}
-            disabled={declined}
-            aria-invalid={err("required quantity")}
-            placeholder="Enter"
-            onChange={(e) =>
-              onChange(withRequired({ ...row, changed: false }, e.target.value, choice === "own" ? "own" : null))
-            }
-            className={cn(
-              // Wide enough for 100,000 and more (user review, Dec 2026).
-              "h-8 w-40 font-mono",
-              !declined && required === null && "border-action ring-2 ring-action/20"
-            )}
-          />
-        </td>
-        {patternMode ? (
-          <>
-            {windowCell}
-            {suggestedCell}
-          </>
-        ) : (
-          <>
-            {suggestedCell}
-            {windowCell}
-          </>
         )}
-        <td className="px-3 py-3">
+
+        <label className={FIELD_LABEL}>
+          <Step n={4}>Purpose</Step>
           <Input
             aria-label={`Purpose for ${row.materialId}`}
             value={row.purpose}
@@ -520,140 +510,155 @@ function OarRow({
             aria-invalid={err("purpose")}
             placeholder="What for"
             onChange={(e) => onChange({ ...row, purpose: e.target.value })}
-            className="h-8 w-full min-w-24"
+            className="h-10 w-full"
           />
-        </td>
-        <td className="px-3 py-3">
-          <RowStatus declined={declined} issues={issues} />
-          <div className="mt-1.5 -ml-2 flex flex-wrap items-center gap-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              title={declined ? "Needed after all" : "After the assessment, this part is not needed"}
-              onClick={() =>
-                onChange(
-                  declined
-                    ? // Back to proceed: a locked "nothing needed" no longer holds.
-                      withRequired({ ...row, decision: "proceed" }, row.required ?? "", choice === "own" ? "own" : null)
-                    : { ...row, decision: "not_needed" }
-                )
-              }
-            >
-              {declined ? <Undo2 /> : <Ban />}
-              {declined ? "Undo" : "Not needed"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              title="Remove from request"
-              aria-label={`Remove ${row.materialId}`}
-              onClick={() => onRemove(row.key)}
-            >
-              <Trash2 className="text-destructive/80" />
-            </Button>
-          </div>
-        </td>
-      </tr>
-      {blockedStatus && (
-        <tr className="align-top">
-          <td />
-          <td colSpan={7} className="px-3 pb-3">
-            <BlockedNote note={blockedNote(blockedStatus)} />
-          </td>
-        </tr>
+        </label>
+
+        {blockedStatus && <BlockedNote note={blockedNote(blockedStatus)} />}
+        {pattern && showWorking && <UsageGraph result={pattern} />}
+        {justify && quantity !== null && (
+          <JustificationFields
+            idPrefix={row.key}
+            prompt={justificationPrompt(row.suggested, quantity)}
+            value={row.justification}
+            showErrors={showErrors}
+            reasons={reasons}
+            onChange={(justification) => onChange({ ...row, justification })}
+          />
+        )}
+      </div>
+    </article>
+  )
+}
+
+/** One fact SAP holds, as a tile; the unit price is drawn out in blue. */
+function Tile({ label, value, note, highlight = false }: { label: string; value: string; note?: string; highlight?: boolean }) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2.5",
+        highlight ? "border-action bg-accent" : "border-border bg-muted/30"
       )}
-      {pattern && showWorking && (
-        <tr className="align-top">
-          <td />
-          <td colSpan={7} className="px-3 pb-3">
-            <UsageGraph result={pattern} />
-          </td>
-        </tr>
-      )}
-      {justify && quantity !== null && (
-        <tr className="align-top">
-          <td />
-          <td colSpan={7} className="px-3 pb-3">
-            <JustificationFields
-              idPrefix={row.key}
-              prompt={justificationPrompt(row.suggested, quantity)}
-              value={row.justification}
-              showErrors={showErrors}
-              reasons={reasons}
-              onChange={(justification) => onChange({ ...row, justification })}
-            />
-          </td>
-        </tr>
-      )}
-    </Fragment>
+    >
+      <span className={cn("text-xs font-medium", highlight ? "text-accent-foreground" : "text-muted-foreground")}>
+        {label}
+      </span>
+      <span
+        className={cn("truncate font-mono text-lg font-semibold", highlight ? "text-accent-foreground" : "text-foreground")}
+      >
+        {value}
+      </span>
+      {note && <span className="text-[11px] leading-snug text-muted-foreground">{note}</span>}
+    </div>
+  )
+}
+
+/** Where the suggestion will be, until what it needs is entered. */
+function Placeholder({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-start gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-xs leading-snug text-muted-foreground">
+      {icon}
+      {children}
+    </span>
+  )
+}
+
+/** A text as bullets, one sentence each. */
+function Bullets({ items, className }: { items: string[]; className?: string }) {
+  return (
+    <ul className={cn("flex list-disc flex-col gap-1 pl-4 text-xs leading-snug", className)}>
+      {items.map((item, i) => (
+        <li key={i}>{item}</li>
+      ))}
+    </ul>
   )
 }
 
 /**
- * One of the two quantity choices, a button of its own. Before either is
- * locked both are outlined in the action blue, so the choice reads as due;
- * the locked one fills, the other stays outlined to switch to.
+ * One of the two quantity choices as a panel of its own (user review, Dec
+ * 2026): "Use suggested" in green, "Use mine" in red. The button locks the
+ * choice; under it, what stock, open PO and a new PR give for that quantity.
  */
-function LockButton({
-  due,
+function ChoicePanel({
+  tone,
   chosen,
+  due,
+  materialId,
   label,
   title,
   onClick,
+  split,
+  footer,
 }: {
-  due: boolean
+  tone: "suggested" | "own"
   chosen: boolean
+  due: boolean
+  materialId: string
   label: string
   title: string
-  onClick: () => void
+  /** Null: shown, not chosen (no suggestion, so the own number is the line's). */
+  onClick: (() => void) | null
+  split: QuantitySplit | null
+  footer: React.ReactNode
 }) {
+  const green = tone === "suggested"
   return (
-    <button
-      type="button"
-      aria-pressed={chosen}
-      title={title}
-      onClick={onClick}
+    <div
+      role="group"
+      aria-label={`${green ? "Suggested quantity" : "Your quantity"} for ${materialId}`}
       className={cn(
-        "inline-flex h-8 w-full items-center justify-center gap-1 rounded-md border px-3 text-xs font-medium whitespace-nowrap transition-colors",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        chosen
-          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-          : due
-            ? "border-action bg-action/5 text-action hover:bg-action/10"
-            : "border-border bg-background text-foreground hover:border-action hover:text-action"
+        "flex min-w-0 flex-col gap-2.5 rounded-xl border-[1.5px] p-3",
+        green ? "border-success/50 bg-success/10" : "border-destructive/40 bg-destructive/5",
+        chosen && (green ? "border-success" : "border-destructive")
       )}
     >
-      {chosen && <Lock className="size-3" aria-hidden />}
-      {label}
-    </button>
-  )
-}
-
-/** Today in the browser's own calendar, `YYYY-MM-DD` (never toISOString: that is UTC). */
-function isoToday(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-}
-
-/**
- * How a quantity would be met, under its button: stock first, then open PO,
- * and a new PR for the rest with its cost (user review, Dec 2026).
- */
-function SplitNote({ split }: { split: QuantitySplit }) {
-  const parts = [
-    split.fromStock > 0 ? `${qty(split.fromStock)} from stock` : null,
-    split.fromOpenPo > 0 ? `${qty(split.fromOpenPo)} from open PO` : null,
-    split.newPr > 0 ? `new PR ${qty(split.newPr)}` : "no new PR",
-  ].filter(Boolean)
-  return (
-    <span className="-mt-0.5 pl-1 text-[11px] leading-snug text-muted-foreground">
-      {parts.join(" · ")}
-      {split.newPr > 0 && split.newPrValue !== null && (
-        <span className="text-foreground"> · {formatZAR(split.newPrValue)}</span>
+      {onClick ? (
+        <button
+          type="button"
+          aria-pressed={chosen}
+          title={title}
+          onClick={onClick}
+          className={cn(
+            "inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-3 text-sm font-semibold transition-colors",
+            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            green
+              ? chosen
+                ? "border-success bg-success text-white shadow-sm"
+                : "border-success bg-background text-success hover:bg-success/10"
+              : chosen
+                ? "border-destructive bg-destructive text-white shadow-sm"
+                : "border-destructive bg-background text-destructive hover:bg-destructive/10",
+            due && "ring-2 ring-action/30"
+          )}
+        >
+          {chosen && <Lock className="size-3.5" aria-hidden />}
+          {label}
+        </button>
+      ) : (
+        <span className="text-sm font-semibold text-destructive">{label}</span>
       )}
-    </span>
+      {split && (
+        <ul className={cn("flex list-disc flex-col gap-0.5 pl-4 text-xs leading-snug", green ? "text-success" : "text-destructive")}>
+          <li>
+            From stock: <b className="font-mono">{qty(split.fromStock)}</b>
+          </li>
+          <li>
+            From open PO: <b className="font-mono">{qty(split.fromOpenPo)}</b>
+          </li>
+          <li>
+            {split.newPr > 0 ? (
+              <>
+                New PR: <b className="font-mono">{qty(split.newPr)}</b>
+                {split.newPrValue !== null && <> · {formatZAR(split.newPrValue)}</>}
+              </>
+            ) : (
+              "No new PR"
+            )}
+          </li>
+        </ul>
+      )}
+      {footer}
+    </div>
   )
 }
 
@@ -662,7 +667,7 @@ function SplitNote({ split }: { split: QuantitySplit }) {
  * costly item at any quantity, or a costly reservation of anything (quantity ×
  * unit price). On price alone, even when stock on hand and open PO cover it.
  */
-function HighValueChips({ value }: { value: HighValue }) {
+function HighValueBar({ value }: { value: HighValue }) {
   if ((!value.item && !value.procurement) || value.price === null || value.value === null) return null
   const reasons = [
     value.item && value.itemLimit !== null ? `one unit costs ${formatZAR(value.itemLimit)} or more` : null,
@@ -671,14 +676,15 @@ function HighValueChips({ value }: { value: HighValue }) {
       : null,
   ].filter(Boolean)
   return (
-    <Chip
-      tone="bad"
-      className="py-1 text-xs whitespace-normal"
+    <div
+      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive"
       title={reasons.length ? `High value procurement: ${reasons.join("; ")}` : undefined}
     >
-      <AlertTriangle className="size-3.5 shrink-0" aria-hidden /> High value procurement · {formatZAR(value.value)}
-      {value.item && ` (${rand(value.price)} per unit)`}
-    </Chip>
+      <AlertTriangle className="size-4 shrink-0" aria-hidden />
+      <span className="text-sm font-semibold">High value procurement · {formatZAR(value.value)}</span>
+      {value.item && <span className="text-xs">({rand(value.price)} per unit)</span>}
+      {reasons.length > 0 && <span className="text-xs">· {reasons.join("; ")}</span>}
+    </div>
   )
 }
 
@@ -692,17 +698,22 @@ function qty(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 2 })
 }
 
+/** Today in the browser's own calendar, `YYYY-MM-DD` (never toISOString: that is UTC). */
+function isoToday(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
 /**
  * What the quantity the requester needs means for purchasing (user review,
- * Dec 2026). SAP meets a reservation from stock and open PO first and raises a
- * PR only for the balance, so the cost shown is the balance's, not the whole
- * quantity's. Amber when stock is already there and the PR has no suggestion
- * behind it: a prompt to review the quantity.
+ * Dec 2026), as bullets. SAP meets a reservation from stock and open PO first
+ * and raises a PR only for the balance, so the cost shown is the balance's.
+ * Yellow when stock is already there and the PR has no suggestion behind it: a
+ * prompt to review the quantity. Wording as VZI's review put it.
  */
 function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caution: boolean }) {
   const { required, held, stock, openPo, balance, coverMonths, monthlyUse, price, priceNote, balanceValue, requiredValue } =
     impact
-  // Wording as VZI's user review (Dec 2026) puts it, observations 1, 3, 4 and 5.
   const lasts =
     coverMonths !== null && monthlyUse !== null
       ? `Available quantity will last about ${num(coverMonths, 1)} month${coverMonths === 1 ? "" : "s"} (usage ${qty(
@@ -717,13 +728,43 @@ function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caut
     price !== null
       ? `Cost: ${rand(price)} per unit${requiredValue !== null ? ` · total cost of ${qty(required)}: ${formatZAR(requiredValue)}` : ""}`
       : (priceNote ?? "No price")
+  const impactText = balanceValue !== null ? `Financial impact: ${formatZAR(balanceValue)}` : null
   const covered = balance === 0
+  const [heading, points] = covered
+    ? [
+        "No new PR / PO will be created",
+        [
+          `${holding} cover this reservation of ${qty(required)}.`,
+          "No procurement impact – the reservation is only for issue.",
+          "No further buying recommended at this stage.",
+        ],
+      ]
+    : caution
+      ? [
+          "Caution",
+          [
+            `${qty(held ?? 0)} is already available.`,
+            `This request may trigger a further PR of ${qty(balance)}.`,
+            "Please review the quantity if genuinely required.",
+            impactText,
+          ],
+        ]
+      : [
+          `PR will be created only for the balance: ${qty(balance)}`,
+          [
+            held !== null && held > 0
+              ? `Analysis on the balance quantity only, after ${holding.charAt(0).toLowerCase()}${holding.slice(1)}.`
+              : "No stock or open PO: the whole quantity is the balance.",
+            impactText,
+          ],
+        ]
+  const items = [...points, lasts, costText].filter((p): p is string => Boolean(p))
   return (
     <div
       role={caution ? "alert" : undefined}
       className={cn(
-        "flex items-start gap-2 rounded-lg border-l-[3px] px-2.5 py-1.5",
-        caution ? "border-notice bg-notice-tint/70" : "border-action bg-accent/40"
+        "flex items-start gap-2.5 rounded-xl border p-3",
+        caution ? "border-notice/70 bg-notice-tint" : "border-action/30 bg-accent/40"
       )}
     >
       {caution ? (
@@ -731,56 +772,20 @@ function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caut
       ) : (
         <Info className="mt-0.5 size-4 shrink-0 text-action" aria-hidden />
       )}
-      <div className="flex min-w-0 flex-col gap-0.5 text-[11px] leading-snug text-muted-foreground">
-        {covered ? (
-          <>
-            <span className="text-xs font-semibold text-foreground">No new PR / PO will be created</span>
-            <span>
-              {holding} cover this reservation of {qty(required)}. No procurement impact – the reservation is only for
-              issue.
-            </span>
-            <span>No further buying recommended at this stage.</span>
-          </>
-        ) : caution ? (
-          <>
-            <span className="text-xs font-semibold text-notice-ink">Caution</span>
-            <span>
-              {qty(held ?? 0)} is already available. This request may trigger a further PR of{" "}
-              <span className="font-mono text-foreground">{qty(balance)}</span>. Please review the quantity if genuinely
-              required.
-            </span>
-            {balanceValue !== null && (
-              <span className="text-foreground">Financial impact: {formatZAR(balanceValue)}</span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="text-xs font-semibold text-foreground">
-              PR will be created only for the balance: {qty(balance)}
-            </span>
-            <span>
-              {held !== null && held > 0
-                ? `Analysis on the balance quantity only, after ${holding.charAt(0).toLowerCase()}${holding.slice(1)}.`
-                : "No stock or open PO: the whole quantity is the balance."}
-            </span>
-            {balanceValue !== null && (
-              <span className="text-foreground">Financial impact: {formatZAR(balanceValue)}</span>
-            )}
-          </>
-        )}
-        {lasts && <span>{lasts}</span>}
-        <span>{costText}</span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className={cn("text-sm font-semibold", caution ? "text-notice-ink" : "text-foreground")}>{heading}</span>
+        <Bullets items={items} className={caution ? "text-notice-ink" : "text-muted-foreground"} />
       </div>
     </div>
   )
 }
 
 /**
- * What taking the suggestion saves on the row, under the choice: the rand
- * amount and the sum behind it. Dimmed when the requester keeps their own
+ * What taking the suggestion saves on the line, inside the green panel: the
+ * rand amount and the sum behind it. Dimmed when the requester keeps their own
  * number, since that saving is then not counted.
  */
-function SavingStrip({
+function SavingNote({
   saving,
   price,
   ownChosen,
@@ -795,29 +800,22 @@ function SavingStrip({
   if (saving === null || saving.units === null) return null
   if (saving.units === 0 && covered) return null
   if (saving.units === 0) {
-    return <span className="text-[11px] text-muted-foreground">No saving: you need no more than the suggestion.</span>
+    return <span className="text-xs text-success">No saving: you need no more than the suggestion.</span>
   }
   const units = `${saving.units} unit${saving.units === 1 ? "" : "s"}`
   return (
-    <div
-      className={cn(
-        "flex items-start gap-2 rounded-lg border-l-[3px] border-success bg-success/10 px-2.5 py-1.5",
-        ownChosen && "opacity-60"
-      )}
-    >
+    <div className={cn("flex items-start gap-2 rounded-lg bg-success/15 px-2.5 py-2", ownChosen && "opacity-60")}>
       <PiggyBank className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
       <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-semibold whitespace-nowrap text-success">
+        <span className="text-base font-semibold text-success">
           Saves {saving.value === null ? units : formatZAR(saving.value)}
         </span>
-        <span className="text-[11px] leading-snug text-muted-foreground">
+        <span className="text-xs leading-snug text-success/90">
           {saving.value !== null && price !== null
-            ? `${saving.units} × ${rand(price)}`
+            ? `${saving.units} fewer × ${rand(price)}`
             : `${units} · ${saving.priceNote ?? "No price"}`}
         </span>
-        {ownChosen && (
-          <span className="text-[11px] leading-snug text-muted-foreground">Not counted: your own number is used.</span>
-        )}
+        {ownChosen && <span className="text-xs leading-snug text-muted-foreground">Not counted: your own number is used.</span>}
       </div>
     </div>
   )
