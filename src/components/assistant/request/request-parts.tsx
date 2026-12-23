@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Copy } from "lucide-react"
+import { Ban, Check, Copy } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -56,6 +56,25 @@ export function Chip({
     >
       {children}
     </span>
+  )
+}
+
+/**
+ * The red note on a row whose material is blocked at its plant in SAP
+ * (MARC-MMSTA, 23-Dec-2026): it says why nothing can be reserved and what to do.
+ */
+export function BlockedNote({ note, className }: { note: string; className?: string }) {
+  return (
+    <div
+      role="alert"
+      className={cn(
+        "flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-snug font-medium text-destructive",
+        className
+      )}
+    >
+      <Ban className="mt-px size-4 shrink-0" aria-hidden />
+      <span>{note}</span>
+    </div>
   )
 }
 

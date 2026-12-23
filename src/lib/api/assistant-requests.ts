@@ -51,6 +51,13 @@ export type ApiPreviewLine = {
   openPoLines?: ApiOpenPoLine[] | null
   /** OAR only (Dec 2026): the high-value thresholds in ZAR; null when both are off. */
   highValue?: ApiHighValue | null
+  /**
+   * OAR / repairable lines (23-Dec-2026): MARC-MMSTA when the material is
+   * blocked at this plant in SAP, e.g. `01`. The line is still assessed, but
+   * no reservation can be created for it -- submit refuses it. Null or absent:
+   * not blocked (or a backend older than this).
+   */
+  plantStatus?: string | null
 }
 
 /** One open PO line (EKPO), what is still to come, and when (EKET-EINDT). */

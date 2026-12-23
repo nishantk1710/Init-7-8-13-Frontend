@@ -5,7 +5,7 @@ import { Check, Trash2 } from "lucide-react"
 import { RepairEvidenceList } from "@/components/assistant/repair-evidence"
 import { DeclarationFields } from "@/components/assistant/request/declaration-fields"
 import { RowStatus, figure } from "@/components/assistant/request/oar-table"
-import { Chip, JustificationFields } from "@/components/assistant/request/request-parts"
+import { BlockedNote, Chip, JustificationFields } from "@/components/assistant/request/request-parts"
 import { Button } from "@/components/ui/button"
 import type { I08OpenRepair } from "@/lib/api/assistant-facts"
 import type { ApiReasonCategory } from "@/lib/api/assistant-requests"
@@ -20,6 +20,8 @@ import {
 } from "@/lib/assistant/i08-facts-format"
 import {
   EMPTY_DECLARATION,
+  blockedNote,
+  blockedStatusOf,
   lineIssues,
   repairableNeedsJustification,
   toNumber,
@@ -105,6 +107,7 @@ function RepairableCard({
 }) {
   const exists = row.unitExists
   const issues = lineIssues(row)
+  const blockedStatus = blockedStatusOf(row)
   const declined = row.decision === "use_existing"
   const needsReason = repairableNeedsJustification(row)
 
@@ -113,7 +116,7 @@ function RepairableCard({
       aria-label={`Line ${lineNo}: ${row.materialId}`}
       className={cn(
         "overflow-hidden rounded-xl border border-border bg-card",
-        refused && "outline-2 -outline-offset-2 outline-destructive"
+        (refused || blockedStatus) && "outline-2 -outline-offset-2 outline-destructive"
       )}
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
@@ -128,6 +131,11 @@ function RepairableCard({
         {row.preview.alsoMatched && (
           <Chip tone="muted" title="80-series and OAR: the repairable check runs, as the router decides.">
             Also OAR · checked as repairable
+          </Chip>
+        )}
+        {blockedStatus && (
+          <Chip tone="bad" title="MARC-MMSTA: material status at this plant in SAP">
+            Blocked in SAP · status {blockedStatus}
           </Chip>
         )}
         <span className="ml-auto flex items-center gap-2">
@@ -146,6 +154,7 @@ function RepairableCard({
           </Button>
         </span>
       </header>
+      {blockedStatus && <BlockedNote note={blockedNote(blockedStatus)} className="mx-4 mt-4" />}
       <div className="grid gap-5 p-4 md:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-2">
           <span className="text-xs font-semibold text-muted-foreground">What already exists</span>
