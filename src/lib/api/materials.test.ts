@@ -12,6 +12,14 @@ describe("materialsQuery", () => {
     )
   })
 
+  it("sends the sort with its order, high to low unless told otherwise, and never an order alone", () => {
+    expect(materialsQuery({ sort: "unit_price" })).toBe("?sort=unit_price&order=desc")
+    expect(materialsQuery({ sort: "stock_on_hand", order: "asc", limit: 25, offset: 0 })).toBe(
+      "?sort=stock_on_hand&order=asc&limit=25&offset=0"
+    )
+    expect(materialsQuery({ order: "asc" })).toBe("")
+  })
+
   it("keeps an offset of 0", () => {
     expect(materialsQuery({ limit: 25, offset: 0 })).toBe("?limit=25&offset=0")
   })
@@ -33,6 +41,7 @@ describe("toMaterialStock", () => {
         maximum_stock: "12.500",
         criticality: "IMPACT",
         movement: "SLOW",
+        unit_price: "12.5000",
       })
     ).toEqual({
       material: "1000000001",
@@ -46,6 +55,7 @@ describe("toMaterialStock", () => {
       maximumStock: "12.500",
       criticality: "IMPACT",
       movement: "SLOW",
+      unitPrice: "12.5000",
     })
   })
 
@@ -62,6 +72,7 @@ describe("toMaterialStock", () => {
       maximumStock: null,
       criticality: null,
       movement: null,
+      unitPrice: null,
     })
   })
 })

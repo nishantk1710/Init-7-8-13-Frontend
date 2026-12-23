@@ -32,6 +32,28 @@ describe("parseMaterialsFilters", () => {
   })
 })
 
+describe("sort", () => {
+  it("reads a known column and its order, high to low unless asked otherwise", () => {
+    expect(parseMaterialsFilters({ sort: "unit_price" })).toMatchObject({ sort: "unit_price", order: "desc" })
+    expect(parseMaterialsFilters({ sort: "reorder_point", order: "asc" })).toMatchObject({
+      sort: "reorder_point",
+      order: "asc",
+    })
+  })
+
+  it("drops an unknown column, and an order that has no column", () => {
+    expect(parseMaterialsFilters({ sort: "plant", order: "asc" })).toMatchObject({ sort: undefined, order: undefined })
+    expect(parseMaterialsFilters({ order: "asc" })).toMatchObject({ sort: undefined, order: undefined })
+  })
+
+  it("is in the link, with the page reset by the caller, and round-trips", () => {
+    expect(materialsHref({ sort: "unit_price", order: "asc", page: 1 })).toBe("/materials?sort=unit_price&order=asc")
+    const filters = { plant: "1300", sort: "maximum_stock" as const, order: "desc" as const, page: 2 }
+    const query = Object.fromEntries(new URLSearchParams(materialsHref(filters).split("?")[1]))
+    expect(parseMaterialsFilters(query)).toMatchObject(filters)
+  })
+})
+
 describe("materialsHref", () => {
   it("leaves page 1 and unset filters out", () => {
     expect(materialsHref({ page: 1 })).toBe("/materials")

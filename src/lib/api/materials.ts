@@ -23,6 +23,13 @@ export const MOVEMENT_LABEL: Record<MaterialMovement, string> = {
   NON_MOVING: "Non-moving",
 }
 
+/** The numeric columns the list can be ordered by (the backend's `sort`). */
+export type MaterialSort = "unit_price" | "reorder_point" | "maximum_stock" | "stock_on_hand"
+
+export const MATERIAL_SORTS: readonly MaterialSort[] = ["unit_price", "reorder_point", "maximum_stock", "stock_on_hand"]
+
+export type MaterialOrder = "asc" | "desc"
+
 export const CLASSIFICATION_LABEL: Record<MaterialClassification, string> = {
   OAR: "OAR",
   NON_OAR: "Non-OAR",
@@ -46,6 +53,8 @@ export interface MaterialStock {
   criticality: CriticalityTier | null
   /** Fast / slow / non moving; null when the backend could not read the movement history. */
   movement: MaterialMovement | null
+  /** Replacement price per unit in ZAR, as Initiative 7 stages it (decimal string); null when there is none. */
+  unitPrice: string | null
 }
 
 export interface MaterialCounts {
@@ -74,6 +83,9 @@ export interface MaterialFilterParams {
   mrpType?: string
   criticality?: CriticalityTier
   movement?: MaterialMovement
+  /** Order by one numeric column; rows without a value come last. */
+  sort?: MaterialSort
+  order?: MaterialOrder
 }
 
 type RawRecord = Record<string, unknown>
@@ -88,6 +100,10 @@ export function materialsQuery(
   if (params.mrpType) search.set("mrp_type", params.mrpType)
   if (params.criticality) search.set("criticality", params.criticality)
   if (params.movement) search.set("movement", params.movement)
+  if (params.sort) {
+    search.set("sort", params.sort)
+    search.set("order", params.order ?? "desc")
+  }
   if (params.limit !== undefined) search.set("limit", String(params.limit))
   if (params.offset !== undefined) search.set("offset", String(params.offset))
   const query = search.toString()
@@ -107,6 +123,7 @@ export function toMaterialStock(raw: RawRecord): MaterialStock {
     maximumStock: toQuantity(raw.maximum_stock),
     criticality: CRITICALITY_TIERS.find((tier) => tier === raw.criticality) ?? null,
     movement: MATERIAL_MOVEMENTS.find((band) => band === raw.movement) ?? null,
+    unitPrice: toQuantity(raw.unit_price),
   }
 }
 
