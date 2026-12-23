@@ -25,8 +25,12 @@ import { cn, formatCount } from "@/lib/utils"
 
 const ALL = "all"
 const DEBOUNCE_MS = 400
-/** The MRP types always offered: the OAR ones (ND, PD) and the planned one (VB), from the shared scope config. */
-const FIXED_MRP_TYPES: readonly string[] = [...OAR_MRP_TYPES, PLANNED_MRP_TYPE]
+/**
+ * The MRP types always offered: the OAR ones (ND, PD) and the planned one (VB), from the shared scope config, then
+ * the other types SAP's plant data holds (checked on non-prod, 23 Dec 2026: VM, V1, VH, NP). A type with no active
+ * material at the chosen plants simply reads 0. Any type SAP adds later still shows up, from the backend's counts.
+ */
+const FIXED_MRP_TYPES: readonly string[] = [...OAR_MRP_TYPES, PLANNED_MRP_TYPE, "VM", "V1", "VH", "NP"]
 
 /** The in-scope plants (the backend's app/shared/plant_scope.py). */
 const PLANTS = ["1300", "1500"] as const
