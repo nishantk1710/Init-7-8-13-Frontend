@@ -287,11 +287,18 @@ function historyLabel(series: readonly MonthIssue[]): string {
  */
 function cover(plan: number, stock: number, openPo: number, guide = false): string {
   const head = `${guide ? "Guide" : "Suggested"} ${plan}: the plan for your window, before stock and open PO.`
-  const held = stock + openPo
-  if (held <= 1e-9) return `${head} No stock or open PO, so all ${plan} would be a new PR.`
-  const pr = plan - held
-  const tail = pr <= 1e-9 ? "all of it, so no new PR." : `${fmt(Math.min(held, plan))} of it, so a new PR for ${fmt(pr)}.`
-  return `${head} Stock ${fmt(stock)} and open PO ${fmt(openPo)} cover ${tail}`
+  const fromStock = Math.min(stock, plan)
+  const fromPo = Math.min(openPo, plan - fromStock)
+  return `${head} ${splitFormula(fromStock, fromPo, Math.max(plan - fromStock - fromPo, 0), plan)}.`
+}
+
+/**
+ * "(Stock a + Open PO b) + New PR c = total": how a quantity is met, in one
+ * wording everywhere on the request screen (user review, 23-Dec-2026). `a` and
+ * `b` are what the quantity takes -- stock first, then open PO -- so it adds up.
+ */
+export function splitFormula(fromStock: number, fromPo: number, newPr: number, total: number): string {
+  return `(Stock ${fmt(fromStock)} + Open PO ${fmt(fromPo)}) + New PR ${fmt(newPr)} = ${fmt(total)}`
 }
 
 export function patternSuggestion(input: {

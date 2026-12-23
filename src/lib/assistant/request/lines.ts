@@ -402,10 +402,10 @@ function lockedQuantity(line: OarLine): string {
   const choice = line.suggested === null && !suggestionPending(line) ? "own" : line.choice
   if (choice === "own") return requiredOf(line) === null ? "" : String(requiredOf(line))
   if (choice === "suggested" && line.suggested !== null && line.suggested > 0) {
+    // The whole plan, even above the need (23-Dec-2026): it is what past use
+    // says the window takes, so less risks a shortage.
     if (!isGross(line)) return String(line.suggested)
-    // Never more than was asked for: the plan, or the need when it is smaller.
-    const required = requiredOf(line)
-    return required === null ? "" : String(Math.min(line.suggested, required))
+    return requiredOf(line) === null ? "" : String(line.suggested)
   }
   return ""
 }
