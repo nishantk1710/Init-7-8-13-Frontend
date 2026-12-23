@@ -5,9 +5,9 @@ import {
   AlertTriangle,
   Ban,
   CalendarRange,
+  Check,
   CheckCircle2,
   ChevronDown,
-  Info,
   Loader2,
   Lock,
   PiggyBank,
@@ -21,7 +21,7 @@ import { BlockedNote, Chip, JustificationFields } from "@/components/assistant/r
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { ApiReasonCategory } from "@/lib/api/assistant-requests"
-import { PATTERN_LABELS, type DemandPattern, type PatternResult } from "@/lib/assistant/request/demand-pattern"
+import { PATTERN_LABELS, splitFormula, type DemandPattern, type PatternResult } from "@/lib/assistant/request/demand-pattern"
 import {
   awaitsWindow,
   choiceOf,
@@ -156,10 +156,12 @@ function OarRow({
   const kind = suggestionKindOf(row)
   const gross = isGross(row)
   const highValue = highValueOf(row, headlineQuantityOf(row))
-  const covered = impact !== null && impact.balance === 0
-  // "Use suggested" reserves the plan, or the need when that is smaller (gross plan).
-  const suggestedLock =
-    row.suggested === null || required === null ? null : gross ? Math.min(row.suggested, required) : row.suggested
+  // "Use suggested" reserves the whole plan, even above the need (23-Dec-2026).
+  const suggestedLock = row.suggested === null || required === null ? null : row.suggested
+  const ownSplit = required === null ? null : splitOf(row, required)
+  const suggestedSplit = suggestedLock === null ? null : splitOf(row, suggestedLock)
+  // The suggestion itself needs no new PR: stock and open PO cover the whole plan.
+  const suggestedCovered = suggestedSplit !== null && suggestedSplit.quantity > 0 && suggestedSplit.newPr === 0
   const openPos = openPoLinesOf(row)
   const facts = row.preview.facts ?? {}
   const crossPlant = Array.isArray(facts.crossPlantStock)
@@ -248,7 +250,8 @@ function OarRow({
           </Chip>
         )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
-          <RowStatus declined={declined} issues={issues} />
+          {!blockedStatus && <RowStatus declined={declined} issues={issues} />}
+          {!blockedStatus && (
           <Button
             type="button"
             variant="ghost"
@@ -266,6 +269,7 @@ function OarRow({
             {declined ? <Undo2 /> : <Ban />}
             {declined ? "Undo" : "Not needed"}
           </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -280,6 +284,10 @@ function OarRow({
         </span>
       </header>
 
+      {/* Blocked in SAP: nothing to fill in until SAP unblocks it (23-Dec-2026). */}
+      {blockedStatus ? (
+        <BlockedNote note={blockedNote(blockedStatus)} className="m-4" />
+      ) : (
       <div className="flex flex-col gap-4 p-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <Tile label="Stock on hand" value={figure(facts.stockOnHand)} />
@@ -287,7 +295,7 @@ function OarRow({
           <Tile
             label="Unit price"
             value={price === null ? "—" : rand(price)}
-            note={price === null ? (row.preview.unitPrice?.note ?? "No price") : "MBEW · per unit"}
+            note={price === null ? (row.preview.unitPrice?.note ?? "No price") : "For 1 item · MBEW"}
             highlight
           />
           <Tile
@@ -302,7 +310,13 @@ function OarRow({
           <Tile
             label="Cost of your need"
             value={needValue === null ? "—" : formatZAR(needValue)}
-            note={required === null ? "Enter the quantity you need" : `${qty(required)} × unit price`}
+            note={
+              required === null
+                ? "Enter the quantity you need"
+                : price === null
+                  ? `${qty(required)} × unit price`
+                  : `${qty(required)} × ${rand(price)}`
+            }
           />
         </div>
 
@@ -323,7 +337,7 @@ function OarRow({
               }
               className={cn(
                 // Wide enough for 100,000 and more (user review, Dec 2026).
-                "h-10 w-44 font-mono text-base",
+                "h-11 w-64 font-mono text-lg",
                 !declined && required === null && "border-action ring-2 ring-action/20"
               )}
             />
@@ -366,7 +380,7 @@ function OarRow({
                       <span className="font-mono text-2xl leading-none font-semibold">{row.suggested}</span>
                     </span>
                   )}
-                  {(covered || kind === "covered") && (
+                  {(suggestedCovered || kind === "covered") && (
                     <Chip tone="ready" className="py-1 text-xs">
                       <CheckCircle2 className="size-3.5" aria-hidden /> Covered by stock + open PO
                     </Chip>
@@ -391,17 +405,6 @@ function OarRow({
                 )}
               </>
             )}
-            {pattern && (
-              <button
-                type="button"
-                aria-expanded={showWorking}
-                onClick={() => setShowWorking((v) => !v)}
-                className="inline-flex w-fit items-center gap-0.5 text-xs font-medium text-action underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <ChevronDown className={cn("size-3 transition-transform", showWorking && "rotate-180")} aria-hidden />
-                {showWorking ? "Hide usage graph" : "Show usage graph"}
-              </button>
-            )}
           </div>
 
           {ready && required !== null && kind === "none" && (
@@ -414,20 +417,26 @@ function OarRow({
             <ChoicePanel
               tone="suggested"
               chosen={choice === "suggested"}
-              due={choice === null}
+              otherChosen={choice === "own"}
               materialId={row.materialId}
               onClick={() => onChange(withChoice(row, "suggested"))}
-              label={kind === "covered" ? "Not needed" : `Use suggested (${suggestedLock})${advisory ? " · guide" : ""}`}
-              title={
-                kind === "covered"
-                  ? "Stock and open orders already cover it: reserve nothing"
-                  : gross && suggestedLock !== row.suggested
-                    ? `Reserve ${suggestedLock}: the plan is ${row.suggested}, but never more than you need`
-                    : "Reserve the suggested quantity"
-              }
-              split={kind !== "covered" && suggestedLock !== null ? splitOf(row, suggestedLock) : null}
+              label={kind === "covered" ? "Not needed" : `Use suggested (${qty(suggestedLock ?? 0)})${advisory ? " · guide" : ""}`}
+              title={kind === "covered" ? "Stock and open orders already cover it: reserve nothing" : "Reserve the suggested quantity"}
+              split={kind !== "covered" ? suggestedSplit : null}
+              price={price}
               footer={
-                <SavingNote saving={saving} price={price} ownChosen={choice === "own"} covered={covered} />
+                <>
+                  {gross && suggestedLock !== null && suggestedSplit && ownSplit && suggestedLock > required && (
+                    <AbovePlanNote plan={suggestedLock} need={required} extraPr={suggestedSplit.newPr - ownSplit.newPr} price={price} />
+                  )}
+                  <SavingNote
+                    saving={saving}
+                    price={price}
+                    ownChosen={choice === "own"}
+                    ownPr={ownSplit?.newPr ?? null}
+                    suggestedPr={suggestedSplit?.newPr ?? null}
+                  />
+                </>
               }
             />
           )}
@@ -435,16 +444,18 @@ function OarRow({
             <ChoicePanel
               tone="own"
               chosen={choice === "own" || kind === "none"}
-              due={choice === null && kind !== "none"}
+              otherChosen={choice === "suggested"}
               materialId={row.materialId}
               onClick={kind === "none" ? null : () => onChange(withChoice(row, "own"))}
-              label={kind === "none" ? `Your quantity (${required})` : `Use mine (${required})`}
+              label={kind === "none" ? `Your quantity (${qty(required)})` : `Use mine (${qty(required)})`}
               title="Reserve your own quantity"
-              split={splitOf(row, required)}
+              split={ownSplit}
+              price={price}
+              extra={impact ? <OwnNotes impact={impact} caution={caution} /> : null}
               footer={
                 kind === "none" ? (
                   <span className="text-xs text-destructive/90">
-                    {pattern ? `Your ${required} is used. No reason needed.` : `Your ${required} is used, with a reason.`}
+                    {pattern ? `Your ${qty(required)} is used. No reason needed.` : `Your ${qty(required)} is used, with a reason.`}
                   </span>
                 ) : null
               }
@@ -452,17 +463,14 @@ function OarRow({
           )}
         </div>
 
-        {(impact || openPos.length > 0 || crossPlant.length > 0) && (
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            {impact ? <PurchaseImpactPanel impact={impact} caution={caution} /> : <span />}
-            {(openPos.length > 0 || crossPlant.length > 0) && (
-              <div className="flex flex-col gap-1.5">
+        {(openPos.length > 0 || crossPlant.length > 0) && (
+          <div className="flex flex-col gap-1.5">
                 {openPos.length > 0 && (
                   <>
                     <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                       Open PO lines
                     </span>
-                    <ul className="flex flex-col gap-1.5">
+                    <ul className="grid gap-1.5 md:grid-cols-2 xl:grid-cols-3">
                       {openPos.map((po) => {
                         const timing = deliveryTiming(po.expectedDate, row.windowStart, row.windowEnd, isoToday())
                         return (
@@ -496,8 +504,6 @@ function OarRow({
                     Other plants: {crossPlant.map((c) => `${figure(c.stockOnHand)} at ${c.plant}`).join(", ")}
                   </span>
                 )}
-              </div>
-            )}
           </div>
         )}
 
@@ -514,7 +520,17 @@ function OarRow({
           />
         </label>
 
-        {blockedStatus && <BlockedNote note={blockedNote(blockedStatus)} />}
+        {pattern && (
+          <button
+            type="button"
+            aria-expanded={showWorking}
+            onClick={() => setShowWorking((v) => !v)}
+            className="inline-flex w-fit items-center gap-0.5 text-xs font-medium text-action underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ChevronDown className={cn("size-3 transition-transform", showWorking && "rotate-180")} aria-hidden />
+            {showWorking ? "Hide usage graph" : "Show usage graph"}
+          </button>
+        )}
         {pattern && showWorking && <UsageGraph result={pattern} />}
         {justify && quantity !== null && (
           <JustificationFields
@@ -527,6 +543,7 @@ function OarRow({
           />
         )}
       </div>
+      )}
     </article>
   )
 }
@@ -576,32 +593,42 @@ function Bullets({ items, className }: { items: string[]; className?: string }) 
 
 /**
  * One of the two quantity choices as a panel of its own (user review, Dec
- * 2026): "Use suggested" in green, "Use mine" in red. The button locks the
- * choice; under it, what stock, open PO and a new PR give for that quantity.
+ * 2026): "Use suggested" in green, "Use mine" in red. Both are solid buttons
+ * until one is picked; then the picked one stays solid ("Selected", locked)
+ * and the other turns to an outline, still clickable (23-Dec-2026). Under the
+ * button, what that quantity means for purchasing: VZI's heading, then
+ * "(Stock a + Open PO b) + New PR c = total" and the costs, key words in bold.
  */
 function ChoicePanel({
   tone,
   chosen,
-  due,
+  otherChosen,
   materialId,
   label,
   title,
   onClick,
   split,
+  price,
+  extra = null,
   footer,
 }: {
   tone: "suggested" | "own"
   chosen: boolean
-  due: boolean
+  /** The other panel is picked: this button shows as an outline. */
+  otherChosen: boolean
   materialId: string
   label: string
   title: string
   /** Null: shown, not chosen (no suggestion, so the own number is the line's). */
   onClick: (() => void) | null
   split: QuantitySplit | null
+  price: number | null
+  extra?: React.ReactNode
   footer: React.ReactNode
 }) {
   const green = tone === "suggested"
+  const ink = green ? "text-success" : "text-destructive"
+  const solid = chosen || !otherChosen
   return (
     <div
       role="group"
@@ -619,45 +646,71 @@ function ChoicePanel({
           title={title}
           onClick={onClick}
           className={cn(
-            "inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-3 text-sm font-semibold transition-colors",
-            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-3 text-sm font-semibold transition-colors",
+            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
             green
-              ? chosen
-                ? "border-success bg-success text-white shadow-sm"
+              ? solid
+                ? "border-success bg-success text-white shadow-sm hover:bg-success/85"
                 : "border-success bg-background text-success hover:bg-success/10"
-              : chosen
-                ? "border-destructive bg-destructive text-white shadow-sm"
-                : "border-destructive bg-background text-destructive hover:bg-destructive/10",
-            due && "ring-2 ring-action/30"
+              : solid
+                ? "border-destructive bg-destructive text-white shadow-sm hover:bg-destructive/85"
+                : "border-destructive bg-background text-destructive hover:bg-destructive/10"
           )}
         >
           {chosen && <Lock className="size-3.5" aria-hidden />}
           {label}
+          {chosen && (
+            <span className="ml-1 inline-flex items-center gap-0.5 rounded-md bg-white/20 px-1.5 py-0.5 text-xs">
+              <Check className="size-3" aria-hidden /> Selected
+            </span>
+          )}
         </button>
       ) : (
         <span className="text-sm font-semibold text-destructive">{label}</span>
       )}
-      {split && (
-        <ul className={cn("flex list-disc flex-col gap-0.5 pl-4 text-xs leading-snug", green ? "text-success" : "text-destructive")}>
+      {split && <SplitLines split={split} price={price} ink={ink} />}
+      {extra}
+      {footer}
+    </div>
+  )
+}
+
+/**
+ * What a quantity means for purchasing, in one wording for both panels: VZI's
+ * heading, then "(Stock a + Open PO b) + New PR c = total" and the costs.
+ */
+function SplitLines({ split, price, ink }: { split: QuantitySplit; price: number | null; ink: string }) {
+  const { quantity, fromStock, fromOpenPo, newPr, newPrValue } = split
+  return (
+    <div className={cn("flex flex-col gap-1.5 text-xs leading-snug", ink)}>
+      <span className="text-sm font-semibold">
+        {newPr > 0 ? `PR will be created only for the balance: ${qty(newPr)}` : "No new PR / PO will be created"}
+      </span>
+      <span className="w-fit rounded-md bg-background/70 px-2 py-1 text-[13px] font-semibold tabular-nums">
+        {splitFormula(fromStock, fromOpenPo, newPr, quantity).replace(/\d+(\.\d+)?/g, (n) => qty(Number(n)))}
+      </span>
+      <ul className="flex list-disc flex-col gap-0.5 pl-4">
+        {newPr > 0 ? (
           <li>
-            From stock: <b className="font-mono">{qty(split.fromStock)}</b>
-          </li>
-          <li>
-            From open PO: <b className="font-mono">{qty(split.fromOpenPo)}</b>
-          </li>
-          <li>
-            {split.newPr > 0 ? (
-              <>
-                New PR: <b className="font-mono">{qty(split.newPr)}</b>
-                {split.newPrValue !== null && <> · {formatZAR(split.newPrValue)}</>}
-              </>
+            <b>New PR cost:</b>{" "}
+            {price === null || newPrValue === null ? (
+              <>{qty(newPr)} × no price</>
             ) : (
-              "No new PR"
+              <>
+                {qty(newPr)} × {rand(price)} = <b>{formatZAR(newPrValue)}</b>
+              </>
             )}
           </li>
-        </ul>
-      )}
-      {footer}
+        ) : (
+          <li>No procurement impact – the reservation is only for issue.</li>
+        )}
+        {price !== null && (
+          <li>
+            <b>Total cost of {qty(quantity)}:</b> {qty(quantity)} × {rand(price)} ={" "}
+            <b>{formatZAR(Math.round(quantity * price * 100) / 100)}</b>
+          </li>
+        )}
+      </ul>
     </div>
   )
 }
@@ -705,77 +758,72 @@ function isoToday(): string {
 }
 
 /**
- * What the quantity the requester needs means for purchasing (user review,
- * Dec 2026), as bullets. SAP meets a reservation from stock and open PO first
- * and raises a PR only for the balance, so the cost shown is the balance's.
- * Yellow when stock is already there and the PR has no suggestion behind it: a
- * prompt to review the quantity. Wording as VZI's review put it.
+ * Under "Use mine": how long stock and open PO last, and VZI's caution when
+ * stock is already there and the PR has no suggestion behind it (user review,
+ * Dec 2026) -- yellow, a prompt to review the quantity. Wording as VZI put it.
  */
-function PurchaseImpactPanel({ impact, caution }: { impact: PurchaseImpact; caution: boolean }) {
-  const { required, held, stock, openPo, balance, coverMonths, monthlyUse, price, priceNote, balanceValue, requiredValue } =
-    impact
+function OwnNotes({ impact, caution }: { impact: PurchaseImpact; caution: boolean }) {
+  const { held, balance, coverMonths, monthlyUse, balanceValue } = impact
   const lasts =
-    coverMonths !== null && monthlyUse !== null
-      ? `Available quantity will last about ${num(coverMonths, 1)} month${coverMonths === 1 ? "" : "s"} (usage ${qty(
+    coverMonths !== null && monthlyUse !== null && held !== null
+      ? `Stock + open PO (${qty(held)}) will last about ${num(coverMonths, 1)} month${coverMonths === 1 ? "" : "s"} (usage ${qty(
           Math.round(monthlyUse * 100) / 100
         )}/month).`
       : null
-  const holding =
-    stock !== null || openPo !== null
-      ? `Stock ${qty(stock ?? 0)} and open PO ${qty(openPo ?? 0)}`
-      : `Stock and open PO ${qty(held ?? 0)}`
-  const costText =
-    price !== null
-      ? `Cost: ${rand(price)} per unit${requiredValue !== null ? ` · total cost of ${qty(required)}: ${formatZAR(requiredValue)}` : ""}`
-      : (priceNote ?? "No price")
-  const impactText = balanceValue !== null ? `Financial impact: ${formatZAR(balanceValue)}` : null
-  const covered = balance === 0
-  const [heading, points] = covered
-    ? [
-        "No new PR / PO will be created",
-        [
-          `${holding} cover this reservation of ${qty(required)}.`,
-          "No procurement impact – the reservation is only for issue.",
-          "No further buying recommended at this stage.",
-        ],
-      ]
-    : caution
-      ? [
-          "Caution",
-          [
-            `${qty(held ?? 0)} is already available.`,
-            `This request may trigger a further PR of ${qty(balance)}.`,
-            "Please review the quantity if genuinely required.",
-            impactText,
-          ],
-        ]
-      : [
-          `PR will be created only for the balance: ${qty(balance)}`,
-          [
-            held !== null && held > 0
-              ? `Analysis on the balance quantity only, after ${holding.charAt(0).toLowerCase()}${holding.slice(1)}.`
-              : "No stock or open PO: the whole quantity is the balance.",
-            impactText,
-          ],
-        ]
-  const items = [...points, lasts, costText].filter((p): p is string => Boolean(p))
   return (
-    <div
-      role={caution ? "alert" : undefined}
-      className={cn(
-        "flex items-start gap-2.5 rounded-xl border p-3",
-        caution ? "border-notice/70 bg-notice-tint" : "border-action/30 bg-accent/40"
+    <>
+      {lasts && <span className="text-xs leading-snug text-destructive/90">{lasts}</span>}
+      {caution && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-notice/70 bg-notice-tint px-2.5 py-2 text-xs leading-snug text-notice-ink"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-notice" aria-hidden />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-semibold">Caution</span>
+            <span>{qty(held ?? 0)} is already available.</span>
+            <span>
+              This request may trigger a further PR of <b>{qty(balance)}</b>.
+            </span>
+            <span>Please review the quantity if genuinely required.</span>
+            {balanceValue !== null && (
+              <span>
+                <b>Financial impact:</b> <b>{formatZAR(balanceValue)}</b>
+              </span>
+            )}
+          </div>
+        </div>
       )}
-    >
-      {caution ? (
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-notice" aria-hidden />
-      ) : (
-        <Info className="mt-0.5 size-4 shrink-0 text-action" aria-hidden />
-      )}
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className={cn("text-sm font-semibold", caution ? "text-notice-ink" : "text-foreground")}>{heading}</span>
-        <Bullets items={items} className={caution ? "text-notice-ink" : "text-muted-foreground"} />
-      </div>
+    </>
+  )
+}
+
+/**
+ * In the green panel when the plan for the window is more than the need
+ * (23-Dec-2026): "Use suggested" reserves the whole plan, so say what that
+ * adds -- yellow, a prompt to check the quantity, not an error.
+ */
+function AbovePlanNote({ plan, need, extraPr, price }: { plan: number; need: number; extraPr: number; price: number | null }) {
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-notice/70 bg-notice-tint px-2.5 py-2 text-xs leading-snug text-notice-ink">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-notice" aria-hidden />
+      <span>
+        The plan for your window is <b>{qty(plan)}</b>, more than the <b>{qty(need)}</b> you entered: past use says the
+        window takes {qty(plan)}, so less may run short.{" "}
+        {extraPr > 0 ? (
+          <>
+            Using it adds <b>New PR {qty(extraPr)}</b>
+            {price !== null && (
+              <>
+                {" "}× {rand(price)} = <b>{formatZAR(Math.round(extraPr * price * 100) / 100)}</b>
+              </>
+            )}
+            .
+          </>
+        ) : (
+          "Stock and open PO cover it, so no extra PR."
+        )}
+      </span>
     </div>
   )
 }
@@ -789,31 +837,31 @@ function SavingNote({
   saving,
   price,
   ownChosen,
-  covered = false,
+  ownPr,
+  suggestedPr,
 }: {
   saving: LineSaving | null
   price: number | null
   ownChosen: boolean
-  /** Stock and open PO cover the request: the impact panel already says nothing is bought. */
-  covered?: boolean
+  /** The new PR your number and the suggestion raise, for the sum behind the saving. */
+  ownPr: number | null
+  suggestedPr: number | null
 }) {
-  if (saving === null || saving.units === null) return null
-  if (saving.units === 0 && covered) return null
-  if (saving.units === 0) {
-    return <span className="text-xs text-success">No saving: you need no more than the suggestion.</span>
-  }
-  const units = `${saving.units} unit${saving.units === 1 ? "" : "s"}`
+  // Nothing saved (your number is no more than the plan's, or stock covers both): the lines above say it.
+  if (saving === null || saving.units === null || saving.units === 0) return null
+  const units = `${qty(saving.units)} unit${saving.units === 1 ? "" : "s"}`
   return (
     <div className={cn("flex items-start gap-2 rounded-lg bg-success/15 px-2.5 py-2", ownChosen && "opacity-60")}>
       <PiggyBank className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
       <div className="flex min-w-0 flex-col">
         <span className="text-base font-semibold text-success">
-          Saves {saving.value === null ? units : formatZAR(saving.value)}
+          <b>Saves {saving.value === null ? units : formatZAR(saving.value)}</b>
         </span>
         <span className="text-xs leading-snug text-success/90">
           {saving.value !== null && price !== null
-            ? `${saving.units} fewer × ${rand(price)}`
+            ? `${qty(saving.units)} fewer × ${rand(price)}`
             : `${units} · ${saving.priceNote ?? "No price"}`}
+          {ownPr !== null && suggestedPr !== null && ` (New PR ${qty(ownPr)} − ${qty(suggestedPr)})`}
         </span>
         {ownChosen && <span className="text-xs leading-snug text-muted-foreground">Not counted: your own number is used.</span>}
       </div>

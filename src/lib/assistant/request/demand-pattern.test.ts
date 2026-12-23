@@ -173,19 +173,19 @@ describe("patternSuggestion", () => {
   it("states the 24 months and the chance, word for word as the backend", () => {
     const win = (start: string, end: string) => ({ ...held, windowStart: start, windowEnd: end })
     expect(patternSuggestion({ series: series(FILTER), ...win("2026-11-27", "2027-02-27"), stockOnHand: 4 }).reason).toBe(
-      "Last 24 months (Apr 2024 – Mar 2026): used steadily, 9.67 a month on average. For your 3-month window: 9.67 × 3 = 29, plus 9.2 in case use runs higher ≈ 39 (about a 90% chance of being enough). Suggested 39: the plan for your window, before stock and open PO. Stock 4 and open PO 0 cover 4 of it, so a new PR for 35."
+      "Last 24 months (Apr 2024 – Mar 2026): used steadily, 9.67 a month on average. For your 3-month window: 9.67 × 3 = 29, plus 9.2 in case use runs higher ≈ 39 (about a 90% chance of being enough). Suggested 39: the plan for your window, before stock and open PO. (Stock 4 + Open PO 0) + New PR 35 = 39."
     )
     expect(patternSuggestion({ series: series(FILTER), ...win("2026-11-27", "2027-11-27"), stockOnHand: 4 }).reason).toBe(
-      "Last 24 months (Apr 2024 – Mar 2026): used steadily, 9.67 a month on average. For your 12-month window: 9.67 × 12 = 116, plus 18.4 in case use runs higher ≈ 135 (about a 90% chance of being enough), held to one year's use (116). Suggested 116: the plan for your window, before stock and open PO. Stock 4 and open PO 0 cover 4 of it, so a new PR for 112."
+      "Last 24 months (Apr 2024 – Mar 2026): used steadily, 9.67 a month on average. For your 12-month window: 9.67 × 12 = 116, plus 18.4 in case use runs higher ≈ 135 (about a 90% chance of being enough), held to one year's use (116). Suggested 116: the plan for your window, before stock and open PO. (Stock 4 + Open PO 0) + New PR 112 = 116."
     )
     expect(patternSuggestion({ series: series(SEAL), ...win("2026-11-27", "2027-02-27") }).reason).toBe(
-      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 3-month window, planning for 2 months of use has a 97% chance of being enough (90% needed): 2 × 3.3 ≈ 7. Suggested 7: the plan for your window, before stock and open PO. No stock or open PO, so all 7 would be a new PR."
+      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 3-month window, planning for 2 months of use has a 97% chance of being enough (90% needed): 2 × 3.3 ≈ 7. Suggested 7: the plan for your window, before stock and open PO. (Stock 0 + Open PO 0) + New PR 7 = 7."
     )
     expect(patternSuggestion({ series: series(SEAL), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
-      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 6-month window, planning for 3 months of use has a 93% chance of being enough (90% needed): 3 × 3.3 ≈ 10. Suggested 10: the plan for your window, before stock and open PO. No stock or open PO, so all 10 would be a new PR."
+      "Last 24 months (Apr 2024 – Mar 2026): used in 7 of 24 months (a 29% chance in any month), about 3.3 each time. For your 6-month window, planning for 3 months of use has a 93% chance of being enough (90% needed): 3 × 3.3 ≈ 10. Suggested 10: the plan for your window, before stock and open PO. (Stock 0 + Open PO 0) + New PR 10 = 10."
     )
     expect(patternSuggestion({ series: series(ROLLER), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
-      "Last 24 months (Apr 2024 – Mar 2026): used in 11 of 24 months (a 46% chance in any month), usually 10 at a time but up to 37 in a month, so amounts are hard to predict. Rough guide for your 6-month window: 4 months of use (92% chance of being enough) × 10 = 40. Guide 40: the plan for your window, before stock and open PO. No stock or open PO, so all 40 would be a new PR."
+      "Last 24 months (Apr 2024 – Mar 2026): used in 11 of 24 months (a 46% chance in any month), usually 10 at a time but up to 37 in a month, so amounts are hard to predict. Rough guide for your 6-month window: 4 months of use (92% chance of being enough) × 10 = 40. Guide 40: the plan for your window, before stock and open PO. (Stock 0 + Open PO 0) + New PR 40 = 40."
     )
     expect(patternSuggestion({ series: series(FIRST_AID), ...win("2026-11-27", "2027-05-27") }).reason).toBe(
       "Last 24 months (Apr 2024 – Mar 2026): used in only 3 months. At least 5 are needed to see a pattern, so no quantity is suggested."
@@ -308,10 +308,10 @@ describe("the backend's pattern (preview.pattern)", () => {
     const r = patternSuggestion({ series: series(SEAL), stockOnHand: 2.5, openPoQuantity: 0, windowStart: "2026-11-27", windowEnd: "2027-02-27" })
     expect(r.suggested).toBe(7)
     expect(r.reason.endsWith(
-      "Suggested 7: the plan for your window, before stock and open PO. Stock 2.5 and open PO 0 cover 2.5 of it, so a new PR for 4.5."
+      "Suggested 7: the plan for your window, before stock and open PO. (Stock 2.5 + Open PO 0) + New PR 4.5 = 7."
     )).toBe(true)
     const covered = patternSuggestion({ series: series(SEAL), stockOnHand: 20, openPoQuantity: 0, windowStart: "2026-11-27", windowEnd: "2027-02-27" })
-    expect(covered.reason.endsWith("Stock 20 and open PO 0 cover all of it, so no new PR.")).toBe(true)
+    expect(covered.reason.endsWith("(Stock 7 + Open PO 0) + New PR 0 = 7.")).toBe(true)
   })
 })
 
@@ -332,15 +332,15 @@ describe("the plan before stock and open PO (user review, Dec 2026)", () => {
     expect(row("10", "5").suggested).toBe(7)
   })
 
-  it("Use suggested reserves the plan, or the need when that is smaller", () => {
+  it("Use suggested reserves the whole plan, even above the need (23-Dec-2026)", () => {
     expect(withChoice(row("10"), "suggested").quantity).toBe("7")
     const small = withChoice(row("3"), "suggested")
-    expect([small.quantity, small.decision]).toEqual(["3", "proceed"])
+    expect([small.quantity, small.decision]).toEqual(["7", "proceed"])
   })
 
   it("never turns into not needed when stock covers the plan", () => {
     const covered = withChoice(row("4", "20"), "suggested")
-    expect([covered.decision, covered.quantity]).toEqual(["proceed", "4"])
+    expect([covered.decision, covered.quantity]).toEqual(["proceed", "7"])
   })
 
   it("asks a reason only above the plan", () => {

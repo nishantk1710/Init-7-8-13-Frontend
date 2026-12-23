@@ -140,7 +140,7 @@ function RepairableCard({
         )}
         <span className="ml-auto flex items-center gap-2">
           <Chip tone="warn">Repairable</Chip>
-          <RowStatus declined={declined} issues={issues} declinedLabel="Use existing" />
+          {!blockedStatus && <RowStatus declined={declined} issues={issues} declinedLabel="Use existing" />}
           <Button
             type="button"
             variant="outline"
@@ -154,74 +154,80 @@ function RepairableCard({
           </Button>
         </span>
       </header>
-      {blockedStatus && <BlockedNote note={blockedNote(blockedStatus)} className="mx-4 mt-4" />}
-      <div className="grid gap-5 p-4 md:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-semibold text-muted-foreground">What already exists</span>
-          <ExistingUnits row={row} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-semibold text-muted-foreground">Your decision</span>
-          {exists ? (
-            <>
-              <div
-                role="radiogroup"
-                aria-label={`Decision for ${row.materialId}`}
-                className={cn(
-                  "grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/50 p-1",
-                  showErrors && row.decision === null && "border-destructive"
-                )}
-              >
-                <Segment active={row.decision === "use_existing"} onClick={() => onChange({ ...row, decision: "use_existing" })}>
-                  Use existing
-                </Segment>
-                <Segment active={row.decision === "proceed_new"} onClick={() => onChange({ ...row, decision: "proceed_new" })}>
-                  Proceed with new
-                </Segment>
-              </div>
-              {row.decision === "use_existing" && (
-                <span className="text-xs text-muted-foreground">No new unit will be reserved.</span>
+      {/* Blocked in SAP: nothing to fill in until SAP unblocks it (23-Dec-2026). */}
+      {blockedStatus ? (
+        <BlockedNote note={blockedNote(blockedStatus)} className="m-4" />
+      ) : (
+        <>
+          <div className="grid gap-5 p-4 md:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="text-xs font-semibold text-muted-foreground">What already exists</span>
+              <ExistingUnits row={row} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="text-xs font-semibold text-muted-foreground">Your decision</span>
+              {exists ? (
+                <>
+                  <div
+                    role="radiogroup"
+                    aria-label={`Decision for ${row.materialId}`}
+                    className={cn(
+                      "grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/50 p-1",
+                      showErrors && row.decision === null && "border-destructive"
+                    )}
+                  >
+                    <Segment active={row.decision === "use_existing"} onClick={() => onChange({ ...row, decision: "use_existing" })}>
+                      Use existing
+                    </Segment>
+                    <Segment active={row.decision === "proceed_new"} onClick={() => onChange({ ...row, decision: "proceed_new" })}>
+                      Proceed with new
+                    </Segment>
+                  </div>
+                  {row.decision === "use_existing" && (
+                    <span className="text-xs text-muted-foreground">No new unit will be reserved.</span>
+                  )}
+                </>
+              ) : (
+                <span className="text-sm text-muted-foreground">
+                  Nothing to decide: no usable unit in stock or on repair. Proceed with a new one.
+                </span>
               )}
-            </>
-          ) : (
-            <span className="text-sm text-muted-foreground">
-              Nothing to decide: no usable unit in stock or on repair. Proceed with a new one.
-            </span>
-          )}
-          {/* Right under the decision, as part of the line: the unit coming out
-              is declared with the one going in, not in a footer. */}
-          {faultCategories.length > 0 && (
-            <DeclarationFields
-              idPrefix={row.key}
-              value={row.declaration ?? EMPTY_DECLARATION}
-              showErrors={showErrors}
-              faultCategories={faultCategories}
-              recommendations={recommendations}
-              onChange={(declaration) => onChange({ ...row, declaration })}
-            />
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <span className={cn("text-xs font-semibold", needsReason ? "text-muted-foreground" : "text-muted-foreground/60")}>
-            Why a new one?
-          </span>
-          {needsReason ? (
-            <JustificationFields
-              idPrefix={row.key}
-              prompt="A unit already exists. Why is a new one needed?"
-              note={I08_WANT_NEW_NOTE}
-              value={row.justification}
-              showErrors={showErrors}
-              reasons={reasons}
-              onChange={(justification) => onChange({ ...row, justification })}
-            />
-          ) : (
-            <span className="text-sm text-muted-foreground">
-              {declined ? "Not needed: the existing unit is used." : "Asked only when you proceed with a new unit."}
-            </span>
-          )}
-        </div>
-      </div>
+              {/* Right under the decision, as part of the line: the unit coming out
+                  is declared with the one going in, not in a footer. */}
+              {faultCategories.length > 0 && (
+                <DeclarationFields
+                  idPrefix={row.key}
+                  value={row.declaration ?? EMPTY_DECLARATION}
+                  showErrors={showErrors}
+                  faultCategories={faultCategories}
+                  recommendations={recommendations}
+                  onChange={(declaration) => onChange({ ...row, declaration })}
+                />
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className={cn("text-xs font-semibold", needsReason ? "text-muted-foreground" : "text-muted-foreground/60")}>
+                Why a new one?
+              </span>
+              {needsReason ? (
+                <JustificationFields
+                  idPrefix={row.key}
+                  prompt="A unit already exists. Why is a new one needed?"
+                  note={I08_WANT_NEW_NOTE}
+                  value={row.justification}
+                  showErrors={showErrors}
+                  reasons={reasons}
+                  onChange={(justification) => onChange({ ...row, justification })}
+                />
+              ) : (
+                <span className="text-sm text-muted-foreground">
+                  {declined ? "Not needed: the existing unit is used." : "Asked only when you proceed with a new unit."}
+                </span>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </article>
   )
 }
