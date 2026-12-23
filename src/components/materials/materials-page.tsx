@@ -42,6 +42,8 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
         mrpType: filters.mrpType,
         criticality: filters.criticality,
         movement: filters.movement,
+        sort: filters.sort,
+        order: filters.order,
         limit: DEFAULT_PAGE_SIZE,
         offset: (filters.page - 1) * DEFAULT_PAGE_SIZE,
       }),
@@ -112,7 +114,7 @@ export async function MaterialsPage({ filters }: { filters: MaterialsFilters }) 
           />
         ) : (
           <>
-            <MaterialsTable rows={rows} extrasLoading={extrasLoading} />
+            <MaterialsTable rows={rows} extrasLoading={extrasLoading} filters={filters} />
             {extrasLoading && <MaterialsExtrasLoading />}
             <div className="flex flex-col gap-1">
               <TablePagination
