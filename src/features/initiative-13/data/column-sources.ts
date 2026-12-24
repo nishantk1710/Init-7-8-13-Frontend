@@ -33,6 +33,7 @@ export const COLUMN_SOURCES = {
   // --- procurement lines
   poPr: "SAP: EKPO-EBELN / EBELP (PO / item) · EBAN-BANFN / BNFPO (PR / item)",
   prCreatedOn: "SAP: EBAN-BADAT (requisition date)",
+  poCreatedOn: "SAP: EKKO-AEDAT (the date the purchase order was created)",
   prCreatedBy: "SAP: EBAN-ERNAM (the SAP user who keyed the PR in), name from SAP's user master (UserDetailsSet), the user ID beneath",
   received: "SAP: EKBE-MENGE, movement 101 less reversal 102 · date EKBE-BUDAT",
   procurement:
@@ -70,6 +71,7 @@ export const COLUMN_SOURCES = {
 
   // --- exceptions
   exceptionType: "Spares AI: exception rule that raised it",
+  exceptionReason: "Spares AI: what detection found, from the reservation, plan or goods receipt it checked",
   exceptionOwner: "Spares AI: requester the exception is assigned to",
   exceptionStatus: "Spares AI: exception workflow status",
   exceptionDetected: "Spares AI: when detection first raised it",

@@ -19,8 +19,6 @@ import {
   QUICK_RANGE_LABEL,
   QUICK_RANGES,
   createdRangeQuery,
-  monthOf,
-  monthRange,
   quickRange,
   quickRangeOf,
   type QuickRange,
@@ -89,6 +87,7 @@ export function I13UrlFilters({
   pin,
   planStatuses = PLAN_VS_ISSUED_STATUS_ORDER,
   verdictOptions,
+  createdLabel = "Created at",
 }: {
   /** Which controls this screen wants. Not every screen filters by everything. */
   fields: readonly (
@@ -113,6 +112,7 @@ export function I13UrlFilters({
     | "verdict"
     /** Created from / to (`createdFrom`, `createdTo`) with quick picks -- the Ledger tabs. */
     | "created"
+    | "poCreated"
     /** Required from / to (`requiredFrom`, `requiredTo`) -- the Reservations tab's future lines. */
     | "required"
     /** GR-not-issued age band (`ageBand`): months since the last goods receipt. */
@@ -138,6 +138,8 @@ export function I13UrlFilters({
   planStatuses?: readonly PlanVsIssuedStatus[]
   /** The Verdict preview's classes (ledger, reservations view); the control shows only when given. */
   verdictOptions?: { value: string; label: string }[]
+  /** The created range's name, as its column is headed: "Created at", or "PR created at" on Procurement lines. */
+  createdLabel?: string
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -159,7 +161,9 @@ export function I13UrlFilters({
       ? ["createdFrom", "createdTo"]
       : field === "required"
         ? ["requiredFrom", "requiredTo"]
-        : [field]
+        : field === "poCreated"
+          ? ["poCreatedFrom", "poCreatedTo"]
+          : [field]
   const activeCount = fields.filter((field) => keysOf(field).some((key) => searchParams.get(key))).length
 
   /** Only the parameters this bar owns — `?view=grni` and the like stay. */
@@ -170,7 +174,7 @@ export function I13UrlFilters({
   const selectedPlant = searchParams.get("plant")
   const panel = layout === "panel"
   const Shell = panel ? PanelBar : FilterBar
-  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","created":"Time period (created)","required":"Time period (required by)","ageBand":"Ageing of received, not issued stock","outstanding":"Outstanding to issue","verdict":"Verdict"}
+  const titles: Record<string, string> = {"plant":"Plant","material":"Material","reservation":"Reservation ID","agingBand":"Stock type","acquiredVsPlanStatus":"Plan status","type":"Exception type","status":"Status","procurementStatus":"Procurement status","deliveryStatus":"Procurement status","reservationStatus":"Stage","issued":"Issued","origin":"AI / Non-AI","source":"Source","planStatus":"Status","overdue":"Overdue","planMaterial":"Material","document":"PR / PO number","reservationCreated":"Reservation created","created":createdLabel,"required":"Required at","poCreated":"PO created at","ageBand":"Ageing of received, not issued stock","outstanding":"Outstanding to issue","verdict":"Verdict"}
   /** In the panel every control sits under its own name; in the bar it is left bare. */
   const wrap = (field: string, node: ReactNode) =>
     panel ? (
@@ -324,17 +328,25 @@ export function I13UrlFilters({
           />)}
 
         {fields.includes("created") && wrap("created", <CreatedRangeFilter
+            label={createdLabel}
             from={searchParams.get("createdFrom") ?? ""}
             to={searchParams.get("createdTo") ?? ""}
             onChange={(range) => push(range)}
           />)}
 
         {fields.includes("required") && wrap("required", <CreatedRangeFilter
-            label="Required by"
+            label="Required at"
             quickPicks={false}
             from={searchParams.get("requiredFrom") ?? ""}
             to={searchParams.get("requiredTo") ?? ""}
             onChange={(range) => push({ requiredFrom: range.createdFrom, requiredTo: range.createdTo })}
+          />)}
+
+        {fields.includes("poCreated") && wrap("poCreated", <CreatedRangeFilter
+            label="PO created at"
+            from={searchParams.get("poCreatedFrom") ?? ""}
+            to={searchParams.get("poCreatedTo") ?? ""}
+            onChange={(range) => push({ poCreatedFrom: range.createdFrom, poCreatedTo: range.createdTo })}
           />)}
 
         {fields.includes("ageBand") && wrap("ageBand", <UrlSelect
@@ -555,13 +567,13 @@ function CreatedRangeFilter({
   from,
   to,
   onChange,
-  label = "Created",
+  label = "Created at",
   quickPicks = true,
 }: {
   from: string
   to: string
   onChange: (range: { createdFrom?: string; createdTo?: string }) => void
-  /** What the range is of: "Created", or "Required by" for the requirement date. */
+  /** What the range is of, as its column is headed: "Created at", "Required at", "PR created at"... */
   label?: string
   /** The past-facing quick picks (last 7 days, last year...); off for a range that looks ahead. */
   quickPicks?: boolean
@@ -572,23 +584,10 @@ function CreatedRangeFilter({
   const height = panel ? "h-8 text-sm" : "h-9"
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", !panel && "w-full sm:w-auto")}>
-      {!panel && <span className="text-sm text-muted-foreground">Time period ({label.toLowerCase()})</span>}
+      {!panel && <span className="text-sm text-muted-foreground">{label}</span>}
       <DayInput label={`${label} from`} value={from} max={to} onCommit={(day) => write(day, to)} className={height} />
       <span aria-hidden className="text-muted-foreground">–</span>
       <DayInput label={`${label} to`} value={to} min={from} onCommit={(day) => write(from, day)} className={height} />
-      {/* One whole month at a time (user review, Dec 2026): the month and year in one picker. */}
-      <span className="text-xs text-muted-foreground">Month and year</span>
-      <Input
-        type="month"
-        aria-label={`${label} in month`}
-        title={`${label} in month: pick a month and year`}
-        value={monthOf({ createdFrom: from || undefined, createdTo: to || undefined }) ?? ""}
-        onChange={(e) => {
-          const range = monthRange(e.target.value)
-          if (range) onChange(range)
-        }}
-        className={cn(height, "w-[9.5rem]")}
-      />
       {quickPicks && <Select
         value={pick ?? (from || to ? CUSTOM : ALL)}
         onValueChange={(v) => {

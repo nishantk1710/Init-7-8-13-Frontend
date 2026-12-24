@@ -304,7 +304,7 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
               hint={
                 <>
                   {summary ? "Every prod OAR reservation item that matches the filters." : "Every OAR reservation item that matches the filters."}{" "}
-                  {periodText(searchParams, "Created (RESB-CRDAT)", summary ? undefined : "Required by (RESB-BDTER)")}
+                  {periodText(searchParams, "Created at (RESB-CRDAT)", summary ? undefined : "Required at")}
                 </>
               }
             />
@@ -312,11 +312,13 @@ async function ReservationsView({ searchParams }: { searchParams: I13SearchParam
               accent="healthy"
               label="With an assistant session"
               icon={<MessagesSquare className="size-3.5" aria-hidden />}
-              value={formatCount(summary ? summary.aiItems : live.linkedCount)}
+              value={summary ? formatCount(summary.aiItems) : live.linkedCount === null ? "—" : formatCount(live.linkedCount)}
               hint={
                 summary
                   ? `of the ${formatCount(summary.aiItems + summary.nonAiItems)} reservation items that match carry a session ID in their item text.`
-                  : `of the ${formatCount(live.count)} rows on this page carry a session ID in their item text.`
+                  : live.linkedCount === null
+                    ? "Could not be counted just now; the table below is unaffected."
+                    : `of the ${formatCount(live.total ?? live.count)} reservation items that match carry a session ID in their item text.`
               }
             />
             {summary && <SavingCards summary={summary} />}
@@ -385,6 +387,8 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
         reservationCreated: searchParams.reservationCreated,
         createdFrom: searchParams.createdFrom,
         createdTo: searchParams.createdTo,
+        poCreatedFrom: searchParams.poCreatedFrom,
+        poCreatedTo: searchParams.poCreatedTo,
       },
       { page, pageSize: DEFAULT_PAGE_SIZE }
     )
@@ -418,6 +422,8 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
                 reservationCreated: searchParams.reservationCreated,
                 createdFrom: searchParams.createdFrom,
                 createdTo: searchParams.createdTo,
+                poCreatedFrom: searchParams.poCreatedFrom,
+                poCreatedTo: searchParams.poCreatedTo,
               }}
             />
           }
@@ -434,7 +440,7 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
                 <>
                   <span>
                     Every OAR PR / PO line that matches the filters.{" "}
-                    {periodText(searchParams, "Created (PR date, or PO date without a PR)")}
+                    {periodText(searchParams, "PR created at (EBAN-BADAT)", undefined, "PO created at (EKKO-AEDAT)")}
                   </span>
                   <LinkageBreakdown counts={live.linkageCounts} total={totalLines} />
                 </>
@@ -459,7 +465,8 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
           <ViewToggle searchParams={searchParams} active="lines" />
           <I13UrlFilters
             className="flex-1"
-            fields={["plant", "material", "document", "deliveryStatus", "reservationCreated", "created"]}
+            fields={["plant", "material", "document", "deliveryStatus", "reservationCreated", "created", "poCreated"]}
+            createdLabel="PR created at"
             plants={live?.plantOptions}
           />
         </ToolbarRow>
@@ -469,7 +476,7 @@ async function ProcurementView({ searchParams }: { searchParams: I13SearchParams
         <p className="text-sm text-muted-foreground">
           Stock bought for this material, as SAP recorded it: PR, PO and goods receipt. SAP records goods issues
           against reservations, not PO lines, so what was issued is on the Reservations tab. A line raised by a
-          reservation links to it. A line&apos;s created date is its PR&apos;s, or its PO&apos;s when no PR was raised.
+          reservation links to it. PR created at is the PR&apos;s date (EBAN-BADAT); PO created at is the PO&apos;s (EKKO-AEDAT), each with its own filter.
         </p>
 
         {live === null ? (

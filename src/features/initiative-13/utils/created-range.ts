@@ -41,6 +41,15 @@ export function requiredRangeQuery(
 }
 
 /** Today in South Africa, as `YYYY-MM-DD` -- the day the users' "today" is. */
+/** The PO created at range for the API, the same way (Procurement lines, 24 Dec 2026). */
+export function poCreatedRangeQuery(
+  from: string | undefined,
+  to: string | undefined
+): { poCreatedFrom?: string; poCreatedTo?: string } {
+  const { createdFrom, createdTo } = createdRangeQuery(from, to)
+  return { poCreatedFrom: createdFrom, poCreatedTo: createdTo }
+}
+
 export function saToday(now: Date = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" })
 }
@@ -70,20 +79,6 @@ function lastDayOf(month: string): string {
   const [year, number] = month.split("-").map(Number)
   const day = new Date(Date.UTC(year, number, 0)).getUTCDate()
   return `${month}-${String(day).padStart(2, "0")}`
-}
-
-/** A `YYYY-MM` month as a whole-month range; undefined for anything else. */
-export function monthRange(month: string): Required<CreatedRange> | undefined {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return undefined
-  return { createdFrom: `${month}-01`, createdTo: lastDayOf(month) }
-}
-
-/** The `YYYY-MM` month a range covers exactly, if it is one whole month -- for the month picker. */
-export function monthOf(range: CreatedRange): string | undefined {
-  const month = range.createdFrom?.slice(0, 7)
-  if (!month) return undefined
-  const whole = monthRange(month)
-  return whole && whole.createdFrom === range.createdFrom && whole.createdTo === range.createdTo ? month : undefined
 }
 
 /** A quick pick as a range ending today (SA): the last 7 or 30 days include today. */
@@ -141,14 +136,23 @@ function rangeWords(what: string, from: string | undefined, to: string | undefin
  * Pass `required` only where the tab filters on it.
  */
 export function periodText(
-  range: { createdFrom?: string; createdTo?: string; requiredFrom?: string; requiredTo?: string },
+  range: {
+    createdFrom?: string
+    createdTo?: string
+    requiredFrom?: string
+    requiredTo?: string
+    poCreatedFrom?: string
+    poCreatedTo?: string
+  },
   created: string,
-  required?: string
+  required?: string,
+  poCreated?: string
 ): string {
   const parts = [
     rangeWords(created, range.createdFrom, range.createdTo),
     required ? rangeWords(required, range.requiredFrom, range.requiredTo) : undefined,
+    poCreated ? rangeWords(poCreated, range.poCreatedFrom, range.poCreatedTo) : undefined,
   ].filter((part): part is string => part !== undefined)
   if (parts.length > 0) return `${parts.join(" · ")}.`
-  return "All dates in the SAP data, not one period. Use the time-based filter (month and year, or dates) to count a period."
+  return "All dates in the SAP data, not one period. Use the date filters to count a period."
 }

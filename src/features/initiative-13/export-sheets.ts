@@ -16,7 +16,7 @@ import type {
   ProcurementLedgerFilters,
   ReservationLedgerFilters,
 } from "@/features/initiative-13/data/live-loaders"
-import { createdRangeQuery, requiredRangeQuery } from "@/features/initiative-13/utils/created-range"
+import { createdRangeQuery, poCreatedRangeQuery, requiredRangeQuery } from "@/features/initiative-13/utils/created-range"
 import { GRNI_AGE_BAND_LABELS, grniAgeBand } from "@/features/initiative-13/utils/grni-ageing"
 import { PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
 import { OWNER_SOURCE_LABEL, SENT_TO_HOD_LABEL, ownerView } from "@/features/initiative-13/utils/owner-label"
@@ -255,6 +255,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
         hasReservation:
           filters.reservationCreated === "yes" ? true : filters.reservationCreated === "no" ? false : undefined,
         ...createdRangeQuery(filters.createdFrom, filters.createdTo),
+        ...poCreatedRangeQuery(filters.poCreatedFrom, filters.poCreatedTo),
         limit,
         offset,
       }),
@@ -271,7 +272,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "PR",
       // EBAN-BADAT and EBAN-ERNAM: the user's name where SAP's user master
       // has one, else the ID, with the ID on its own beside it (8 Dec 2026).
-      "PR created on",
+      "PR created at",
       "PR created by",
       "PR created by (SAP user)",
       "Reservation",
@@ -284,7 +285,8 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "Latest receipt",
       "Expected delivery",
       "Procurement",
-      // EKKO-ERNAM, by the same rule as PR created by (8 Dec 2026).
+      // EKKO-AEDAT (24 Dec 2026), then EKKO-ERNAM by the same rule as PR created by (8 Dec 2026).
+      "PO created at",
       "PO created by",
       "PO created by (SAP user)",
     ],
@@ -307,6 +309,7 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       r.latestGrDate,
       r.expectedDeliveryDate,
       PROCUREMENT_STATUS_LABELS[r.procurementStatus] ?? r.procurementStatus,
+      r.poCreatedOn ?? null,
       r.poCreatedByName ?? r.poCreatedBy ?? null,
       r.poCreatedBy ?? null,
     ]),

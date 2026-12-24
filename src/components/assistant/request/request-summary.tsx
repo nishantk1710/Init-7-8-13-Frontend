@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { CircleSlash, FlaskConical, Loader2, PiggyBank } from "lucide-react"
+import { CircleSlash, FlaskConical, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { RequestCreatedDialog } from "@/components/assistant/request/request-created-dialog"
+import { RequestLinesTable } from "@/components/assistant/request/request-lines-table"
 import { NotEnabledNotice } from "@/components/assistant/request/request-builder"
 import { downloadRequest } from "@/components/assistant/request/request-export"
-import { Chip, CopyReferenceButton, formatDate, reasonLabel } from "@/components/assistant/request/request-parts"
+import { Chip, CopyReferenceButton } from "@/components/assistant/request/request-parts"
 import { useRequest } from "@/components/assistant/request/use-requests"
 import { DownloadMenu } from "@/components/shared/download-menu"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -18,19 +19,11 @@ import {
   simulateRequestReservation,
   uatEnabled,
   type ApiRequest,
-  type ApiRequestLine,
 } from "@/lib/api/assistant-requests"
 import { ApiError } from "@/lib/api/client"
-import {
-  departmentLabel,
-  isDeclined,
-  outcomeSentence,
-  requestSavings,
-  savingSentence,
-} from "@/lib/assistant/request/record"
-import { declarationViewOf } from "@/lib/assistant/session-view"
+import { departmentLabel } from "@/lib/assistant/request/record"
 import { formatInstant } from "@/lib/assistant/trace-format"
-import { cn, formatZAR } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 
 /**
  * A submitted request: the reference to type into SAP, every line's `R…/n`, and
@@ -58,70 +51,51 @@ export function RequestSummary({ requestId }: { requestId: string }) {
   return (
     <div className="flex flex-col gap-5">
       <RequestCreatedDialog request={request} />
-      <section
-        aria-label="Request reference"
-        className="grid overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-[11rem_1fr]"
-      >
-        <div className="flex flex-col justify-center gap-0.5 border-b border-dashed border-border px-5 py-4 sm:border-r sm:border-b-0">
-          <span className="text-sm text-muted-foreground">Request reference</span>
-          <span className="text-sm font-semibold text-foreground">Type this in SAP</span>
-        </div>
-        <div className="flex flex-col gap-4 px-5 py-5 md:flex-row md:items-center md:justify-between">
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className="font-mono text-3xl font-semibold tracking-[0.18em] break-all text-foreground select-all">
-              {request.requestId}
-            </span>
-            <span className="max-w-xl text-sm text-muted-foreground">
-              Create one reservation for this request and type this reference into its header text. SAP copies it to
-              every item&rsquo;s text (SGTXT). Do not add /1, /2.
+      {/* Request B (user review, 24 Dec 2026): one header card, then the lines as a table. */}
+      <section aria-label="Request" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs text-muted-foreground">Request reference</span>
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-3xl font-semibold tracking-[0.18em] break-all text-action select-all">
+                {request.requestId}
+              </span>
+              <Chip tone="ready">Submitted</Chip>
             </span>
           </div>
-          <CopyReferenceButton value={request.requestId} />
+          <div className="flex flex-wrap items-center gap-2 [&_[data-slot=button]]:min-h-11">
+            <DownloadMenu onDownload={(format) => downloadRequest(request, format)} />
+            <CopyReferenceButton value={request.requestId} />
+          </div>
         </div>
+        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
+          <MetaField label="Requested for">{request.requestedFor || request.requester}</MetaField>
+          <MetaField label="Department">
+            {departmentLabel(request)}
+            {request.departmentNote && (
+              <span className="block text-xs font-normal text-muted-foreground">{request.departmentNote}</span>
+            )}
+          </MetaField>
+          <MetaField label="Plant">
+            <span className="font-mono">{request.plant}</span>
+          </MetaField>
+          <MetaField label="Submitted">{formatInstant(request.issuedAt)}</MetaField>
+          <MetaField label="Lines">{request.lines.length}</MetaField>
+        </dl>
+        <p className="rounded-lg border border-action/30 bg-action/5 px-4 py-2.5 text-sm text-foreground">
+          Type <span className="font-mono font-semibold">{request.requestId}</span>{" "}once into the SAP
+          reservation&rsquo;s header text. SAP copies it to every item&rsquo;s text (SGTXT); do not add /1, /2. Each
+          SAP item is matched to its line by material and plant.
+        </p>
       </section>
 
-      <dl className="flex flex-wrap gap-x-6 gap-y-1 px-1 text-sm">
-        <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">Plant</dt>
-          <dd className="font-mono font-semibold text-foreground">{request.plant}</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">Department</dt>
-          <dd className="font-semibold text-foreground">{departmentLabel(request)}</dd>
-        </div>
-        {request.departmentNote && (
-          <div className="flex gap-1.5">
-            <dt className="text-muted-foreground">Department note</dt>
-            <dd className="font-semibold text-foreground">{request.departmentNote}</dd>
-          </div>
-        )}
-        <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">Requester</dt>
-          <dd className="font-semibold text-foreground">{request.requestedFor || request.requester}</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">Recorded</dt>
-          <dd className="font-semibold text-foreground">
-            {formatInstant(request.issuedAt)}
-          </dd>
-        </div>
-      </dl>
-
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-foreground">Lines</h2>
-          <span className="text-xs text-muted-foreground">
-            Each SAP item is matched to its line by material and plant.
-          </span>
-        </div>
-        <SavingsTotal request={request} />
-        <ul className="flex flex-col gap-3">
-          {request.lines.map((line) => (
-            <li key={line.lineNo}>
-              <LineCard line={line} />
-            </li>
-          ))}
-        </ul>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-base font-semibold text-foreground">Lines</h2>
+        <RequestLinesTable request={request} />
+        <p className="text-xs text-muted-foreground">
+          Saving: what was asked for less what was chosen, at each plant&rsquo;s MBEW price (VERPR ÷ PEINH), an estimate
+          at submit. How it is met uses the stock and open PO the line&rsquo;s session showed on the day.
+        </p>
       </section>
 
       {request.skipped.length > 0 && (
@@ -145,7 +119,6 @@ export function RequestSummary({ requestId }: { requestId: string }) {
       <LiveLinks request={request} onSimulated={reload} />
 
       <div className="flex flex-wrap items-center gap-2 [&_[data-slot=button]]:min-h-11">
-        <DownloadMenu onDownload={(format) => downloadRequest(request, format)} />
         <Link href="/assistant/requests/new" className={cn(buttonVariants({ size: "lg" }), "min-h-11 px-4 font-semibold")}>
           New request
         </Link>
@@ -207,202 +180,11 @@ function LiveLinks({ request, onSimulated }: { request: ApiRequest; onSimulated:
   )
 }
 
-function plain(value: string | null): string {
-  if (value === null) return "—"
-  const n = Number(value)
-  return Number.isFinite(n) ? String(n) : value
-}
-
-type Tone = "action" | "healthy" | "caution" | "muted"
-
-const EDGE: Record<Tone, string> = {
-  action: "before:bg-action",
-  healthy: "before:bg-success",
-  caution: "before:bg-notice",
-  muted: "before:bg-muted-foreground/40",
-}
-
-const PILL: Record<Tone, string> = {
-  action: "bg-action/10 text-action",
-  healthy: "bg-success/10 text-success",
-  caution: "bg-notice-tint text-notice-ink",
-  muted: "bg-muted text-muted-foreground",
-}
-
-/**
- * The decision in a few words, with a pill saying how it relates to the advice.
- * Read only from the line's recorded fields -- the full sentence is underneath.
- */
-function decisionOf(line: ApiRequestLine): { headline: string; pill: string; tone: Tone } {
-  if (line.flow === "i08") {
-    if (line.decision === "use_existing") return { headline: "Used the existing unit", pill: "No new unit needed", tone: "healthy" }
-    return line.justification
-      ? { headline: "New unit", pill: "Justified", tone: "caution" }
-      : { headline: "New unit", pill: "None in stock", tone: "action" }
-  }
-  if (line.decision === "not_needed") return { headline: "Not needed", pill: "Nothing reserved", tone: "muted" }
-  const headline = `Procure ${plain(line.plannedQuantity)}`
-  // The saving carries the suggestion as shown; the suggestion record's is
-  // capped at the plan, so a quantity below it would read as "suggested".
-  const shown = line.saving ? line.saving.suggestedQuantity : line.suggestedQuantity
-  if (shown === null) return { headline, pill: "No suggestion possible", tone: "caution" }
-  const planned = Number(line.plannedQuantity)
-  const suggested = Number(shown)
-  if (planned === suggested) return { headline, pill: "Suggested quantity", tone: "action" }
-  return {
-    headline,
-    pill: planned < suggested ? `Below the suggested ${plain(shown)}` : `Above the suggested ${plain(shown)}`,
-    tone: "caution",
-  }
-}
-
-/** The request's total saving from quantity suggestions, when there is one. */
-function SavingsTotal({ request }: { request: ApiRequest }) {
-  const total = requestSavings(request)
-  if (total.units === 0) return null
+function MetaField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-success/30 bg-success/5 px-4 py-3 text-sm">
-      <PiggyBank className="size-5 text-success" aria-hidden />
-      <span className="font-semibold text-foreground">
-        Quantity suggestions saved {total.units} unit{total.units === 1 ? "" : "s"}
-        {total.value > 0 && ` · ${formatZAR(total.value)}`}
-      </span>
-      <span className="text-xs text-muted-foreground">
-        What was asked for less what was locked, at each plant&rsquo;s MBEW price (VERPR ÷ PEINH). An estimate at submit.
-        {total.unpriced > 0 && ` ${total.unpriced} line${total.unpriced === 1 ? " has" : "s have"} no price.`}
-      </span>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-semibold break-words text-foreground">{children}</dd>
     </div>
-  )
-}
-
-function Pill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return (
-    <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold", PILL[tone])}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current" />
-      {children}
-    </span>
-  )
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-    </div>
-  )
-}
-
-/** One line of the request as a card: what it is, what was decided, and whether SAP has linked it. */
-/**
- * A repairable line's condition declaration, as the session trace words it.
- * "Not declared" only when the backend says so: an older one sends nothing.
- */
-function LineDeclaration({ line }: { line: ApiRequestLine }) {
-  if (line.declaration === undefined) return <span className="text-sm text-muted-foreground">—</span>
-  if (line.declaration === null) return <span className="text-sm text-muted-foreground">Not declared</span>
-  const d = declarationViewOf(line.declaration)
-  return (
-    <>
-      <Chip tone={d.assessment === "Repairable" ? "ready" : "warn"}>{d.assessment}</Chip>
-      <span className="text-sm font-semibold text-foreground">
-        {d.quantity} unit{d.quantity === "1" ? "" : "s"} · {d.fault}
-      </span>
-      <span className="text-sm text-muted-foreground">Declared by {d.name}</span>
-    </>
-  )
-}
-
-function LineCard({ line }: { line: ApiRequestLine }) {
-  const procured = line.flow === "i13" && line.decision === "proceed"
-  const decision = decisionOf(line)
-  return (
-    <article
-      className={cn(
-        "relative overflow-hidden rounded-xl border border-border bg-card before:absolute before:inset-y-0 before:left-0 before:w-1",
-        EDGE[decision.tone]
-      )}
-    >
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-3 pr-4 pl-5">
-        <Link
-          href={`/assistant/sessions/${line.sessionId}`}
-          className="font-mono text-sm font-semibold tracking-wider text-action hover:underline"
-          title="Open this line's full conversation record"
-        >
-          {line.reference}
-        </Link>
-        <span className="font-mono text-sm font-semibold text-foreground">{line.materialId}</span>
-        <span className="min-w-0 text-sm text-foreground">
-          {line.materialDescription ?? <span className="text-muted-foreground italic">No description</span>}
-        </span>
-        <span className="text-xs text-muted-foreground">Plant {line.plant}</span>
-        <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Chip tone="warn">{line.flow === "i13" ? "OAR" : "Repairable"}</Chip>
-          {line.linkedReservations.length === 0 ? (
-            <Chip tone="muted">Not linked yet</Chip>
-          ) : (
-            line.linkedReservations.map((link) => (
-              <Chip
-                key={`${link.reservationNumber}-${link.reservationItem}`}
-                tone={link.note ? "warn" : "ready"}
-                title={`SGTXT "${link.sgtxt}"${link.note ? ` · ${link.note}` : ""}`}
-              >
-                SAP {link.reservationNumber}/{link.reservationItem}
-              </Chip>
-            ))
-          )}
-        </span>
-      </header>
-      <div className="grid gap-5 py-4 pr-4 pl-5 md:grid-cols-3">
-        <Field label="Decision">
-          <span className={cn("text-2xl font-semibold tracking-tight", isDeclined(line) && decision.tone === "muted" ? "text-muted-foreground" : "text-foreground")}>
-            {decision.headline}
-          </span>
-          <Pill tone={decision.tone}>{decision.pill}</Pill>
-          <span className="text-sm text-muted-foreground">{outcomeSentence(line)}</span>
-          {savingSentence(line) && (
-            <span
-              className={cn(
-                "inline-flex w-fit items-center gap-1 text-sm font-semibold",
-                Number(line.saving?.unitsSaved ?? 0) > 0 ? "text-success" : "text-muted-foreground"
-              )}
-            >
-              <PiggyBank className="size-4" aria-hidden />
-              {savingSentence(line)}
-            </span>
-          )}
-        </Field>
-        {/* A window and a purpose belong to an OAR plan; a repairable line shows
-            the declaration made on it in their place (4-Nov-2026). */}
-        {line.flow === "i13" ? (
-          <Field label="Window and purpose">
-            {procured ? (
-              <>
-                <span className="text-sm font-semibold text-foreground">
-                  {formatDate(line.windowStart)} – {formatDate(line.windowEnd)}
-                </span>
-                <span className="text-sm text-muted-foreground">{line.purpose}</span>
-              </>
-            ) : (
-              <span className="text-sm text-muted-foreground">Not asked for this line</span>
-            )}
-          </Field>
-        ) : (
-          <Field label="Declaration">
-            <LineDeclaration line={line} />
-          </Field>
-        )}
-        <Field label="Reason given">
-          {line.justification ? (
-            <>
-              <Chip tone="warn">{reasonLabel(line.justification.reasonCategory)}</Chip>
-              <span className="text-sm text-muted-foreground">{line.justification.freeText}</span>
-            </>
-          ) : (
-            <span className="text-sm text-muted-foreground">None given</span>
-          )}
-        </Field>
-      </div>
-    </article>
   )
 }

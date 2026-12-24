@@ -68,6 +68,7 @@ import {
 import {
   createdDatesMissing,
   createdRangeQuery,
+  poCreatedRangeQuery,
   requiredRangeQuery,
 } from "@/features/initiative-13/utils/created-range"
 import { grniAgeBand } from "@/features/initiative-13/utils/grni-ageing"
@@ -197,9 +198,12 @@ export type ProcurementLedgerFilters = LedgerFilters & {
   document?: string
   /** `yes` / `no` from the URL: lines a reservation raised, or the rest. */
   reservationCreated?: string
-  /** `YYYY-MM-DD` from the URL: the PR's date, or the PO's for a PO with no PR. */
+  /** `YYYY-MM-DD` from the URL: PR created at (EBAN-BADAT). */
   createdFrom?: string
   createdTo?: string
+  /** `YYYY-MM-DD` from the URL: PO created at (EKKO-AEDAT), 24 Dec 2026. */
+  poCreatedFrom?: string
+  poCreatedTo?: string
 }
 
 export type LiveLedger = Capped<UtilisationLedgerEntry> & {
@@ -231,6 +235,7 @@ export async function loadLiveLedger(
     hasReservation:
       filters.reservationCreated === "yes" ? true : filters.reservationCreated === "no" ? false : undefined,
     ...createdRangeQuery(filters.createdFrom, filters.createdTo),
+    ...poCreatedRangeQuery(filters.poCreatedFrom, filters.poCreatedTo),
   }
   const [{ items: rows, total, headers }, counts] = await Promise.all([
     getI13LedgerList({ ...scope, ...pageRequest(paging) }),
@@ -405,8 +410,13 @@ export async function loadLiveUsagePatterns(
 
 export type LiveReservationLedger = Capped<ReservationLedgerRow> & {
   plantOptions: string[]
-  /** Rows fetched whose item text names an assistant session — one page when paged. */
-  linkedCount: number
+  /**
+   * Reservation items whose item text names an assistant session, over every
+   * row the filters match -- not the page (user review, 24 Dec 2026: the card
+   * read 0 while the total counted the whole year). Null when it could not be
+   * counted; the card then says so.
+   */
+  linkedCount: number | null
   /** A created-date range was asked for, and the served data holds no created dates yet. */
   createdDatesMissing: boolean
 }
@@ -464,23 +474,35 @@ export async function loadLiveReservationLedger(
   filters: ReservationLedgerFilters = {},
   paging?: Paging
 ): Promise<LiveReservationLedger> {
-  const { items: rows, total, headers } = await getI13ReservationLedgerList({
+  const ai = aiQuery(filters.origin)
+  const query = {
     plant: filters.plant || undefined,
     material: filters.material || undefined,
     sessionId: filters.session || undefined,
     reservationNumber: reservationNumberOf(filters.reservation),
     lifecycleStatus: reservationStatusQuery(filters.reservationStatus, filters.issued),
-    ai: aiQuery(filters.origin),
     ...createdRangeQuery(filters.createdFrom, filters.createdTo),
     ...requiredRangeQuery(filters.requiredFrom, filters.requiredTo),
     source: filters.source || undefined,
     verdict: filters.source ? filters.verdict || undefined : undefined,
-    ...pageRequest(paging),
-  })
+  }
+  // The assistant ones among every match: the same filters with AI only, one
+  // row asked for, the count read from X-Total-Count. Not needed when the
+  // AI / Non-AI filter already decides it.
+  const [{ items: rows, total, headers }, linkedTotal] = await Promise.all([
+    getI13ReservationLedgerList({ ...query, ai, ...pageRequest(paging) }),
+    ai === undefined
+      ? getI13ReservationLedgerList({ ...query, ai: true, limit: 1, offset: 0 }).then(
+          (r) => r.total ?? null,
+          () => null
+        )
+      : Promise.resolve(null),
+  ])
+  const linkedCount = ai === false ? 0 : ai === true ? (total ?? rows.length) : linkedTotal
   return {
     ...cap(rows, total),
     plantOptions: plantsOf(rows),
-    linkedCount: rows.filter((r) => r.sessionId).length,
+    linkedCount,
     createdDatesMissing: createdDatesMissing(headers),
   }
 }
