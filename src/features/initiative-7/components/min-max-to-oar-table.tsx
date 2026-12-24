@@ -22,10 +22,10 @@ const CONFIDENCE_TONE: Record<ReverseConfidenceCode, "success" | "warning" | "da
   low: "danger",
 }
 
-// Relative column weights: chevron, Material, Plant, Criticality, Consumption (12 Month), Stock value, OAR conversion,
+// Relative column weights: chevron, Material Number, Material Description, Plant, Criticality, Consumption (12 Month), Stock value, OAR conversion,
 // Confidence. Everything else about a material (movements, history, lead time, stock, ROP / max stock, unit price) is in
 // the row that opens when it is clicked.
-const WIDTHS = [3, 21, 12, 11, 19, 12, 13, 9]
+const WIDTHS = [3, 10, 20, 11, 10, 17, 11, 12, 8]
 const COLUMN_COUNT = WIDTHS.length
 
 const MUTED = <span className="text-muted-foreground">—</span>
@@ -69,12 +69,13 @@ export function MinMaxToOarTable({
   // One row open at a time; clicking it again closes it. The key is the material-plant.
   const [openKey, setOpenKey] = useState<string | null>(null)
   return (
-    <div className={cn("rounded-xl border border-border transition-opacity", loading && "opacity-60")} aria-busy={loading}>
+    <div className={cn("rounded-xl border border-border [--frozen-bg:var(--page)] transition-opacity", loading && "opacity-60")} aria-busy={loading}>
       <StickyScrollTable widths={WIDTHS} minWidth={COLUMN_COUNT * 130} wrapCells>
         <TableHeader>
           <TableRow>
             <TableHead className="w-8" />
-            <TableHead>Material</TableHead>
+            <TableHead data-frozen-column>Material Number</TableHead>
+            <TableHead>Material Description</TableHead>
             <TableHead>Plant</TableHead>
             <TableHead>Criticality</TableHead>
             <TableHead title="Net units issued in the latest 12 months the rule counts, how many issues that was, and in how many of the 12 months it was used">
@@ -110,14 +111,15 @@ export function MinMaxToOarTable({
                   <ChevronRight className="size-4 text-muted-foreground" />
                 )}
               </TableCell>
+              <TableCell data-frozen-column className="font-medium whitespace-nowrap text-foreground">
+                {row.material}
+              </TableCell>
               <TableCell>
-                <span className="block truncate font-medium text-foreground" title={row.material}>
-                  {row.material}
-                </span>
-                {row.description && (
-                  <span className="block truncate text-[11px] text-muted-foreground" title={row.description}>
-                    {row.description}
-                  </span>
+                {/* The whole description, wrapped onto more lines rather than cut off with "...". */}
+                {row.description ? (
+                  <span className="block break-words whitespace-normal text-foreground">{row.description}</span>
+                ) : (
+                  MUTED
                 )}
               </TableCell>
               <TableCell className="text-muted-foreground">{sapPlantName(row.plant)}</TableCell>

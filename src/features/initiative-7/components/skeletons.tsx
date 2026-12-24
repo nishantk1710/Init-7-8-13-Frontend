@@ -244,7 +244,7 @@ function CriticalityReportsShape() {
         ))}
       </div>
       <SkeletonCard className="flex flex-col gap-3 p-4">
-        <SkeletonTable rows={8} columns={5} pagination={false} />
+        <SkeletonTable rows={8} columns={6} pagination={false} />
       </SkeletonCard>
     </>
   )

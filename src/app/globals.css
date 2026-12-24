@@ -703,7 +703,8 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background-color: var(--background);
+  /* A table on the grey page sets --frozen-bg to that grey, so its frozen column matches the rest of the row. */
+  background-color: var(--frozen-bg, var(--background));
 }
 
 /* TableRow tints a hovered, focused or open row with a translucent muted,
@@ -713,7 +714,7 @@ tr:hover > [data-frozen-column],
 tr:focus-visible > [data-frozen-column],
 tr[aria-expanded="true"] > [data-frozen-column],
 tr:has([aria-expanded="true"]) > [data-frozen-column] {
-  background-color: color-mix(in srgb, var(--muted) 50%, var(--background));
+  background-color: color-mix(in srgb, var(--muted) 50%, var(--frozen-bg, var(--background)));
 }
 
 tr[data-state="selected"] > [data-frozen-column] {

@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react"
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Minus, TriangleAlert } from "lucide-react"
 
 import { ConsumptionCell } from "@/features/initiative-7/components/consumption-cell"
-import { MaterialIdentity } from "@/components/shared/material-identity"
 import { RiskBadge } from "@/components/shared/risk-badge"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
@@ -28,7 +27,7 @@ import { hasRealCircuit } from "@/features/initiative-7/utils/circuit"
 import { recommendedForDisplay } from "@/features/initiative-7/utils/safety-stock-display"
 import { sortByValueChangeDirection, valueChangeView, type ValueChangeSort } from "@/features/initiative-7/utils/value-change"
 
-const COLUMN_COUNT = 12 // every column, with the optional Circuit, Confidence and Min-Max conversion ones counted
+const COLUMN_COUNT = 13 // every column, with the optional Circuit, Confidence and Min-Max conversion ones counted
 
 const CONFIDENCE_TONE = {
   Low: "warning",
@@ -257,13 +256,14 @@ export function RecommendationReviewTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-border">
+      <div className="rounded-xl border border-border [--frozen-bg:var(--page)]">
         <StickyScrollTable
           widths={[
             3,
-            16,
+            11,
+            17,
             9,
-            15,
+            22,
             15,
             ...(showCircuit ? [7] : []),
             8,
@@ -279,7 +279,8 @@ export function RecommendationReviewTable({
           <TableHeader>
             <TableRow>
               <TableHead className="w-8" />
-              <TableHead>Material</TableHead>
+              <TableHead data-frozen-column>Material Number</TableHead>
+              <TableHead>Material Description</TableHead>
               <TableHead>Plant</TableHead>
               <TableHead>Criticality - Demand pattern</TableHead>
               <TableHead title="Net units issued in the latest 12 months, how many issues that was, and in how many of the 12 months it was used">
@@ -360,14 +361,25 @@ export function RecommendationReviewTable({
                         <ChevronRight className="size-4 text-muted-foreground" />
                       )}
                     </TableCell>
+                    <TableCell data-frozen-column className="font-medium whitespace-nowrap text-foreground">
+                      {rec.material.materialCode}
+                    </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <MaterialIdentity material={rec.material} />
+                      {/* The whole description, wrapped onto more lines rather than cut off with "...". The risk flag
+                          sits in this cell, ahead of the text, so it never spills over the number beside it. */}
+                      <div className="flex items-start gap-1.5">
                         {atRisk && (
                           <TriangleAlert
-                            className="size-3.5 shrink-0 text-warning"
+                            className="mt-0.5 size-3.5 shrink-0 text-warning"
                             aria-label="Flagged for stockout risk"
                           />
+                        )}
+                        {rec.material.description && rec.material.description !== rec.material.materialCode ? (
+                          <span className="min-w-0 break-words whitespace-normal text-foreground">
+                            {rec.material.description}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </div>
                     </TableCell>
@@ -375,8 +387,8 @@ export function RecommendationReviewTable({
                       {sapPlantName(rec.plantId)}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <StatusBadge tone="default" className="h-auto min-h-5 max-w-full py-0.5 leading-tight whitespace-normal">
+                      <div className="flex flex-nowrap items-center gap-1">
+                        <StatusBadge tone="default" className="whitespace-nowrap">
                           {segmentLabel(rec)}
                         </StatusBadge>
                         {rec.demandType === "Declining" && <StatusBadge tone="warning">Declining</StatusBadge>}
