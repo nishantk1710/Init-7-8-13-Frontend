@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  poCreatedRangeQuery,
   createdDatesMissing,
   createdRangeQuery,
   isoDay,
-  monthOf,
-  monthRange,
   periodText,
   quickRange,
   quickRangeOf,
@@ -58,22 +57,13 @@ describe("createdDatesMissing", () => {
   })
 })
 
-describe("month and year picks (user review, Dec 2026)", () => {
+describe("quick picks (user review, Dec 2026)", () => {
   it("covers the whole of last month, this year so far and all of last year", () => {
     expect(quickRange("lastMonth", "2026-12-18")).toEqual({ createdFrom: "2026-11-01", createdTo: "2026-11-30" })
     expect(quickRange("lastMonth", "2027-01-05")).toEqual({ createdFrom: "2026-12-01", createdTo: "2026-12-31" })
     expect(quickRange("lastMonth", "2028-03-01")).toEqual({ createdFrom: "2028-02-01", createdTo: "2028-02-29" })
     expect(quickRange("thisYear", "2026-12-18")).toEqual({ createdFrom: "2026-01-01", createdTo: "2026-12-18" })
     expect(quickRange("lastYear", "2026-12-18")).toEqual({ createdFrom: "2025-01-01", createdTo: "2025-12-31" })
-  })
-
-  it("turns a picked month into its first and last day, and reads it back", () => {
-    expect(monthRange("2026-02")).toEqual({ createdFrom: "2026-02-01", createdTo: "2026-02-28" })
-    expect(monthRange("2026-13")).toBeUndefined()
-    expect(monthRange("")).toBeUndefined()
-    expect(monthOf({ createdFrom: "2026-02-01", createdTo: "2026-02-28" })).toBe("2026-02")
-    expect(monthOf({ createdFrom: "2026-02-01", createdTo: "2026-02-27" })).toBeUndefined()
-    expect(monthOf({})).toBeUndefined()
   })
 })
 
@@ -105,5 +95,16 @@ describe("periodText: the period a Ledger card counts", () => {
 
   it("ignores a required-by range where the tab does not filter on it", () => {
     expect(periodText({ requiredFrom: "2027-01-01" }, CREATED)).toMatch(/^All dates/)
+  })
+})
+
+describe("poCreatedRangeQuery: Procurement lines' PO created at (24 Dec 2026)", () => {
+  it("puts a reversed pair right and names it for the PO range", () => {
+    expect(poCreatedRangeQuery("2026-12-31", "2026-12-01")).toEqual({ poCreatedFrom: "2026-12-01", poCreatedTo: "2026-12-31" })
+    expect(poCreatedRangeQuery(undefined, undefined)).toEqual({ poCreatedFrom: undefined, poCreatedTo: undefined })
+  })
+
+  it("is named in the period a card counts", () => {
+    expect(periodText({ poCreatedFrom: "2026-12-01" }, "PR created at", undefined, "PO created at")).toMatch(/PO created at/)
   })
 })

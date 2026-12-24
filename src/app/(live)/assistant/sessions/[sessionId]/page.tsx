@@ -6,6 +6,7 @@ import { SessionNotFoundNotice } from "@/components/assistant/routing-notice"
 import { SessionDownloadMenu } from "@/components/assistant/session-download-menu"
 import { BackToSessions, SessionLoadError, SessionTrace } from "@/components/assistant/session-trace"
 import { getSession } from "@/lib/api/assistant"
+import { getRequest, type ApiRequestLine } from "@/lib/api/assistant-requests"
 import { ApiError } from "@/lib/api/client"
 import { getSessionJob, type ApiSessionJob } from "@/lib/api/i8"
 import { sessionJobView, type SessionJobView } from "@/lib/assistant/session-job"
@@ -61,6 +62,17 @@ export default async function AssistantSessionPage({
     jobView = sessionJobView(job)
   }
 
+  // OAR sessions on a request: the line's quantities, choice and saving as
+  // recorded at submit, for the decision (Session A, 24 Dec 2026). Any
+  // failure leaves the decision to the plan; the page still loads.
+  let requestLine: ApiRequestLine | null = null
+  if (trace?.flow === "i13" && trace.requestId) {
+    const sessionOf = trace.sessionId
+    requestLine = await getRequest(trace.requestId)
+      .then((request) => request.lines.find((line) => line.sessionId === sessionOf) ?? null)
+      .catch(() => null)
+  }
+
   return (
     <div className="nav-blue-scope min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
       <div className="mx-auto flex max-w-6xl flex-col gap-5">
@@ -76,7 +88,7 @@ export default async function AssistantSessionPage({
 
         {notFound !== null && <SessionNotFoundNotice sessionId={sessionId} message={notFound} />}
         {loadError !== null && <SessionLoadError message={loadError} />}
-        {trace !== null && <SessionTrace trace={trace} job={jobView} />}
+        {trace !== null && <SessionTrace trace={trace} job={jobView} requestLine={requestLine} />}
       </div>
     </div>
   )

@@ -171,9 +171,10 @@ export function UtilizationLedgerTable({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Details, Material, PO / PR, PR created on, PR created by, Received,
-          Procurement. The two PR columns joined on 8 Dec 2026. */}
-      <DataTable className={FITTED_TABLE} widths={[5, 24, 17, 11, 11, 18, 14]} minWidth={980}>
+      {/* Details, Material, PO / PR, PR created at, PR created by, PO created
+          at, Received, Procurement. The two PR columns joined on 8 Dec 2026;
+          PO created at on 24 Dec 2026, with its own filter. */}
+      <DataTable className={FITTED_TABLE} widths={[5, 21, 15, 10, 11, 10, 15, 13]} minWidth={1060}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-12">
@@ -181,8 +182,9 @@ export function UtilizationLedgerTable({
             </TableHead>
             <ColumnHead source="material">Material</ColumnHead>
             <ColumnHead source="poPr">PO / PR</ColumnHead>
-            <ColumnHead source="prCreatedOn">PR created on</ColumnHead>
+            <ColumnHead source="prCreatedOn">PR created at</ColumnHead>
             <ColumnHead source="prCreatedBy">PR created by</ColumnHead>
+            <ColumnHead source="poCreatedOn">PO created at</ColumnHead>
             <ColumnHead source="received" note="Quantity received, with the goods-receipt date (EKBE-BUDAT) underneath">Received</ColumnHead>
             <ColumnHead source="procurement">Procurement</ColumnHead>
           </TableRow>
@@ -253,6 +255,15 @@ export function UtilizationLedgerTable({
                         2026); the code alone where SAP names no such user. */}
                     <PrCreatorCell entry={entry} />
                   </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {entry.poCreatedOn ? (
+                      <span className="text-sm text-foreground" title="When the purchase order was created (EKKO-AEDAT)">
+                        {formatApiDate(entry.poCreatedOn)}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">{entry.poNumber ? "Not recorded" : "No PO yet"}</span>
+                    )}
+                  </TableCell>
                   {/* The quantity sits on top only when something arrived:
                       underneath, the date cell already says "No PO yet" or
                       "Not delivered" -- a label where the backend recorded
@@ -272,7 +283,7 @@ export function UtilizationLedgerTable({
                 </TableRow>
                 <TableRow className="hover:bg-transparent">
                   <TableCell className="p-0" />
-                  <TableCell colSpan={6} className="p-0">
+                  <TableCell colSpan={7} className="p-0">
                     <div
                       className={cn(
                         "grid transition-[grid-template-rows] duration-300 ease-out",

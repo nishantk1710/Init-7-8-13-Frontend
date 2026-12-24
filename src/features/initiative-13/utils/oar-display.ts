@@ -103,7 +103,7 @@ export function relativeDue(dueAt: string, now: Date = new Date()): { label: str
 // ---------------------------------------------------------------- journey
 
 export type JourneyStep = {
-  key: "reservation" | "pr" | "po" | "gr"
+  key: "reservation" | "pr" | "po" | "gr" | "closed"
   label: string
   reached: boolean
   /** The document or date behind the step, or why it is not reached. */
@@ -189,14 +189,34 @@ export function journeySteps(entry: UtilisationLedgerEntry): JourneyStep[] {
     ],
     ["gr", "Goods receipt", dateRange(entry.firstGrDate, entry.latestGrDate), "No goods receipt yet", null, null],
   ]
-  return rows.filter(([key]) => !(directPo && key === "pr")).map(([key, label, detail, missing, created, by]) => ({
-    key,
-    label,
-    reached: detail !== null,
-    detail: detail ?? missing,
-    date: created ? formatApiDate(created) : null,
-    by: by?.trim() || null,
-  }))
+  const steps: JourneyStep[] = rows
+    .filter(([key]) => !(directPo && key === "pr"))
+    .map(([key, label, detail, missing, created, by]) => ({
+      key,
+      label,
+      reached: detail !== null,
+      detail: detail ?? missing,
+      date: created ? formatApiDate(created) : null,
+      by: by?.trim() || null,
+    }))
+  // A line SAP closed (EKPO-ELIKZ delivery completed, or LOEKZ) ends there,
+  // received or not (user review, 24 Dec 2026): nothing more will come, so
+  // the timeline says so instead of waiting on a goods receipt.
+  if (entry.procurementStatus === "CLOSED") {
+    steps.push({ key: "closed", label: "Closed in SAP", reached: true, detail: closedDetail(entry), date: null, by: null })
+  }
+  return steps
+}
+
+/** "No more will be delivered · 2 of 6 received", or without the count where SAP gave no ordered quantity. */
+export function closedDetail(entry: Pick<UtilisationLedgerEntry, "receivedQuantity" | "orderedQuantity" | "unit">): string {
+  const unit = entry.unit ? ` ${entry.unit}` : ""
+  const received = entry.receivedQuantity ?? 0
+  const count =
+    entry.orderedQuantity != null
+      ? `${received.toLocaleString("en-ZA")} of ${entry.orderedQuantity.toLocaleString("en-ZA")}${unit} received`
+      : `${received.toLocaleString("en-ZA")}${unit} received`
+  return `No more will be delivered · ${count}`
 }
 
 /**

@@ -1,12 +1,14 @@
 import Link from "next/link"
-import { ChevronLeft, Info, TriangleAlert } from "lucide-react"
+import { CheckCircle2, ChevronLeft, Info, PiggyBank, TriangleAlert } from "lucide-react"
 
 import { AssessmentCard, AssessmentCaveats } from "@/components/assistant/assessment-card"
 import { OutcomeChip, TonePill } from "@/components/assistant/session-chips"
 import { Chip, CopyReferenceButton } from "@/components/assistant/request/request-parts"
 import { UatReservationTools } from "@/components/assistant/uat-reservation-tools"
 import type { ApiPlan, ApiQuantitySuggestion, SessionTraceResponse } from "@/lib/api/assistant"
-import { factsCaveats, factsHeadline, isI08Facts } from "@/lib/api/assistant-facts"
+import { factsCaveats, factsHeadline, isI08Facts, isI13Facts, type I13Facts } from "@/lib/api/assistant-facts"
+import type { ApiRequestLine } from "@/lib/api/assistant-requests"
+import { sessionDecisionView, type DecisionOption } from "@/lib/assistant/session-decision"
 import { flowLabel } from "@/lib/assistant/flow-labels"
 import { needDateAdviceOf } from "@/lib/assistant/i08-facts-format"
 import { departmentText } from "@/lib/assistant/request/record"
@@ -39,6 +41,10 @@ import { formatInstant, formatWindow, planStatusLabel, sessionIdentity } from "@
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
 import { cn } from "@/lib/utils"
 
+/** Rands with cents: a unit price and a saving are quoted to the cent (R 2,725.20). */
+const rand = (amount: number) =>
+  `R ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
 /**
  * One session and everything it produced, for both initiatives.
  *
@@ -63,11 +69,17 @@ import { cn } from "@/lib/utils"
 export function SessionTrace({
   trace,
   job = null,
+  requestLine = null,
 }: {
   trace: SessionTraceResponse
   /** The job behind a repairable session; null for OAR or when it could not be read. */
   job?: SessionJobView | null
+  /** An OAR session's line on its request: the quantities, choice and saving recorded at submit. */
+  requestLine?: ApiRequestLine | null
 }) {
+  if (trace.flow === "i13" && isI13Facts(trace.assessment)) {
+    return <OarSession trace={trace} facts={trace.assessment} requestLine={requestLine} />
+  }
   const identity = sessionIdentity(trace)
   const reference = referenceInstruction(identity)
   const typedName = trace.requestedFor
@@ -167,6 +179,184 @@ export function SessionTrace({
   )
 }
 
+/**
+ * A past OAR session (user review, 24 Dec 2026, "Session A"): the reference,
+ * who and what for, the figures from SAP on the day, the decision -- needed,
+ * suggested, reserved, the choice taken with how it is met and its new PR
+ * cost, the one not taken, the saving -- then what happened next in SAP. The
+ * assistant's full answer and the conversation stay one click away, so
+ * nothing recorded is lost and nothing is said twice.
+ */
+function OarSession({
+  trace,
+  facts,
+  requestLine,
+}: {
+  trace: SessionTraceResponse
+  facts: I13Facts
+  requestLine: ApiRequestLine | null
+}) {
+  const identity = sessionIdentity(trace)
+  const reference = referenceInstruction(identity)
+  const typedName = trace.requestedFor
+  const suggestion = trace.quantitySuggestions[0]
+  const plan = trace.plans[0] ?? null
+  const pairs = readableTurns(trace.turns, {
+    suggestedQuantity: suggestion?.suggestedQuantity ?? null,
+    requestedQuantity: suggestion?.requestedQuantity ?? null,
+  })
+  const reasons = reasonViews(trace.justifications, typedName)
+  const linked = linkedInSapView({ flow: trace.flow, sessionId: trace.sessionId, linked: trace.linkedReservations, job: null })
+  const decision = sessionDecisionView({
+    facts,
+    saving: requestLine?.saving,
+    plannedQuantity: requestLine?.plannedQuantity ?? plan?.plannedQuantity,
+  })
+  const price = decision.unitPrice
+  return (
+    <div className="flex flex-col gap-6">
+      <ReferenceBox trace={trace} reference={reference} />
+      <Summary trace={trace} plan={plan} hideDecision />
+
+      <section aria-label="On the day" className="flex flex-col gap-2">
+        <h2 className="text-base font-semibold text-foreground">
+          On the day <span className="font-normal text-muted-foreground">· figures from SAP, {formatInstant(trace.issuedAt)}</span>
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <Tile label="Stock on hand">{formatQuantity(facts.stockOnHand ?? "0")}</Tile>
+          <Tile label="Open PO">{formatQuantity(facts.openPoQuantity ?? "0")}</Tile>
+          <Tile label="Unit price (MBEW)" tone="action">
+            {price === null ? <span className="text-sm text-muted-foreground">No price</span> : rand(price)}
+          </Tile>
+          <Tile label="Use per month">
+            {facts.averageMonthlyConsumption === null ? (
+              <span className="text-sm text-muted-foreground">No issues</span>
+            ) : (
+              formatQuantity(facts.averageMonthlyConsumption)
+            )}
+          </Tile>
+          <Tile label="Last issue">
+            {facts.daysSinceLastIssue === null ? (
+              <span className="text-sm text-muted-foreground">Never issued</span>
+            ) : (
+              <span className="text-xl">{facts.daysSinceLastIssue} days ago</span>
+            )}
+          </Tile>
+        </dl>
+      </section>
+
+      <section aria-label="The decision" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
+        <h2 className="text-base font-semibold text-foreground">The decision</h2>
+        <dl className="grid grid-cols-3 gap-3">
+          <Tile label="Needed">{decision.needed === null ? "—" : decision.needed}</Tile>
+          <Tile label="Suggested">
+            {decision.suggested === null ? <span className="text-sm text-muted-foreground">No suggestion made</span> : decision.suggested}
+          </Tile>
+          <Tile label="Reserved" tone="success">
+            {decision.reserved === null ? "—" : decision.reserved}
+          </Tile>
+        </dl>
+        {suggestion && <p className="text-sm text-muted-foreground">{readableText(suggestion.suggestionReason)}</p>}
+        {decision.chosen ? (
+          <div className="grid gap-3 lg:grid-cols-2">
+            <OptionBox option={decision.chosen} chosen saved={decision.saved} other={decision.other} price={price} />
+            {decision.other && <OptionBox option={decision.other} chosen={false} price={price} />}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {requestLine
+              ? "Nothing was reserved on this line."
+              : "Recorded before choices were kept: the quantity above is the plan's."}
+          </p>
+        )}
+        {decision.priceNote && <p className="text-xs text-muted-foreground">{decision.priceNote}</p>}
+        {reasons.map((r) => (
+          <ReasonCard key={r.key} reason={r} />
+        ))}
+      </section>
+
+      <section aria-label="What happened next" className="flex flex-col gap-3">
+        <h2 className="text-base font-semibold text-foreground">What happened next</h2>
+        {plan && (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+            <span className="text-muted-foreground">Plan</span>
+            <Chip tone="muted">{planStatusLabel(plan.status)}</Chip>
+            <span className="text-muted-foreground">recorded {formatInstant(plan.capturedAt)}</span>
+          </p>
+        )}
+        <LinkedPanel view={linked} reference={reference.value} hint={reference.instruction} sessionId={trace.sessionId} />
+      </section>
+
+      <details className="group rounded-xl border border-border bg-card">
+        <summary className="cursor-pointer list-none px-5 py-3 text-sm font-semibold text-action">
+          What the assistant showed, and the answers given
+        </summary>
+        <div className="flex flex-col gap-4 border-t border-border p-5">
+          <AssessmentCard facts={trace.assessment} />
+          <AssessmentCaveats facts={trace.assessment} />
+          <Conversation pairs={pairs} />
+        </div>
+      </details>
+    </div>
+  )
+}
+
+/** One choice: its quantity, how it is met, its new PR cost; the one taken in green with the saving. */
+function OptionBox({
+  option,
+  chosen,
+  saved,
+  other,
+  price,
+}: {
+  option: DecisionOption
+  chosen: boolean
+  saved?: { units: number; value: number | null } | null
+  other?: DecisionOption | null
+  price: number | null
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-2 rounded-xl border px-4 py-3",
+        chosen ? "border-success/40 bg-success/5" : "border-border bg-muted/30"
+      )}
+    >
+      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+        {chosen ? <CheckCircle2 aria-hidden className="size-4 text-success" /> : null}
+        {option.label}: {option.quantity}
+        <span className={cn("text-xs font-normal", chosen ? "text-success" : "text-muted-foreground")}>
+          {chosen ? "Chosen" : "Not chosen"}
+        </span>
+      </p>
+      <p className="text-sm text-foreground">{option.formula}</p>
+      <p className="text-sm text-foreground">
+        <b>New PR cost:</b>{" "}
+        {option.newPrCost === null ? (
+          <span className="text-muted-foreground">no price</span>
+        ) : (
+          <>
+            <b>{rand(option.newPrCost)}</b>
+            {price !== null && option.newPr > 0 && (
+              <span className="text-muted-foreground"> ({option.newPr} × {rand(price)})</span>
+            )}
+          </>
+        )}
+      </p>
+      {chosen && saved && saved.units > 0 && (
+        <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-success">
+          <PiggyBank aria-hidden className="size-4" />
+          Saved {saved.value === null ? `${saved.units} units` : rand(saved.value)}
+          <span className="font-normal">
+            · {saved.units} fewer{price !== null ? ` × ${rand(price)}` : ""}
+            {other && ` (New PR ${other.newPr} − ${option.newPr})`}
+          </span>
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** "Answered by SSJ on 27 Oct 2026, 13:04.", or nothing when no question was answered. */
 function answeredBy(trace: SessionTraceResponse, typedName: string | null): string | undefined {
   const first = trace.turns.find((t) => t.answer !== null)
@@ -231,7 +421,16 @@ function ReferenceBox({
 
 // --- 2. the summary -----------------------------------------------------------
 
-function Summary({ trace }: { trace: SessionTraceResponse }) {
+function Summary({
+  trace,
+  plan = null,
+  hideDecision = false,
+}: {
+  trace: SessionTraceResponse
+  plan?: ApiPlan | null
+  /** The OAR layout shows the decision in full below, so not here too. */
+  hideDecision?: boolean
+}) {
   const decision = sessionDecision(trace)
   const declared = trace.flow === "i08" ? declaredState(trace) : null
   return (
@@ -262,14 +461,22 @@ function Summary({ trace }: { trace: SessionTraceResponse }) {
             <span className="block text-xs font-normal text-muted-foreground">{trace.departmentNote}</span>
           )}
         </Fact>
-        <Fact label="Decision">
-          <TonePill tone={decision.tone}>{decision.text}</TonePill>
-        </Fact>
+        {!hideDecision && (
+          <Fact label="Decision">
+            <TonePill tone={decision.tone}>{decision.text}</TonePill>
+          </Fact>
+        )}
         {declared && (
           <Fact label="Faulty unit declared">
             <span className={cn(declared.state !== "yes" && "text-muted-foreground")}>{declared.text}</span>
           </Fact>
         )}
+        {plan && (
+          <Fact label="Needed in">
+            {formatWindow(plan.windowStart, plan.windowEnd) ?? <span className="text-muted-foreground">No window given</span>}
+          </Fact>
+        )}
+        {plan && <Fact label="What it is for">{plan.purpose}</Fact>}
         {/* Older sessions carry the quantity the entry point used to ask for. */}
         {trace.requestedQuantity !== null && (
           <Fact label="Quantity asked for">{formatQuantity(trace.requestedQuantity)}</Fact>
@@ -762,19 +969,23 @@ function Part({
 }
 
 /** A figure in its own tile: a small label over a large number. */
-function Tile({ label, tone, children }: { label: string; tone?: "success"; children: React.ReactNode }) {
+function Tile({ label, tone, children }: { label: string; tone?: "success" | "action"; children: React.ReactNode }) {
   return (
     <div
       className={cn(
         "flex min-w-0 flex-col gap-1 rounded-lg border p-3",
-        tone === "success" ? "border-success/30 bg-success/10" : "border-border bg-muted/30"
+        tone === "success"
+          ? "border-success/30 bg-success/10"
+          : tone === "action"
+            ? "border-action/30 bg-action/5"
+            : "border-border bg-muted/30"
       )}
     >
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "text-2xl leading-tight font-semibold tabular-nums",
-          tone === "success" ? "text-success" : "text-foreground"
+          tone === "success" ? "text-success" : tone === "action" ? "text-action" : "text-foreground"
         )}
       >
         {children}

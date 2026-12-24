@@ -533,9 +533,12 @@ export type LedgerListFilters = {
   document?: string
   /** `true`: lines a reservation raised (RESB-BANFN); `false`: stock refills. */
   hasReservation?: boolean
-  /** Created on or after / on or before (`YYYY-MM-DD`, inclusive): the PR's date, or the PO's for a PO with no PR. */
+  /** PR created at, on or after / on or before (`YYYY-MM-DD`, inclusive): the PR's date (EBAN-BADAT). */
   createdFrom?: string
   createdTo?: string
+  /** PO created at, the same way: the PO's date (EKKO-AEDAT). Its own range since 24 Dec 2026. */
+  poCreatedFrom?: string
+  poCreatedTo?: string
 }
 
 function ledgerFilterQuery(params?: LedgerListFilters) {
@@ -549,6 +552,8 @@ function ledgerFilterQuery(params?: LedgerListFilters) {
     has_reservation: params?.hasReservation === undefined ? undefined : String(params.hasReservation),
     created_from: params?.createdFrom,
     created_to: params?.createdTo,
+    po_created_from: params?.poCreatedFrom,
+    po_created_to: params?.poCreatedTo,
   }
 }
 

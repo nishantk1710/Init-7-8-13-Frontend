@@ -8,6 +8,7 @@ import {
   formatShare,
   idleTone,
   isDirectPo,
+  closedDetail,
   journeySteps,
   journeyStop,
   percentLabel,
@@ -110,6 +111,15 @@ const entry: UtilisationLedgerEntry = {
 }
 
 describe("journeySteps", () => {
+  it("ends at Closed in SAP on a closed line, with what was received, and does not stop at goods receipt", () => {
+    const closed = { ...entry, procurementStatus: "CLOSED" as const, firstGrDate: null, latestGrDate: null, receivedQuantity: 2, orderedQuantity: 6, unit: "EA" }
+    const steps = journeySteps(closed)
+    expect(steps.map((s) => s.key)).toEqual(["reservation", "pr", "po", "gr", "closed"])
+    expect(steps[4].detail).toBe("No more will be delivered · 2 of 6 EA received")
+    expect(journeyStop(steps)).toBeNull()
+    expect(closedDetail({ receivedQuantity: null, orderedQuantity: null, unit: null })).toBe("No more will be delivered · 0 received")
+  })
+
   it("runs from the reservation that raised the PR to goods receipt", () => {
     const steps = journeySteps(entry)
     expect(steps.map((s) => s.key)).toEqual(["reservation", "pr", "po", "gr"])
