@@ -14,8 +14,8 @@ import {
   Zap,
 } from "lucide-react"
 
-import { ChartLoader } from "@/components/shared/chart-loader"
 import { EmptyState } from "@/components/shared/empty-state"
+import { SkeletonTable } from "@/components/shared/page-skeleton"
 import { StickyScrollTable } from "@/components/shared/sticky-scroll-table"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { Button } from "@/components/ui/button"
@@ -44,6 +44,9 @@ import {
 } from "@/features/initiative-7/utils/criticality"
 
 const ALL = "all"
+
+/** The table's columns: material number and description, plant, criticality, classification, stock on hand. */
+const CRITICALITY_TABLE_COLUMNS = 6
 
 /** The search box, the plant and criticality filters, the tier counts and the paged table. */
 export function CriticalityBrowser() {
@@ -191,7 +194,9 @@ export function CriticalityBrowser() {
           }
         />
       ) : !data ? (
-        <ChartLoader label="Loading criticality" className="h-48 w-full" />
+        <div role="status" aria-busy="true" aria-label="Loading criticality">
+          <SkeletonTable rows={10} columns={CRITICALITY_TABLE_COLUMNS} />
+        </div>
       ) : (
         <CriticalityResults data={data} loading={loading} onPageChange={setPage} filtered={filtered} onClear={clear} />
       )}
@@ -228,12 +233,12 @@ export function CriticalityResults({
         />
       ) : (
         <>
-          <div className={cn("rounded-xl border border-border", loading && "opacity-60")}>
-            <StickyScrollTable widths={[14, 28, 18, 14, 12, 14]} minWidth={720} wrapCells>
+          <div className={cn("rounded-xl border border-border [--frozen-bg:var(--page)]", loading && "opacity-60")}>
+            <StickyScrollTable widths={[14, 28, 18, 14, 12, 14]} minWidth={1100} wrapCells>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Material</TableHead>
-                  <TableHead>Description</TableHead>
+                  <TableHead data-frozen-column>Material Number</TableHead>
+                  <TableHead>Material Description</TableHead>
                   <TableHead>Plant</TableHead>
                   <TableHead>Criticality</TableHead>
                   <TableHead>Classification</TableHead>
@@ -265,9 +270,16 @@ export function CriticalityResults({
 function MaterialRow({ row }: { row: CriticalityMaterial }) {
   return (
     <TableRow>
-      <TableCell className="font-medium text-foreground">{row.material}</TableCell>
-      <TableCell className="max-w-80 truncate" title={row.description ?? undefined}>
-        {row.description ?? <span className="text-muted-foreground">—</span>}
+      <TableCell data-frozen-column className="font-medium whitespace-nowrap text-foreground">
+        {row.material}
+      </TableCell>
+      <TableCell>
+        {/* The whole description, wrapped onto more lines rather than cut off with "...". */}
+        {row.description ? (
+          <span className="block break-words whitespace-normal text-foreground">{row.description}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
       </TableCell>
       <TableCell>
         {row.plantName} ({row.plant})

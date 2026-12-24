@@ -193,11 +193,11 @@ describe("the table keeps only the columns that identify and sort a row", () => 
   const table = read(`${I7}/components/min-max-to-oar-table.tsx`)
   const detail = read(`${I7}/components/min-max-to-oar-detail.tsx`)
 
-  it("shows Material, Plant, Criticality, Stock value, OAR conversion and Confidence, behind a chevron column", () => {
-    for (const heading of ["Material", "Plant", "Criticality", "OAR conversion", "Stock value"])
+  it("shows Material Number, Material Description, Plant, Criticality, Stock value, OAR conversion and Confidence, behind a chevron column", () => {
+    for (const heading of ["Material Number", "Material Description", "Plant", "Criticality", "OAR conversion", "Stock value"])
       expect(table, heading).toMatch(new RegExp(`${heading}\\s*</TableHead>`))
     expect(table).toContain("Confidence")
-    expect(table).toContain("const WIDTHS = [3, 21, 12, 11, 19, 12, 13, 9]")
+    expect(table).toContain("const WIDTHS = [3, 10, 20, 11, 10, 17, 11, 12, 8]")
   })
 
   it("adds one Consumption (12 Month) column, between Criticality and Stock value", () => {
