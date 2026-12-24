@@ -16,7 +16,6 @@ import {
   type DashboardFilterState,
 } from "@/features/initiative-7/components/dashboard-filters"
 import { showsSimilarityConfidence } from "@/features/initiative-7/utils/sizing-info"
-import { AdminSizingMethodLine } from "@/features/initiative-7/components/admin-sizing-method-line"
 import { MinMaxToOarWorkspace } from "@/features/initiative-7/components/min-max-to-oar-workspace"
 import { RecommendationTypeToggle } from "@/features/initiative-7/components/recommendation-type-toggle"
 import { isMinMaxToOarView, RECOMMENDATION_TOGGLE_OPTIONS } from "@/features/initiative-7/utils/reverse-conversion-query"
@@ -24,11 +23,6 @@ import { parseRecommendationLink } from "@/features/initiative-7/utils/recommend
 import { MIN_MAX_TO_OAR_TYPE } from "@/features/initiative-7/types/reverse-conversion"
 import { useDebouncedValue } from "@/features/initiative-7/hooks/use-debounced-value"
 import { useLiveRecommendations } from "@/features/initiative-7/hooks/use-live-recommendations"
-import {
-  DEFAULT_EXCEL_CONSUMPTION_MONTHS,
-  ExcelConsumptionWindow,
-  type ExcelConsumptionMonths,
-} from "@/features/initiative-7/components/excel-consumption-window"
 import { fetchRecommendationsExcelBlob } from "@/features/initiative-7/services/i7-api"
 import { ApiError } from "@/lib/api/client"
 import {
@@ -121,16 +115,14 @@ function LiveRecommendationsWorkspace({
   // Export Excel: the filters applied right now (every page of the result), or all generated
   // recommendations when nothing is applied. Built by the backend from the same filter rules as the list.
   const [exportState, setExportState] = useState<"idle" | "preparing">("idle")
-  const [exportMonths, setExportMonths] = useState<ExcelConsumptionMonths>(DEFAULT_EXCEL_CONSUMPTION_MONTHS)
   const [exportError, setExportError] = useState<string | null>(null)
   async function exportExcel() {
     setExportError(null)
     setExportState("preparing")
     try {
-      const { blobUrl, filename } = await fetchRecommendationsExcelBlob({
-        ...exportParamsFromFilters(queryFilters, valueSort),
-        consumptionMonths: exportMonths,
-      })
+      const { blobUrl, filename } = await fetchRecommendationsExcelBlob(
+        exportParamsFromFilters(queryFilters, valueSort),
+      )
       const link = document.createElement("a")
       link.href = blobUrl
       link.download = filename
@@ -212,8 +204,6 @@ function LiveRecommendationsWorkspace({
         showCircuitFilter={hasRealCircuit(data ?? [])}
         mergeCriticalIntoHigh
         actions={
-          <>
-          <ExcelConsumptionWindow value={exportMonths} onChange={setExportMonths} disabled={exportState === "preparing"} />
           <Button
             variant="outline"
             size="sm"
@@ -226,10 +216,8 @@ function LiveRecommendationsWorkspace({
             <Download className="size-3.5" />
             {exportState === "preparing" ? "Preparing Excel…" : "Export Excel"}
           </Button>
-          </>
         }
       />
-      <AdminSizingMethodLine />
       {exportError && (
         <p role="alert" className="text-xs text-destructive">
           {exportError}

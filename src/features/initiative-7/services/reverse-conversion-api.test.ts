@@ -32,10 +32,6 @@ describe("the query string", () => {
     expect(toReverseQueryString({})).toBe("")
   })
 
-  it("sends the Excel consumption window as consumption_months", () => {
-    expect(toReverseQueryString({ consumptionMonths: 24 })).toBe("?consumption_months=24")
-  })
-
   it("uses the backend's parameter names and leaves out what is unset", () => {
     const query = toReverseQueryString({
       category: "recommended_for_oar",
