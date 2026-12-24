@@ -22,6 +22,8 @@ export interface ReverseListParams {
   search?: string
   /** Calculate as of this complete month, YYYY-MM. Omitted: the server's own anchor. */
   anchor?: string
+  /** Excel export only: the months (6, 12 or 24) the file's Consumption column covers. */
+  consumptionMonths?: number
   page?: number
   pageSize?: number
 }
@@ -38,6 +40,7 @@ export function toReverseQueryString(params: ReverseListParams): string {
   if (params.leadTimeBucket) search.set("lead_time_bucket", params.leadTimeBucket)
   if (params.search) search.set("search", params.search)
   if (params.anchor) search.set("anchor", params.anchor)
+  if (params.consumptionMonths) search.set("consumption_months", String(params.consumptionMonths))
   if (params.page) search.set("page", String(params.page))
   if (params.pageSize) search.set("page_size", String(params.pageSize))
   const query = search.toString()

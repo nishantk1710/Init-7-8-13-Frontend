@@ -494,6 +494,8 @@ export function mapDetailToRecommendation(detail: ApiRecommendationDetail): Reco
 // --- Recommendations ------------------------------------------------------
 
 export interface RecommendationListParams {
+  /** Excel export only: the months (6, 12 or 24) the file's Consumption column covers. */
+  consumptionMonths?: number
   page?: number
   pageSize?: number
   sort?: string
@@ -569,6 +571,7 @@ export interface RecommendationListResult {
 
 function toQueryString(params: RecommendationListParams): string {
   const search = new URLSearchParams()
+  if (params.consumptionMonths) search.set("consumption_months", String(params.consumptionMonths))
   if (params.page) search.set("page", String(params.page))
   if (params.pageSize) search.set("page_size", String(params.pageSize))
   if (params.sort) search.set("sort", params.sort)

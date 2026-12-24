@@ -14,6 +14,11 @@ import { cn } from "@/lib/utils"
 import { ALL_FILTER } from "@/features/initiative-7/components/dashboard-filters"
 import { ConfidenceInfo, LeadTimeInfo } from "@/features/initiative-7/components/min-max-to-oar-info"
 import { ReconciliationLine } from "@/features/initiative-7/components/min-max-to-oar-panels"
+import {
+  DEFAULT_EXCEL_CONSUMPTION_MONTHS,
+  ExcelConsumptionWindow,
+  type ExcelConsumptionMonths,
+} from "@/features/initiative-7/components/excel-consumption-window"
 import { MinMaxToOarTable } from "@/features/initiative-7/components/min-max-to-oar-table"
 import { useDebouncedValue } from "@/features/initiative-7/hooks/use-debounced-value"
 import { useReverseRecommendations } from "@/features/initiative-7/hooks/use-reverse-recommendations"
@@ -132,12 +137,13 @@ export function MinMaxToOarWorkspace({
 
   // Export Excel: every row the filters select (all pages), built by the backend from the same filters as the list.
   const [exportState, setExportState] = useState<"idle" | "preparing">("idle")
+  const [exportMonths, setExportMonths] = useState<ExcelConsumptionMonths>(DEFAULT_EXCEL_CONSUMPTION_MONTHS)
   const [exportError, setExportError] = useState<string | null>(null)
   async function exportExcel() {
     setExportError(null)
     setExportState("preparing")
     try {
-      const { blobUrl, filename } = await fetchReverseExcelBlob(reverseExportParams(queryFilters))
+      const { blobUrl, filename } = await fetchReverseExcelBlob({ ...reverseExportParams(queryFilters), consumptionMonths: exportMonths })
       const link = document.createElement("a")
       link.href = blobUrl
       link.download = filename
@@ -210,6 +216,7 @@ export function MinMaxToOarWorkspace({
             <RotateCcw className="size-3.5" />
             Clear filters
           </Button>
+          <ExcelConsumptionWindow value={exportMonths} onChange={setExportMonths} disabled={exportState === "preparing"} />
           <Button
             variant="outline"
             size="sm"
