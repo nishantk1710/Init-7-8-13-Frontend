@@ -19,7 +19,7 @@ const EXPECTED_TITLE = "Expected delivery date (EKET-EINDT): the PO line's next 
 function ExpectedLine({ date, overdue, prefix }: { date: string; overdue: boolean; prefix: string }) {
   return (
     <span
-      className={cn("whitespace-nowrap text-xs", overdue ? "font-medium text-destructive" : "text-muted-foreground")}
+      className={cn("text-xs leading-snug", overdue ? "font-medium text-destructive" : "text-muted-foreground")}
       title={`${EXPECTED_TITLE}${overdue ? " -- this date has passed" : ""}`}
     >
       {prefix} {formatApiDate(date)}
@@ -40,6 +40,7 @@ export function DeliveredOnCell({
   orderedQuantity,
   unit,
   lead,
+  statusShownBeside = false,
 }: {
   status: DeliveryStatus
   receivedQuantity: number | null
@@ -49,6 +50,10 @@ export function DeliveredOnCell({
   unit?: string | null
   /** Drawn above the date -- the received quantity, where the table folds it into this cell. */
   lead?: ReactNode
+  /** A column beside already says the status (the procurement lines' Procurement
+   *  column): leave out the badge that would repeat it -- and ran into that
+   *  column (user review, 24 Dec 2026). Overdue still shows: no column says it. */
+  statusShownBeside?: boolean
 }) {
   if (status.state === "NO_PO") {
     return (
@@ -69,10 +74,12 @@ export function DeliveredOnCell({
           {received > 0 && status.date && (
             <span className="whitespace-nowrap text-foreground">{formatApiDate(status.date)}</span>
           )}
-          <StatusBadge>
-            {DELIVERY_STATE_LABELS[status.state]}
-            {received > 0 ? ` · ${quantityText(received, unit)} received` : ""}
-          </StatusBadge>
+          {!statusShownBeside && (
+            <StatusBadge>
+              {DELIVERY_STATE_LABELS[status.state]}
+              {received > 0 ? ` · ${quantityText(received, unit)} received` : ""}
+            </StatusBadge>
+          )}
         </div>
       </TableCell>
     )
@@ -89,7 +96,11 @@ export function DeliveredOnCell({
               No expected date in SAP
             </span>
           )}
-          {status.overdue ? <StatusBadge tone="danger">Overdue</StatusBadge> : <StatusBadge>Not delivered</StatusBadge>}
+          {status.overdue ? (
+            <StatusBadge tone="danger">Overdue</StatusBadge>
+          ) : (
+            !statusShownBeside && <StatusBadge>Not delivered</StatusBadge>
+          )}
         </div>
       </TableCell>
     )
@@ -109,7 +120,7 @@ export function DeliveredOnCell({
       <div className="flex flex-col items-start gap-1">
         {lead}
         <span className="whitespace-nowrap text-foreground">{formatApiDate(status.date)}</span>
-        {status.state === "DELIVERED" ? (
+        {statusShownBeside ? null : status.state === "DELIVERED" ? (
           <StatusBadge tone="success">Received</StatusBadge>
         ) : (
           <StatusBadge tone="warning">Partially received · {partialDetail}</StatusBadge>

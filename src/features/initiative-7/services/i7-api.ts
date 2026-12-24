@@ -1362,12 +1362,20 @@ export function mapAdoptionListItem(row: ApiAdoptionListItem): AdoptionListRow {
 /** The Adoption Tracking page's toggle, as the backend's `type`: OAR to Stock item, Stock item to OAR, Stock item. */
 export type AdoptionViewType = "oar" | "stock_to_oar" | "stock_item"
 
-export type AdoptionListParams = Omit<RecommendationListParams, "sort" | "sortDesc" | "type"> & { type?: AdoptionViewType }
+export type AdoptionListParams = Omit<RecommendationListParams, "sort" | "sortDesc" | "type"> & {
+  type?: AdoptionViewType
+  /** Material number or words of its name, searched over every page (24 Dec 2026). */
+  search?: string
+}
 
 export async function fetchAdoptionList(params: AdoptionListParams = {}): Promise<AdoptionListResult> {
-  const { type, ...rest } = params
+  const { type, search, ...rest } = params
   const query = toQueryString(rest)
-  const typed = type ? `${query ? `${query}&` : "?"}type=${encodeURIComponent(type)}` : query
+  const extra = [
+    type ? `type=${encodeURIComponent(type)}` : "",
+    search?.trim() ? `search=${encodeURIComponent(search.trim())}` : "",
+  ].filter(Boolean)
+  const typed = extra.length ? `${query ? `${query}&` : "?"}${extra.join("&")}` : query
   const response = await apiFetch<ApiAdoptionListResponse>(`${I7_BASE}/recommendations/adoption${typed}`)
   return {
     items: response.items.map(mapAdoptionListItem),

@@ -281,7 +281,8 @@ export function SessionLogTable({
         />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card [&_[data-slot=table-cell]]:py-3 [&_[data-slot=table-head]]:h-11 [&_[data-slot=table-head]]:text-xs [&_[data-slot=table-head]]:font-semibold [&_[data-slot=table-head]]:text-muted-foreground">
-          <Table>
+          {/* Cells wrap, so every column fits a 1280-wide screen (24 Dec 2026). */}
+          <Table className="[&_td]:whitespace-normal [&_th]:whitespace-normal">
             <caption className="sr-only">
               Assistant sessions{flow === "all" ? "" : `, ${flowLabel(flow)} only`}
               {result === "all" ? "" : `, ${SESSION_OUTCOME_LABEL[result as SessionOutcome].toLowerCase()} only`}
@@ -316,7 +317,7 @@ export function SessionLogTable({
                           request (one value), the session ID otherwise. */}
                       <Link
                         href={`/assistant/sessions/${session.sessionId}`}
-                        className="font-mono text-sm font-semibold tracking-wider whitespace-nowrap text-action underline-offset-4 hover:underline"
+                        className="font-mono text-[13px] font-semibold tracking-wide whitespace-nowrap text-action underline-offset-4 hover:underline"
                       >
                         {session.reference ?? session.sessionId}
                       </Link>
@@ -330,7 +331,7 @@ export function SessionLogTable({
                       <MaterialName
                         material={session.materialId}
                         description={session.materialDescription}
-                        className="max-w-[176px]"
+                        className="max-w-[150px]"
                       />
                     </TableCell>
                     <TableCell className="text-xs whitespace-nowrap">
@@ -340,7 +341,7 @@ export function SessionLogTable({
                         <span className="block text-[11px] text-muted-foreground">{session.plant}</span>
                       )}
                     </TableCell>
-                    <TableCell className="max-w-[200px] text-xs">
+                    <TableCell className="max-w-[160px] text-xs">
                       <RequesterCell session={session} />
                     </TableCell>
                     <TableCell>

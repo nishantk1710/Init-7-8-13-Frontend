@@ -264,6 +264,11 @@ export interface UtilisationLedgerEntry {
   expectedDeliveryDate: string | null
 
   procurementStatus: ProcurementStatus
+  /** On a Not an order / Closed in SAP line, the SAP fact behind it (24 Dec 2026):
+   *  DOC_TYPE, ZERO_QUANTITY, DELETED, BLOCKED or DELIVERY_COMPLETED. */
+  procurementReason?: string | null
+  /** EKKO-BSART, with procurementReason DOC_TYPE. */
+  poDocType?: string | null
   utilisationStatus: LedgerUtilisationStatus
   linkageStatus: LinkageStatus
 
@@ -723,6 +728,10 @@ export interface GrniEntry {
   receivedQuantity: number
   issuedQuantity: number
   outstandingQuantity: number
+  /** EKPO-MENGE of the PO line (24 Dec 2026). */
+  orderedQuantity?: number | null
+  /** EKKO-AEDAT: the list is latest PO first. */
+  poCreatedOn?: string | null
   deliveryCount: number
   firstGrDate: string | null
   lastGrDate: string

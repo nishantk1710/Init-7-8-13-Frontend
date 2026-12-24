@@ -12,7 +12,7 @@
 
 "use client"
 
-import { Fragment, useMemo, useState, type ReactNode } from "react"
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react"
 import {
   AlertTriangle,
   ArrowDown,
@@ -314,7 +314,22 @@ export function AdoptionTrackingWorkspace() {
   const [query, setQuery] = useState("")
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
-  const { items, total, loading, error, refetch } = useLiveAdoption({ page, pageSize: PAGE_SIZE, type: view })
+  // The search runs on the server over every page (24 Dec 2026), a moment after typing stops.
+  const [search, setSearch] = useState("")
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setSearch(query.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(id)
+  }, [query])
+
+  const { items, total, loading, error, refetch } = useLiveAdoption({
+    page,
+    pageSize: PAGE_SIZE,
+    type: view,
+    search: search || undefined,
+  })
 
   // Above the loading and error states too, so the switch never disappears while a view loads.
   const toggle = (
@@ -329,22 +344,62 @@ export function AdoptionTrackingWorkspace() {
     />
   )
 
-  const visible = useMemo(() => {
-    const search = query.trim().toLowerCase()
-    return (items ?? []).filter((row) => {
-      if (statusFilter !== ALL && row.pageStatus !== statusFilter) return false
-      if (search) {
-        const haystack = `${row.materialId} ${row.plantId} ${row.description ?? ""}`.toLowerCase()
-        if (!haystack.includes(search)) return false
-      }
-      return true
-    })
-  }, [items, statusFilter, query])
+  const visible = useMemo(
+    () => (items ?? []).filter((row) => statusFilter === ALL || row.pageStatus === statusFilter),
+    [items, statusFilter]
+  )
+
+  // Kept on screen while a search loads, so typing is never cut off (24 Dec 2026).
+  const filterBar = (
+    <>
+      {/* The same bold bordered, shadowed track as the other pages' filters. */}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
+        <div className="relative w-full sm:w-56">
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Material code or name..."
+            className="h-8 text-sm"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? ALL)}>
+          <SelectTrigger className="h-8 w-full sm:w-44">
+            <SelectValue placeholder="All statuses">
+              {(v: string) => (v === ALL ? "All statuses" : v)}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All statuses</SelectItem>
+            {STATUS_OPTIONS.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+  
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action sm:ml-auto"
+          disabled={statusFilter === ALL && query.trim() === ""}
+          onClick={() => {
+            setStatusFilter(ALL)
+            setQuery("")
+          }}
+        >
+          <RotateCcw className="size-3.5" />
+          Clear filters
+        </Button>
+      </div>
+    </>
+  )
 
   if (loading) {
     return (
       <div className="flex flex-col gap-4">
         {toggle}
+        {filterBar}
         <AdoptionSkeletonBody />
       </div>
     )
@@ -372,46 +427,7 @@ export function AdoptionTrackingWorkspace() {
   return (
     <div className="flex flex-col gap-4">
       {toggle}
-      {/* The same bold bordered, shadowed track as the other pages' filters. */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-action/40 bg-card p-3 shadow-lg">
-        <div className="relative w-full sm:w-56">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Track a material..."
-            className="h-8 text-sm"
-          />
-        </div>
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? ALL)}>
-          <SelectTrigger className="h-8 w-full sm:w-44">
-            <SelectValue placeholder="All statuses">
-              {(v: string) => (v === ALL ? "All statuses" : v)}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>All statuses</SelectItem>
-            {STATUS_OPTIONS.map((s) => (
-              <SelectItem key={s} value={s}>
-                {s}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 border-action bg-action/10 font-semibold text-action shadow-sm hover:bg-action/20 hover:text-action sm:ml-auto"
-          disabled={statusFilter === ALL && query.trim() === ""}
-          onClick={() => {
-            setStatusFilter(ALL)
-            setQuery("")
-          }}
-        >
-          <RotateCcw className="size-3.5" />
-          Clear filters
-        </Button>
-      </div>
+      {filterBar}
 
       {/* Keyed on the status, so the table fades in when it changes -- not on each keystroke in the search. Dropped
           for reduced motion. */}

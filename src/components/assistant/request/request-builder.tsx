@@ -10,7 +10,7 @@ import { createdRequestPath } from "@/components/assistant/request/request-creat
 import { OarTable } from "@/components/assistant/request/oar-table"
 import { RepairableTable } from "@/components/assistant/request/repairable-table"
 import { deleteDraft, getDraft, saveDraft, type RequestDraft } from "@/components/assistant/request/request-drafts"
-import { Chip, SELECT_CLASS } from "@/components/assistant/request/request-parts"
+import { Chip, ColourKey, SELECT_CLASS } from "@/components/assistant/request/request-parts"
 import { UploadMaterials } from "@/components/assistant/request/upload-materials"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -610,6 +610,9 @@ export function RequestBuilder({
           <Loader2 className="size-3.5 animate-spin" /> Checking {pendingCount} material{pendingCount === 1 ? "" : "s"}…
         </p>
       )}
+
+      {/* What the colours on the lines mean (user review, 24 Dec 2026). */}
+      {rows.length > 0 && <ColourKey />}
 
       {oarRows.length > 0 && (
         <section className="flex flex-col gap-3">

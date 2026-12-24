@@ -214,6 +214,8 @@ export type ApiRequest = {
   plant: string
   requestedFor: string | null
   requester: string
+  /** The signed-in user who submitted it, by name (24 Dec 2026); null when not a known sign-in. */
+  requesterName?: string | null
   origin: string
   issuedAt: string
   /** The request's department; null only for an older request whose lines named several. */

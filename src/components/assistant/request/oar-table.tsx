@@ -905,12 +905,15 @@ function UsageGraph({ result }: { result: PatternResult }) {
   const max = Math.max(1, ...result.series.map((m) => m.quantity))
   const first = result.series[0]?.month
   const last = result.series[result.series.length - 1]?.month
+  const lumpy = c.pattern === "LUMPY" && result.largestMonth !== null
   return (
     <div className="flex max-w-2xl flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
       <span className="text-xs font-semibold text-foreground">
         Issues per month{first && last ? `, ${first} to ${last}` : ""}
       </span>
-      <div className="flex h-24 items-end gap-[3px]" role="img" aria-label="Monthly issues">
+      {/* The tallest bar's value on top, as the chart's scale (user review, 24 Dec 2026). */}
+      <span className="font-mono text-[10px] text-muted-foreground">Highest month: {num(max)}</span>
+      <div className="flex h-24 items-end gap-[3px] border-t border-dashed border-border/80" role="img" aria-label="Monthly issues">
         {result.series.map((m) => (
           <div
             key={m.month}
@@ -919,7 +922,7 @@ function UsageGraph({ result }: { result: PatternResult }) {
               "min-w-0 flex-1 rounded-t-sm",
               m.quantity <= 0
                 ? "h-0.5 bg-border"
-                : c.pattern === "LUMPY" && m.quantity === result.largestMonth
+                : lumpy && m.quantity === result.largestMonth
                   ? "bg-notice"
                   : "bg-action"
             )}
@@ -929,9 +932,22 @@ function UsageGraph({ result }: { result: PatternResult }) {
       </div>
       <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
         <span>{first}</span>
-        <span>max {num(max)}</span>
         <span>{last}</span>
       </div>
+      {/* What the colours mean. */}
+      <ul aria-label="What the colours mean" className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-sm bg-action" /> Issued that month
+        </li>
+        {lumpy && (
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-sm bg-notice" /> Largest month (Lumpy)
+          </li>
+        )}
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="h-0.5 w-2.5 bg-border" /> Nothing issued
+        </li>
+      </ul>
     </div>
   )
 }

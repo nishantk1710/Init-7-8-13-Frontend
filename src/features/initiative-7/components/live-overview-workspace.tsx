@@ -166,6 +166,8 @@ export function LiveInventoryOptimizationOverviewWorkspace() {
         plantOptions={PLANT_OPTIONS}
         showSapAdoptionFilter
         showValueChangeFilter
+        // Nothing on the Overview reads a material: the box filtered nothing (24 Dec 2026).
+        showMaterialFilter={false}
         showCircuitFilter={false}
         showStatusFilter={false}
         showRiskFilter={false}

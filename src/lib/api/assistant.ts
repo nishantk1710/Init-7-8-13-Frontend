@@ -346,12 +346,11 @@ export type SessionTraceResponse = {
    *  ones carry a real value, which is why this stays. Null is "not stated"
    *  and never zero. */
   requestedQuantity: string | null
-  /** Who **operated** the assistant, not who wanted the part — that is
-   *  `requestedFor`. Served because the trace is the FR-8 evidence view and an
-   *  audit record without its author is not one, but **no screen draws it**:
-   *  one coordinator opens every session, so it says the same thing on every
-   *  row. */
+  /** Who **operated** the assistant (the signed-in user), not who wanted the
+   *  part — that is `requestedFor`. */
   requester: string
+  /** That user's name (24 Dec 2026), shown as "Submitted by"; null when not a known sign-in. */
+  requesterName?: string | null
   origin: string
   issuedAt: string
   expiresAt: string

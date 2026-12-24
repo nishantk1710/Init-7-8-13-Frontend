@@ -429,3 +429,13 @@ describe("what the assistant showed (I08)", () => {
     ])
   })
 })
+
+describe("submittedBy (24 Dec 2026)", () => {
+  it("prefers the signed-in name, then a readable ID, never an object ID", async () => {
+    const { submittedBy } = await import("@/lib/assistant/session-view")
+    expect(submittedBy("Simone Smith", "3f2a1c9e-0000-4000-8000-1234567890ab")).toBe("Simone Smith")
+    expect(submittedBy(null, "simone")).toBe("simone")
+    expect(submittedBy(null, "3f2a1c9e-0000-4000-8000-1234567890ab")).toBeNull()
+    expect(submittedBy("  ", null)).toBeNull()
+  })
+})

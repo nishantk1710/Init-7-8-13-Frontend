@@ -146,3 +146,37 @@ export const PROCUREMENT_STATUS_LABELS: Record<ProcurementStatus, string> = {
   CLOSED: "Closed in SAP",
   NOT_AN_ORDER: "Not an order",
 }
+
+/** EKKO-BSART types that are never orders (Settings.i13_non_order_doc_types), in words. */
+const DOC_TYPE_LABEL: Record<string, string> = {
+  WK: "Value contract",
+  MK: "Quantity contract",
+  AN: "Request for quotation",
+  FPA: "Framework agreement",
+}
+
+/**
+ * The exact SAP fact behind Not an order / Closed in SAP (user review, 24 Dec
+ * 2026), with its field: "Quantity contract (EKKO-BSART MK)". Null on any other line.
+ */
+export function procurementReasonText(line: {
+  procurementReason?: string | null
+  poDocType?: string | null
+}): string | null {
+  switch (line.procurementReason) {
+    case "DOC_TYPE": {
+      const type = line.poDocType ?? ""
+      return `${DOC_TYPE_LABEL[type] ?? "Not an order type"} (EKKO-BSART ${type || "?"})`
+    }
+    case "ZERO_QUANTITY":
+      return "Orders quantity 0 (EKPO-MENGE)"
+    case "DELETED":
+      return "Deleted in SAP (EKPO-LOEKZ L)"
+    case "BLOCKED":
+      return "Blocked in SAP (EKPO-LOEKZ S)"
+    case "DELIVERY_COMPLETED":
+      return "Delivery completed (EKPO-ELIKZ)"
+    default:
+      return null
+  }
+}

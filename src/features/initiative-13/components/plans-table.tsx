@@ -56,7 +56,7 @@ export function PlansTable({ plans }: { plans: ConsumptionPlan[] }) {
     <div className="rounded-xl border border-border">
       {/* Captured was 7%: its date and the capturer's id broke over five lines,
           and the reservation chip ran into Trace (UAT, 25 Nov 2026). */}
-      <StickyScrollTable widths={[13, 7, 10, 7, 11, 9, 11, 12, 7, 13]} minWidth={1100} wrapCells>
+      <StickyScrollTable widths={[13, 7, 10, 7, 11, 9, 11, 12, 7, 13]} minWidth={940} wrapCells>
         <TableHeader>
           <TableRow>
             <ColumnHead source="material">Material</ColumnHead>
@@ -167,7 +167,7 @@ function CapturedBy({ id }: { id: string | null | undefined }) {
   if (label !== id) return <span title={id ?? undefined}>{label}</span>
   return (
     <PersonName id={label}>
-      <span title={label}>{GUID.test(label) ? "User not in directory" : label}</span>
+      <span title={label} className="whitespace-normal">{GUID.test(label) ? "User not in directory" : label}</span>
     </PersonName>
   )
 }

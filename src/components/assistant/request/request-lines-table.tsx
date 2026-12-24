@@ -71,7 +71,7 @@ export function RequestLinesTable({ request }: { request: ApiRequest }) {
 
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <Table className="min-w-[1080px] text-sm">
+      <Table className="min-w-[960px] text-sm">
         <TableHeader>
           <TableRow>
             <TableHead className="w-16">Line</TableHead>

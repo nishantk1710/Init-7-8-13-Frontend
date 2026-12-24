@@ -34,6 +34,37 @@ const TONE: Record<ChipTone, string> = {
   bad: "border-destructive/30 bg-destructive/10 text-destructive",
 }
 
+/**
+ * The colours the request lines use, said once above them (user review, 24 Dec
+ * 2026): each colour has one meaning across both tables.
+ */
+const COLOUR_KEY: { swatch: string; label: string }[] = [
+  { swatch: "bg-destructive", label: "Red: blocked in SAP, or high value procurement" },
+  { swatch: "bg-notice", label: "Yellow: please check (a warning, not an error)" },
+  { swatch: "bg-action", label: "Blue: the assistant's suggestion, or information" },
+  { swatch: "bg-success", label: "Green: covered by stock and open PO, or a saving" },
+  { swatch: "bg-muted-foreground/40", label: "Grey: nothing recorded, or not needed" },
+]
+
+export function ColourKey({ className }: { className?: string }) {
+  return (
+    <ul
+      aria-label="What the colours mean"
+      className={cn(
+        "flex flex-wrap gap-x-5 gap-y-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground",
+        className
+      )}
+    >
+      {COLOUR_KEY.map((k) => (
+        <li key={k.label} className="flex items-center gap-1.5">
+          <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", k.swatch)} />
+          {k.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function Chip({
   tone,
   children,

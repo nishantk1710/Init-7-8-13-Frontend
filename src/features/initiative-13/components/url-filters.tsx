@@ -723,7 +723,8 @@ function DebouncedInput({
     <div className={cn("relative w-full", !panel && className)}>
       {panel && <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />}
       <Input
-        placeholder={panel && placeholder === "Material" ? "Search material..." : placeholder}
+        // Code or words of the name (24 Dec 2026): the backend matches both.
+        placeholder={placeholder === "Material" ? (panel ? "Search material code or name..." : "Material code or name") : placeholder}
         aria-label={placeholder}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

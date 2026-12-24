@@ -183,3 +183,16 @@ describe("a line nothing more will arrive on (UAT, 23 Oct)", () => {
     )
   })
 })
+
+describe("procurementReasonText (24 Dec 2026)", () => {
+  it("names the SAP fact behind Not an order and Closed in SAP", async () => {
+    const { procurementReasonText } = await import("@/features/initiative-13/utils/delivery-status")
+    expect(procurementReasonText({ procurementReason: "DOC_TYPE", poDocType: "MK" })).toBe("Quantity contract (EKKO-BSART MK)")
+    expect(procurementReasonText({ procurementReason: "DOC_TYPE", poDocType: "ZX" })).toBe("Not an order type (EKKO-BSART ZX)")
+    expect(procurementReasonText({ procurementReason: "ZERO_QUANTITY" })).toBe("Orders quantity 0 (EKPO-MENGE)")
+    expect(procurementReasonText({ procurementReason: "DELETED" })).toBe("Deleted in SAP (EKPO-LOEKZ L)")
+    expect(procurementReasonText({ procurementReason: "BLOCKED" })).toBe("Blocked in SAP (EKPO-LOEKZ S)")
+    expect(procurementReasonText({ procurementReason: "DELIVERY_COMPLETED" })).toBe("Delivery completed (EKPO-ELIKZ)")
+    expect(procurementReasonText({ procurementReason: null })).toBeNull()
+  })
+})

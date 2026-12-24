@@ -84,12 +84,12 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
     <DataTable
       className={FITTED_TABLE}
       widths={judged ? [12, 8, 7, 7, 9, 8, 6, 9, 7, 16, 11] : [14, 8, 8, 9, 11, 10, 7, 11, 9, 13]}
-      minWidth={judged ? 1020 : 1200}
+      minWidth={960}
     >
       <TableHeader>
         <TableRow>
-          <ColumnHead source="material" className="w-[14%]">Material</ColumnHead>
-          <ColumnHead source="reservation" className="w-[8%]">Reservation</ColumnHead>
+          <ColumnHead source="material" className="w-[13%]">Material</ColumnHead>
+          <ColumnHead source="reservation" className="w-[9%]">Reservation</ColumnHead>
           {/* Column order (user, 9 Dec 2026): who and when first, then quantity,
               stage, issue and session. Required at stays beside Created at. */}
           <ColumnHead source="created" note="When the reservation was created in SAP (RESB-CRDAT)" className="w-[8%]">
@@ -116,8 +116,8 @@ export function ReservationLedgerTable({ rows }: { rows: ReservationLedgerRow[] 
           >
             Requester
           </ColumnHead>
-          <ColumnHead source="reservedQty" className="w-[7%] text-right">Qty</ColumnHead>
-          <ColumnHead source="stage" note="How far the reservation has got: Reserved → PR raised → PO raised → Received → Issued" className="w-[11%] !pl-5">Stage</ColumnHead>
+          <ColumnHead source="reservedQty" className="w-[8%] text-right">Qty</ColumnHead>
+          <ColumnHead source="stage" note="How far the reservation has got: Reserved → PR raised → PO raised → Received → Issued" className="w-[10%] !pl-5">Stage</ColumnHead>
           <ColumnHead
             source="issuedOnReservation"
             className="w-[9%] text-right"

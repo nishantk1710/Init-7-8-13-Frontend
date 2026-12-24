@@ -96,6 +96,15 @@ export function Stepper({ steps, className }: { steps: Step[]; className?: strin
           </li>
         ))}
       </ol>
+      {/* What the dots mean (user review, 24 Dec 2026). */}
+      <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-full bg-success" /> Done
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-full border-2 border-muted-foreground/40 bg-card" /> Not reached yet
+        </span>
+      </p>
     </div>
   )
 }

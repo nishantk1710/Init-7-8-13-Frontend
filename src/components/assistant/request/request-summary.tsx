@@ -23,6 +23,7 @@ import {
 import { ApiError } from "@/lib/api/client"
 import { departmentLabel } from "@/lib/assistant/request/record"
 import { formatInstant } from "@/lib/assistant/trace-format"
+import { submittedBy } from "@/lib/assistant/session-view"
 import { cn } from "@/lib/utils"
 
 /**
@@ -79,7 +80,15 @@ export function RequestSummary({ requestId }: { requestId: string }) {
           <MetaField label="Plant">
             <span className="font-mono">{request.plant}</span>
           </MetaField>
-          <MetaField label="Submitted">{formatInstant(request.issuedAt)}</MetaField>
+          <MetaField label="Submitted">
+            {formatInstant(request.issuedAt)}
+            {/* The signed-in user who submitted it (24 Dec 2026). */}
+            {submittedBy(request.requesterName, request.requester) && (
+              <span className="block text-xs font-normal text-muted-foreground">
+                by {submittedBy(request.requesterName, request.requester)}
+              </span>
+            )}
+          </MetaField>
           <MetaField label="Lines">{request.lines.length}</MetaField>
         </dl>
         <p className="rounded-lg border border-action/30 bg-action/5 px-4 py-2.5 text-sm text-foreground">

@@ -32,6 +32,7 @@ import {
   reasonViews,
   referenceInstruction,
   sessionDecision,
+  submittedBy,
   type DeclarationView,
   type ReadableTurn,
   type ReasonView,
@@ -451,6 +452,10 @@ function Summary({
           {/* A session opened from SAP carries no name: say so rather than leave a blank. */}
           {trace.requestedFor ?? <span className="text-muted-foreground">Not stated</span>}
         </Fact>
+        {/* The signed-in user who ran the assistant (24 Dec 2026). */}
+        {submittedBy(trace.requesterName, trace.requester) && (
+          <Fact label="Submitted by">{submittedBy(trace.requesterName, trace.requester)}</Fact>
+        )}
         <Fact label="Department">
           {trace.department ? (
             departmentText(trace.department, trace.departmentName)

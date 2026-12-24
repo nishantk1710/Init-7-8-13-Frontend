@@ -35,7 +35,7 @@ import { ColumnHead } from "@/features/initiative-13/components/ui/column-head"
 import { confirmExceptionAction } from "@/features/initiative-13/actions"
 import { ConfirmExceptionDialog } from "@/features/initiative-13/components/confirm-exception-dialog"
 import type { ActException, ActExceptionStatus, ActExceptionType } from "@/lib/api/i13"
-import { formatApiDateTime } from "@/lib/api/format"
+import { formatApiDateTime, formatApiDay } from "@/lib/api/format"
 import {
   EXCEPTION_STATUS_HINT,
   EXCEPTION_STATUS_LABEL,
@@ -66,7 +66,7 @@ const STATUS_TONE: Record<ActExceptionStatus, DisplayTone> = {
 /** A reservation number as a monospace chip: the form a storeman types into SAP. */
 function ReservationChip({ number, item }: { number: string; item: string | null }) {
   return (
-    <code className="inline-flex items-center rounded-md border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap text-foreground">
+    <code className="inline-flex items-center rounded-md border border-border bg-muted/40 px-2 py-0.5 font-mono text-[13px] font-bold whitespace-nowrap text-foreground">
       {number}
       {item && <span className="text-muted-foreground">/{item}</span>}
     </code>
@@ -87,7 +87,7 @@ function DueCell({
     return (
       <div className="flex flex-col gap-0.5">
         <span className="font-semibold text-success">Closed</span>
-        {resolvedAt && <span className="text-xs text-muted-foreground">{formatApiDateTime(resolvedAt)}</span>}
+        {resolvedAt && <span className="text-xs text-muted-foreground" title={formatApiDateTime(resolvedAt)}>{formatApiDay(resolvedAt)}</span>}
       </div>
     )
   }
@@ -95,7 +95,7 @@ function DueCell({
   const hint = relativeDue(dueAt)
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-foreground">{formatApiDateTime(dueAt)}</span>
+      <span className="text-foreground" title={formatApiDateTime(dueAt)}>{formatApiDay(dueAt)}</span>
       {hint && (
         <span className={cn("text-xs font-semibold", hint.overdue ? "text-destructive" : "text-warning")}>
           {hint.label}
@@ -163,7 +163,7 @@ export function ActExceptionsBoard({
 
   return (
     <div className="flex flex-col gap-3">
-      <DataTable className={FITTED_TABLE} widths={[4, 15, 15, 10, 10, 6, 11, 9, 7, 7, 6]} minWidth={1180}>
+      <DataTable className={FITTED_TABLE} widths={[6, 15, 11, 12, 9, 13, 10, 7, 8, 9]} minWidth={960}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-12">
@@ -173,7 +173,6 @@ export function ActExceptionsBoard({
             <ColumnHead source="exceptionReason">Why it was raised</ColumnHead>
             <ColumnHead source="reservation">Reservation</ColumnHead>
             <ColumnHead source="exceptionType">Type</ColumnHead>
-            <ColumnHead source="plant">Plant</ColumnHead>
             <ColumnHead source="exceptionOwner">Owner</ColumnHead>
             <ColumnHead source="exceptionStatus">Status</ColumnHead>
             <ColumnHead source="exceptionDetected">Detected</ColumnHead>
@@ -207,6 +206,9 @@ export function ActExceptionsBoard({
                   <TableCell className="font-medium text-foreground">
                     <div className="flex flex-col gap-0.5">
                       <MaterialName material={exception.material} description={exception.materialDescription} />
+                      {/* The plant under the material, as the procurement lines show it: a column of
+                          its own left the table too wide for a 1280 screen (24 Dec 2026). */}
+                      <span className="text-xs font-normal text-muted-foreground">{sapPlantLabel(exception.plant)}</span>
                       <span
                         className="flex items-center gap-1"
                         onClick={(event) => event.stopPropagation()}
@@ -247,9 +249,6 @@ export function ActExceptionsBoard({
                       {EXCEPTION_TYPE_LABEL[exception.exceptionType]}
                     </StatusPill>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">
-                    {sapPlantLabel(exception.plant)}
-                  </TableCell>
                   <TableCell className="font-semibold text-foreground">
                     <OwnerCell exception={exception} />
                   </TableCell>
@@ -258,8 +257,8 @@ export function ActExceptionsBoard({
                       {EXCEPTION_STATUS_LABEL[exception.status]}
                     </StatusPill>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatApiDateTime(exception.detectedAt)}
+                  <TableCell className="text-muted-foreground" title={formatApiDateTime(exception.detectedAt)}>
+                    {formatApiDay(exception.detectedAt)}
                   </TableCell>
                   <TableCell>
                     <DueCell
@@ -290,7 +289,7 @@ export function ActExceptionsBoard({
                 </TableRow>
                 <TableRow className="hover:bg-transparent">
                   <TableCell className="p-0" />
-                  <TableCell colSpan={10} className="p-0">
+                  <TableCell colSpan={9} className="p-0">
                     <div
                       className={cn(
                         "grid transition-[grid-template-rows] duration-300 ease-out",
@@ -398,7 +397,31 @@ const STEP_DOT: Record<ExceptionStep["state"], string> = {
 }
 
 /** Where the exception stands, oldest step first. */
+/** What the tracker's dots mean (user review, 24 Dec 2026), in the order a step goes through them. */
+const STEP_KEY: { state: ExceptionStep["state"]; label: string }[] = [
+  { state: "done", label: "Done" },
+  { state: "current", label: "Happening now" },
+  { state: "late", label: "Late: past its date" },
+  { state: "todo", label: "Not reached yet" },
+]
+
 function StepStrip({ steps }: { steps: ExceptionStep[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <StepList steps={steps} />
+      <ul aria-label="What the dots mean" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {STEP_KEY.map((k) => (
+          <li key={k.state} className="flex items-center gap-1.5">
+            <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full border-2", STEP_DOT[k.state])} />
+            {k.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function StepList({ steps }: { steps: ExceptionStep[] }) {
   return (
     <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
       {steps.map((step, i) => (

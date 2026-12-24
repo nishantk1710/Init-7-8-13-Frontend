@@ -142,6 +142,8 @@ function toLedgerEntry(raw: RawRecord): UtilisationLedgerEntry {
       PROCUREMENT_STATUSES,
       "OPEN"
     ),
+    procurementReason: str(raw.procurement_reason),
+    poDocType: str(raw.po_doc_type),
     utilisationStatus: oneOf(
       raw.utilisation_status as string,
       LEDGER_UTILISATION_STATUSES,
@@ -1222,6 +1224,8 @@ function toGrniEntry(raw: RawRecord): GrniEntry {
     receivedQuantity: toNumber(raw.received_quantity as string) ?? 0,
     issuedQuantity: toNumber(raw.issued_quantity as string) ?? 0,
     outstandingQuantity: toNumber(raw.outstanding_quantity as string) ?? 0,
+    orderedQuantity: toNumber(raw.ordered_quantity as string) ?? null,
+    poCreatedOn: str(raw.po_created_on),
     deliveryCount: toCount(raw.delivery_count as number),
     firstGrDate: str(raw.first_gr_date),
     lastGrDate: String(raw.last_gr_date ?? ""),

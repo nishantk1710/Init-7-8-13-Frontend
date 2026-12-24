@@ -18,7 +18,8 @@ import type {
 } from "@/features/initiative-13/data/live-loaders"
 import { createdRangeQuery, poCreatedRangeQuery, requiredRangeQuery } from "@/features/initiative-13/utils/created-range"
 import { GRNI_AGE_BAND_LABELS, grniAgeBand } from "@/features/initiative-13/utils/grni-ageing"
-import { PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
+import { PROCUREMENT_STATUS_LABELS, procurementReasonText } from "@/features/initiative-13/utils/delivery-status"
+import { whyRaised } from "@/features/initiative-13/utils/exception-view"
 import { OWNER_SOURCE_LABEL, SENT_TO_HOD_LABEL, ownerView } from "@/features/initiative-13/utils/owner-label"
 import { requiredByText } from "@/features/initiative-13/utils/required-by"
 import { aiQuery, lifecycleView, reservationStatusQuery } from "@/features/initiative-13/utils/reservation-lifecycle"
@@ -118,22 +119,26 @@ export async function exportGrniSheet(
   )
   return {
     total,
+    // Headings as the screen's columns (user review, 24 Dec 2026); no PR column on screen, so none here.
     headers: [
       "Material",
       "Description",
       "Plant",
       "MRP type",
       "PO",
-      "PR",
+      // EKKO-AEDAT: the list is latest PO first (24 Dec 2026).
+      "PO created at",
       "Reservation",
+      // EKPO-MENGE (24 Dec 2026).
+      "Ordered qty",
       "Received qty",
       "Issued qty",
       "Not issued qty",
       // MARA-MEINS: the unit every quantity on the row is in (9 Dec 2026).
       "Unit",
-      "First receipt",
-      "Last receipt",
-      "Days since receipt",
+      "First GR date",
+      "GR date",
+      "Days since GR",
       // Ageing (user review, Dec 2026): sent plant-wise to the users.
       "Ageing",
       "Due for issue",
@@ -145,8 +150,9 @@ export async function exportGrniSheet(
       r.plant,
       r.mrpType ?? null,
       reservation(r.poNumber, r.poItem),
-      reservation(r.prNumber, r.prItem),
+      r.poCreatedOn ?? null,
       reservation(r.reservationNumber, r.reservationItem),
+      r.orderedQuantity ?? null,
       r.receivedQuantity,
       r.issuedQuantity,
       r.outstandingQuantity,
@@ -185,27 +191,27 @@ export async function exportReservationLedgerSheet(filters: ReservationLedgerFil
   const judged = rows.some((r) => r.assessment)
   return {
     total,
+    // Headings and order as the screen's columns (user review, 24 Dec 2026). One "Created by":
+    // RESB-USNAM by SAP's name (UserDetailsSet), the ID when SAP has no name.
     headers: [
       "Material",
       "Description",
       "Plant",
       "MRP type",
       "Reservation",
-      // As the screen (9 Dec 2026): RESB-CRDAT, then the assistant's window or RESB-BDTER.
       "Created at",
       "Required at",
-      "SAP requirement date",
+      "Created by",
+      "Requester",
       "Qty",
-      "Issued qty",
       // MARA-MEINS: the unit every quantity on the row is in (9 Dec 2026).
       "Unit",
-      "Last issue",
       "Stage",
+      "Issued",
+      "Last issue",
       "Session",
-      "Item text",
-      "Requester",
-      "Created by",
-      "Created by (SAP user)",
+      // RESB-SGTXT: the reference typed into SAP (the session or request ID, or free text).
+      "Item text (SGTXT)",
       ...(judged ? ["Verdict", "Why", "Saving (R)"] : []),
     ],
     rows: rows.map((r) => [
@@ -216,21 +222,17 @@ export async function exportReservationLedgerSheet(filters: ReservationLedgerFil
       reservation(r.reservationNumber, r.reservationItem),
       r.createdDate,
       requiredByText(r),
-      r.requirementDate,
+      reservationCreatedBy(r)?.name ?? r.createdBy ?? null,
+      // Assistant: its Requester box. Non-AI: RESB-WEMPF as typed in SAP (as the table shows it).
+      reservationRequester(r).text,
       r.reservationQuantity,
-      r.issuedQuantity,
       r.unit ?? null,
-      r.lastIssueDate,
       lifecycleView(r.lifecycleStatus).label,
+      r.issuedQuantity,
+      r.lastIssueDate,
       // As the screen says it: Non-AI when no assistant session is behind it.
       r.sessionReference ?? r.sessionId ?? "Non-AI",
       r.sgtxt,
-      // Assistant: its Requester box. Non-AI: RESB-WEMPF as typed in SAP (as the table shows it).
-      reservationRequester(r).text,
-      // RESB-USNAM by SAP's name for them (UserDetailsSet), assistant and Non-AI alike.
-      reservationCreatedBy(r)?.name ?? null,
-      // RESB-USNAM as SAP holds it, on every row.
-      r.createdBy ?? null,
       ...(judged
         ? [
             r.assessment ? `${r.assessment.verdict} · ${r.assessment.note}` : null,
@@ -271,10 +273,9 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "PO",
       "PR",
       // EBAN-BADAT and EBAN-ERNAM: the user's name where SAP's user master
-      // has one, else the ID, with the ID on its own beside it (8 Dec 2026).
+      // has one, else the ID (8 Dec 2026; one column, 24 Dec 2026).
       "PR created at",
       "PR created by",
-      "PR created by (SAP user)",
       "Reservation",
       "Ordered qty",
       "Received qty",
@@ -285,10 +286,11 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       "Latest receipt",
       "Expected delivery",
       "Procurement",
+      // The SAP fact behind Not an order / Closed in SAP (24 Dec 2026).
+      "Procurement reason",
       // EKKO-AEDAT (24 Dec 2026), then EKKO-ERNAM by the same rule as PR created by (8 Dec 2026).
       "PO created at",
       "PO created by",
-      "PO created by (SAP user)",
     ],
     rows: rows.map((r) => [
       r.material,
@@ -299,7 +301,6 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       reservation(r.prNumber, r.prItem),
       r.prCreatedOn ?? null,
       r.prCreatedByName ?? r.prCreatedBy ?? null,
-      r.prCreatedBy ?? null,
       reservation(r.reservationNumber, r.reservationItem),
       r.orderedQuantity,
       r.receivedQuantity,
@@ -309,9 +310,9 @@ export async function exportProcurementLinesSheet(filters: ProcurementLedgerFilt
       r.latestGrDate,
       r.expectedDeliveryDate,
       PROCUREMENT_STATUS_LABELS[r.procurementStatus] ?? r.procurementStatus,
+      procurementReasonText(r),
       r.poCreatedOn ?? null,
       r.poCreatedByName ?? r.poCreatedBy ?? null,
-      r.poCreatedBy ?? null,
     ]),
   }
 }
@@ -332,14 +333,15 @@ export async function exportExceptionsSheet(filters: ActExceptionFilters = {}): 
   )
   return {
     total,
+    // From Type on (user review, 24 Dec 2026): the exception ID is the system's, not the user's.
     headers: [
-      "Exception",
       "Type",
       "Status",
       "Material",
       "Description",
       "Plant",
       "MRP type",
+      "Why it was raised",
       "Reservation",
       "Session",
       // Who owns it (11 Dec 2026): SAP's name, the ID as SAP or the assistant holds it, where they came
@@ -355,13 +357,13 @@ export async function exportExceptionsSheet(filters: ActExceptionFilters = {}): 
       "Reason",
     ],
     rows: rows.map((r) => [
-      r.exceptionId,
       EXCEPTION_TYPE_LABEL[r.exceptionType] ?? r.exceptionType,
       EXCEPTION_STATUS_LABEL[r.status] ?? r.status,
       r.material,
       r.materialDescription ?? null,
       r.plant,
       r.mrpType ?? null,
+      whyRaised(r),
       reservation(r.reservationNumber, r.reservationItem),
       r.sessionId,
       ownerText(r),

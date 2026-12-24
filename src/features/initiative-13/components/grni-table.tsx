@@ -13,7 +13,7 @@ import {
 import { ColumnHead } from "@/features/initiative-13/components/ui/column-head"
 import { formatApiDate } from "@/lib/api/format"
 import type { GrniEntry } from "@/lib/api/i13"
-import { formatCount } from "@/lib/utils"
+import { formatCount, formatQuantity } from "@/lib/utils"
 import { Qty } from "@/features/initiative-13/components/ui/qty"
 import { MaterialName } from "@/components/shared/material-name"
 import { sapPlantLabel } from "@/lib/shared-data/sap-plants"
@@ -47,14 +47,18 @@ export function GrniTable({ rows }: { rows: GrniEntry[] }) {
         <TableRow>
           <ColumnHead source="material">Material</ColumnHead>
           <ColumnHead source="plant">Plant</ColumnHead>
-          <ColumnHead source="po">PO</ColumnHead>
+          <ColumnHead source="po" note="The PO line, with when the PO was created (EKKO-AEDAT). Latest PO first.">PO</ColumnHead>
           <ColumnHead
             source="lastGr"
             note="Date of the goods receipt on this PO line. If it was received in several deliveries, the latest one."
           >
             GR date
           </ColumnHead>
-          <ColumnHead source="received" className="text-right" note="Quantity received on this PO line, reversals taken off">
+          <ColumnHead
+            source="received"
+            className="text-right"
+            note="Quantity received on this PO line, reversals taken off, of the quantity the PO line ordered (EKPO-MENGE)"
+          >
             Received qty
           </ColumnHead>
           <ColumnHead source="daysSinceGr" className="text-right">Days since GR</ColumnHead>
@@ -76,7 +80,14 @@ export function GrniTable({ rows }: { rows: GrniEntry[] }) {
             </TableCell>
             <TableCell className="text-muted-foreground">{sapPlantLabel(row.plant)}</TableCell>
             <TableCell>
-              <DocNo number={row.poNumber} item={row.poItem} />
+              <div className="flex flex-col items-start gap-0.5">
+                <DocNo number={row.poNumber} item={row.poItem} />
+                {row.poCreatedOn && (
+                  <span className="text-xs whitespace-nowrap text-muted-foreground" title="PO created at (EKKO-AEDAT)">
+                    Created {formatApiDate(row.poCreatedOn)}
+                  </span>
+                )}
+              </div>
             </TableCell>
             <TableCell className="text-foreground">
               <div className="flex flex-col items-start gap-0.5">
@@ -88,7 +99,16 @@ export function GrniTable({ rows }: { rows: GrniEntry[] }) {
                 )}
               </div>
             </TableCell>
-            <TableCell className="text-right font-semibold text-foreground"><Qty value={row.receivedQuantity} unit={row.unit} /></TableCell>
+            <TableCell className="text-right font-semibold text-foreground">
+              <div className="flex flex-col items-end gap-0.5">
+                <Qty value={row.receivedQuantity} unit={row.unit} />
+                {row.orderedQuantity != null && (
+                  <span className="text-xs font-normal whitespace-nowrap text-muted-foreground" title="Ordered on the PO line (EKPO-MENGE)">
+                    of {formatQuantity(row.orderedQuantity)} ordered
+                  </span>
+                )}
+              </div>
+            </TableCell>
             <TableCell className="text-right">
               <div className="flex flex-col items-end gap-0.5">
                 <StatusPill tone={row.daysSinceGr >= row.thresholdDays * 3 ? "urgent" : "caution"}>

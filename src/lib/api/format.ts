@@ -38,6 +38,19 @@ export function formatApiDate(iso: string | null | undefined, fallback = "—"):
  * to judge how stale a screen is, and "today" is a very different answer from
  * "today at 04:00".
  */
+/** An instant's day in South African time, "4 Dec 2026" -- for a column with no room for the time. */
+export function formatApiDay(iso: string | null | undefined, fallback = "—"): string {
+  if (!iso) return fallback
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return fallback
+  return parsed.toLocaleDateString("en-ZA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Africa/Johannesburg",
+  })
+}
+
 export function formatApiDateTime(
   iso: string | null | undefined,
   fallback = "—"

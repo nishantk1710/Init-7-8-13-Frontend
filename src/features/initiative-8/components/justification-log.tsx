@@ -162,7 +162,7 @@ export function I08JustificationLog({
         <UrlSearchInput
           value={filters.q ?? ""}
           onCommit={(value) => push({ q: value })}
-          placeholder="Search material, note, person or session"
+          placeholder="Search material code or name, note, person or session"
           ariaLabel="Search justifications"
           className="w-full sm:w-80"
         />

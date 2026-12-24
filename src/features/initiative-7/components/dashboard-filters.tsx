@@ -232,6 +232,7 @@ export function DashboardFilters({
   showRiskFilter = true,
   showConfidenceFilter = false,
   showConversionFilter = false,
+  showMaterialFilter = true,
   resetFilters = EMPTY_DASHBOARD_FILTERS,
   hiddenDemandPatterns = [],
   showDemandPatternInfo = false,
@@ -241,6 +242,8 @@ export function DashboardFilters({
 }: {
   /** Extra buttons shown right after "Clear filters" (the Recommendations page's Export Excel). */
   actions?: ReactNode
+  /** The material search box. Off where nothing reads it (the Overview, 24 Dec 2026). */
+  showMaterialFilter?: boolean
   value: DashboardFilterState
   onChange: (value: DashboardFilterState) => void
   layout?: "rail" | "bar"
@@ -556,17 +559,19 @@ export function DashboardFilters({
         </FilterField>
       )}
 
-      <FilterField label="Material">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={value.material}
-            onChange={(e) => set("material", e.target.value)}
-            placeholder="Search material..."
-            className="h-8 pl-7 text-sm"
-          />
-        </div>
-      </FilterField>
+      {showMaterialFilter && (
+        <FilterField label="Material">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={value.material}
+              onChange={(e) => set("material", e.target.value)}
+              placeholder="Material code or name..."
+              className="h-8 pl-7 text-sm"
+            />
+          </div>
+        </FilterField>
+      )}
 
       <Button
         variant="outline"

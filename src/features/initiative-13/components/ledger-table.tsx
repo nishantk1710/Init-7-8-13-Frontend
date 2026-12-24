@@ -5,7 +5,11 @@ import Link from "next/link"
 import { TriangleAlert } from "lucide-react"
 
 import { DeliveredOnCell } from "@/features/initiative-13/components/delivered-on-cell"
-import { deliveryStatusFromProcurement, PROCUREMENT_STATUS_LABELS } from "@/features/initiative-13/utils/delivery-status"
+import {
+  deliveryStatusFromProcurement,
+  PROCUREMENT_STATUS_LABELS,
+  procurementReasonText,
+} from "@/features/initiative-13/utils/delivery-status"
 import { EmptyState } from "@/components/shared/empty-state"
 import { DataTable, RowToggle, FITTED_TABLE } from "@/features/initiative-13/components/ui/data-table"
 import { DocNo } from "@/features/initiative-13/components/ui/doc-no"
@@ -174,7 +178,7 @@ export function UtilizationLedgerTable({
       {/* Details, Material, PO / PR, PR created at, PR created by, PO created
           at, Received, Procurement. The two PR columns joined on 8 Dec 2026;
           PO created at on 24 Dec 2026, with its own filter. */}
-      <DataTable className={FITTED_TABLE} widths={[5, 21, 15, 10, 11, 10, 15, 13]} minWidth={1060}>
+      <DataTable className={FITTED_TABLE} widths={[6, 20, 15, 10, 11, 10, 15, 13]} minWidth={960}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-12">
@@ -274,11 +278,18 @@ export function UtilizationLedgerTable({
                     receivedQuantity={entry.receivedQuantity}
                     unit={entry.unit}
                     lead={<ReceivedLead received={entry.receivedQuantity} ordered={entry.orderedQuantity} unit={entry.unit} />}
+                    statusShownBeside
                   />
                   <TableCell>
-                    <StatusPill tone={PROCUREMENT_TONE[entry.procurementStatus]} className="h-auto py-0.5 leading-tight whitespace-normal">
-                      {PROCUREMENT_STATUS_LABELS[entry.procurementStatus]}
-                    </StatusPill>
+                    <div className="flex flex-col items-start gap-1">
+                      <StatusPill tone={PROCUREMENT_TONE[entry.procurementStatus]} className="h-auto py-0.5 leading-tight whitespace-normal">
+                        {PROCUREMENT_STATUS_LABELS[entry.procurementStatus]}
+                      </StatusPill>
+                      {/* The exact SAP fact behind Not an order / Closed in SAP (24 Dec 2026). */}
+                      {procurementReasonText(entry) && (
+                        <span className="text-xs leading-snug text-muted-foreground">{procurementReasonText(entry)}</span>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
                 <TableRow className="hover:bg-transparent">

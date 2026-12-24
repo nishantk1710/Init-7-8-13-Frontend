@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Trash2 } from "lucide-react"
+import { AlertTriangle, Check, Trash2 } from "lucide-react"
 
 import { RepairEvidenceList } from "@/components/assistant/repair-evidence"
 import { DeclarationFields } from "@/components/assistant/request/declaration-fields"
@@ -186,6 +186,8 @@ function RepairableCard({
                   {row.decision === "use_existing" && (
                     <span className="text-xs text-muted-foreground">No new unit will be reserved.</span>
                   )}
+                  {/* Yellow, as I13's cautions (user review, 24 Dec 2026): a prompt to check, not an error. */}
+                  {row.decision === "proceed_new" && <ExistingCaution row={row} />}
                 </>
               ) : (
                 <span className="text-sm text-muted-foreground">
@@ -229,6 +231,36 @@ function RepairableCard({
         </>
       )}
     </article>
+  )
+}
+
+/**
+ * Under "Proceed with new" while a usable unit or an open repair exists: what is
+ * already there, in the same yellow Caution box the OAR lines use.
+ */
+function ExistingCaution({ row }: { row: RepairableLine }) {
+  const f = row.preview.facts ?? {}
+  const view = stockView(f)
+  const usable = view.state === "known" && isPositiveQuantity(view.usable) ? (usableBreakdownText(f) ?? `${figure(view.usable)} usable`) : null
+  const repairs = (Array.isArray(f.openRepairs) ? f.openRepairs.length : 0) + repairRequestsOf(f).length
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-notice/70 bg-notice-tint px-2.5 py-2 text-xs leading-snug text-notice-ink"
+    >
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-notice" aria-hidden />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-semibold">Caution</span>
+        {usable && <span>{usable} already in stock, ready to issue.</span>}
+        {repairs > 0 && (
+          <span>
+            {repairs} unit{repairs === 1 ? " is" : "s are"} on repair or waiting for one.
+          </span>
+        )}
+        {!usable && repairs === 0 && <span>A unit already exists at this plant.</span>}
+        <span>Please check a new one is genuinely required.</span>
+      </div>
+    </div>
   )
 }
 

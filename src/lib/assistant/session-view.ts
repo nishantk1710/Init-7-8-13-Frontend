@@ -139,6 +139,22 @@ export function personLabel(actor: string | null | undefined, typedName?: string
   return typed ? typed : "Not signed in"
 }
 
+/** An Entra object ID: 36 characters of hex in 8-4-4-4-12. */
+const OBJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Who submitted a request or session (user review, 24 Dec 2026): the signed-in
+ * user's name; with no known name, the sign-in ID when a person can read it
+ * (sign-in off: "simone"), never a raw object ID or the placeholder actor.
+ */
+export function submittedBy(name: string | null | undefined, actor: string | null | undefined): string | null {
+  const known = name?.trim()
+  if (known) return known
+  const id = actor?.trim()
+  if (!id || isPlaceholderActor(id) || OBJECT_ID.test(id)) return null
+  return id
+}
+
 // --- the reference -----------------------------------------------------------
 
 export type ReferenceInstruction = {
