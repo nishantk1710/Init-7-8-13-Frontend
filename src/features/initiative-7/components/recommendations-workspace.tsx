@@ -16,7 +16,6 @@ import {
   type DashboardFilterState,
 } from "@/features/initiative-7/components/dashboard-filters"
 import { showsSimilarityConfidence } from "@/features/initiative-7/utils/sizing-info"
-import { AdminSizingMethodLine } from "@/features/initiative-7/components/admin-sizing-method-line"
 import { MinMaxToOarWorkspace } from "@/features/initiative-7/components/min-max-to-oar-workspace"
 import { RecommendationTypeToggle } from "@/features/initiative-7/components/recommendation-type-toggle"
 import { isMinMaxToOarView, RECOMMENDATION_TOGGLE_OPTIONS } from "@/features/initiative-7/utils/reverse-conversion-query"
@@ -219,7 +218,6 @@ function LiveRecommendationsWorkspace({
           </Button>
         }
       />
-      <AdminSizingMethodLine />
       {exportError && (
         <p role="alert" className="text-xs text-destructive">
           {exportError}
